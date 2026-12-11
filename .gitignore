@@ -1,0 +1,21 @@
+node_modules/
+dist/
+*.tsbuildinfo
+*.log
+.env
+.env.*
+!.env.example
+
+# Local design references and agent notes
+/.agents/
+/.impeccable/
+/archive/
+/flow-assets/
+/design-direction.html
+/AGENTS.md
+/CLAUDE.md
+/GEMINI.md
+/HANDOFF.md
+/PLAN.md
+/PRODUCT.md
+/skills-lock.json

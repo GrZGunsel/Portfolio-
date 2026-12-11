@@ -1,0 +1,375 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+/* Light-only site: dark: styles apply only under an explicit .dark class, never from the OS setting */
+@custom-variant dark (&:is(.dark *));
+
+/* Touch screens fire fake hovers; only precise pointers get hover styles */
+@custom-variant hover {
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      @slot;
+    }
+  }
+}
+
+/* Apple DESIGN.md palette (VoltAgent awesome-design-md / apple). One interactive blue, no gradients.
+   shadcn's semantic variables below point at these. */
+:root {
+  --canvas: #ffffff;
+  --studio: #f5f5f7; /* parchment */
+  --pearl: #fafafc;
+  --ink: #1d1d1f;
+  --ink-2: #333333;
+  --ink-3: #6e6e73; /* 48% ink rounded up to pass 4.5:1 on white */
+  --hairline: #e0e0e0;
+  --brand: #0066cc; /* the only interactive colour */
+  --focus: #0071e3;
+  --brand-on-dark: #2997ff;
+  --tile: #272729;
+
+  /* Clay world ground: lavender sampled from the browser block he sits on */
+  --mist: #efebf8;
+  /* Statement pills only (Kshitiz picked these, 2026-12-10); the -ink shades colour each clay icon. */
+  --pill-pink: #e5358a;
+  --pill-lime: #b6e35c;
+  --pill-lime-ink: #4f7a12;
+  --black: #000000;
+
+  --background: var(--canvas);
+  --foreground: var(--ink);
+  --card: #ffffff;
+  --card-foreground: var(--ink);
+  --popover: #ffffff;
+  --popover-foreground: var(--ink);
+  --primary: var(--brand);
+  --primary-foreground: #ffffff;
+  --secondary: var(--pearl);
+  --secondary-foreground: var(--ink-2);
+  --muted: var(--studio);
+  --muted-foreground: var(--ink-3);
+  --accent: rgb(0 0 0 / 0.04);
+  --accent-foreground: var(--ink);
+  --destructive: #d70015;
+  --border: var(--hairline);
+  --input: rgb(0 0 0 / 0.08);
+  --ring: var(--focus);
+  --radius: 0.6875rem; /* md 11 */
+}
+
+@theme inline {
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-display: var(--font-sans);
+  --font-heading: var(--font-sans);
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace; /* hero thought-words only */
+
+  --color-canvas: var(--canvas);
+  --color-pearl: var(--pearl);
+  --color-hairline: var(--hairline);
+  --color-focus: var(--focus);
+  --color-brand-on-dark: var(--brand-on-dark);
+  --color-tile: var(--tile);
+  --color-mist: var(--mist);
+  --color-pill-pink: var(--pill-pink);
+  --color-pill-lime: var(--pill-lime);
+  --color-pill-lime-ink: var(--pill-lime-ink);
+
+  --color-studio: var(--studio);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-brand: var(--brand);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  /* Apple radius scale: xs 5, sm 8, md 11, lg 18, pill. Tailwind names map onto it. */
+  --radius-xs: 5px;
+  --radius-sm: 5px;
+  --radius-md: 8px;
+  --radius-lg: 11px;
+  --radius-xl: 18px;
+  --radius-2xl: 18px;
+  --radius-3xl: 9999px;
+  --radius-4xl: 9999px;
+
+  /* Apple type uses 300/400/600/700 only; 500 is deliberately absent */
+  --font-weight-medium: 400;
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+
+  --shadow-raised: 0 1px 2px rgb(0 0 0 / 0.04), 0 8px 24px -8px rgb(0 0 0 / 0.12);
+  --shadow-float: 0 2px 4px rgb(0 0 0 / 0.04), 0 24px 48px -16px rgb(0 0 0 / 0.18); /* menus and popovers only */
+  --shadow-product: 3px 5px 30px 0 rgb(0 0 0 / 0.22); /* clay renders only */
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  /* mobile-native baseline */
+  html {
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+    font-synthesis: none;
+    -webkit-font-smoothing: antialiased;
+    @apply bg-background font-sans text-foreground;
+  }
+
+  body {
+    min-height: 100svh;
+    /* Apple body: 17px / 1.47 / -0.374px */
+    font-size: 17px;
+    line-height: 1.47;
+    letter-spacing: -0.022em;
+  }
+
+  ::selection {
+    background: rgb(0 102 204 / 0.16);
+    color: var(--ink);
+  }
+
+  input,
+  textarea,
+  select {
+    font-size: 16px;
+  }
+
+  button,
+  a,
+  [role="button"] {
+    touch-action: manipulation;
+  }
+
+  button,
+  [role="button"] {
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+}
+
+/* Press feedback for pressables that are not shadcn Buttons */
+.press {
+  transition: transform 140ms var(--ease-out), background-color 160ms ease, color 160ms ease;
+}
+.press:active {
+  transform: scale(0.97);
+}
+
+.portfolio-nav-surface {
+  background: rgb(250 249 247 / 0.98);
+  box-shadow: 0 10px 30px -12px rgb(28 20 12 / 0.24), inset 0 0 0 1px rgb(29 29 31 / 0.08);
+}
+
+@supports (backdrop-filter: blur(12px)) {
+  .portfolio-nav-surface {
+    background: rgb(250 249 247 / 0.9);
+    backdrop-filter: blur(16px) saturate(140%);
+  }
+}
+
+/* Canvas ground: 24px dot grid, drawn as an SVG pattern */
+.canvas-grid {
+  background-color: var(--canvas);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2724%27 height=%2724%27%3E%3Ccircle cx=%271%27 cy=%271%27 r=%271%27 fill=%27%231d1d1f%27 fill-opacity=%270.09%27/%3E%3C/svg%3E");
+  background-position: -1px -1px;
+}
+
+/* Inspect mode: designers see the live tokens on the DOM */
+[data-inspect] [data-spec] {
+  outline: 1px dashed rgb(0 113 227 / 0.7);
+  outline-offset: 3px;
+}
+[data-inspect] [data-spec]::after {
+  content: attr(data-spec);
+  position: absolute;
+  left: 0;
+  top: -22px;
+  z-index: 5;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--brand);
+  color: #fff;
+  font: 600 11px/1.4 var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .press:active {
+    transform: none;
+  }
+
+  .contact-bubble[data-state],
+  .contact-bubble-sheet[data-state] {
+    animation: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .contact-wave-hand {
+    transform-origin: 70% 80%;
+    animation: contact-wave 1.65s ease-in-out infinite;
+  }
+
+  @keyframes contact-wave {
+    0%, 100% { transform: rotate(0); }
+    14%, 42% { transform: rotate(22deg); }
+    28%, 56% { transform: rotate(-11deg); }
+    70% { transform: rotate(0); }
+  }
+
+  .contact-bubble[data-state="open"] {
+    animation: contact-bubble-in 235ms var(--ease-out) both;
+  }
+
+  .contact-bubble[data-side="top"] {
+    --contact-enter-offset: 4px;
+  }
+
+  .contact-bubble-sheet[data-state="open"] {
+    transform-origin: center bottom;
+    animation: contact-sheet-in 260ms var(--ease-out) both;
+  }
+
+  @keyframes contact-bubble-in {
+    0% { opacity: 0; transform: translateY(var(--contact-enter-offset, -4px)) scale(0.96); }
+    75% { opacity: 1; transform: translateY(0) scale(1.008); }
+    100% { opacity: 1; transform: translateY(0) scale(1); }
+  }
+
+  @keyframes contact-sheet-in {
+    0% { opacity: 0; transform: translateY(14px) scale(0.98); }
+    100% { opacity: 1; transform: translateY(0) scale(1); }
+  }
+
+  /* Hero words fly out of the clay figure's head like thoughts: small and hidden at the head, easing out to
+     --x/--y while they grow and turn, gone at the end. Per-word --dur and a negative --delay keep the
+     loop full from the first frame and out of step. Transform and opacity only. */
+  .hero-fly {
+    animation: hero-fly var(--dur) cubic-bezier(0.16, 0.55, 0.32, 1) var(--delay) infinite;
+  }
+  @keyframes hero-fly {
+    /* Words blur in from the head and blur out as they fade (Kshitiz, 2026-12-10: overrides the transform/opacity-only rule here). */
+    0% { transform: translate(-50%, -50%) scale(0.55) rotate(0deg); opacity: 0; filter: blur(6px); }
+    28%, 70% { opacity: 1; filter: blur(0); }
+    100% { transform: translate(-50%, -50%) translate(var(--x), var(--y)) scale(1.12) rotate(var(--r)); opacity: 0; filter: blur(4px); }
+  }
+}
+
+.hero-fly {
+  position: absolute;
+  inset: 0 auto auto 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-fly {
+    opacity: 0.65;
+    transform: translate(-50%, -50%) translate(calc(var(--x) * 0.8), calc(var(--y) * 0.6)) rotate(var(--r));
+  }
+}
+
+
+/* Company marquee: each track holds the list twice and slides by half its width, so the loop is seamless. */
+.marquee-track {
+  animation: marquee var(--marquee-dur, 40s) linear infinite;
+}
+.marquee-track[data-reverse] {
+  animation-direction: reverse;
+}
+@media (hover: hover) and (pointer: fine) {
+  .marquee:hover .marquee-track {
+    animation-play-state: paused;
+  }
+}
+.marquee[data-paused] .marquee-track {
+  animation-play-state: paused;
+}
+@keyframes marquee {
+  to { transform: translateX(-50%); }
+}
+
+/* Nav tucks up while reading down, returns on scroll up or keyboard focus. Fast out, slightly slower back in. */
+.nav-tuck {
+  transition: transform 320ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.nav-tuck[data-tucked]:not(:focus-within) {
+  transform: translateY(calc(-100% - 0.75rem));
+  transition-duration: 220ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  .nav-tuck { transition-duration: 0ms; }
+  .nav-tuck[data-tucked]:not(:focus-within) { transition-duration: 0ms; }
+}
+
+/* Floating page scrollbar (PageScrollbar.tsx): the native one is hidden on desktop so it never takes a gutter,
+   and scroll locks (intro, drawers) never shift the layout. Touch devices keep their native overlay bar. */
+.page-scrollbar { display: none; }
+@media (hover: hover) and (pointer: fine) {
+  html { scrollbar-width: none; }
+  html::-webkit-scrollbar { display: none; }
+  .page-scrollbar {
+    display: block;
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 45;
+    width: 12px;
+    opacity: 0;
+    transition: opacity 300ms ease;
+  }
+  .page-scrollbar:hover,
+  .page-scrollbar[data-active],
+  .page-scrollbar[data-dragging] {
+    opacity: 1;
+    transition-duration: 120ms;
+  }
+  .page-scrollbar-thumb {
+    position: absolute;
+    top: 0;
+    right: 3px;
+    width: 6px;
+    border-radius: 999px;
+    background: rgb(0 0 0 / 0.32);
+    cursor: default;
+    transition: width 150ms ease, background-color 150ms ease;
+  }
+  .page-scrollbar:hover .page-scrollbar-thumb,
+  .page-scrollbar[data-dragging] .page-scrollbar-thumb {
+    width: 8px;
+    background: rgb(0 0 0 / 0.45);
+  }
+}
