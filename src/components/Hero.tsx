@@ -1,7 +1,10 @@
 import { useEffect, useRef, type CSSProperties } from 'react'
 import { motion, useReducedMotion, useScroll, useTransform } from 'framer-motion'
+import { ArrowDown } from 'lucide-react'
 import { person } from '@/data/site'
 import ClayAvatar from './ClayAvatar'
+import ContactSheet from './ContactSheet'
+import { Button } from './ui/button'
 
 // Thoughts that fly out of his head: work, teaching, and the life around it.
 const words = [
@@ -34,7 +37,12 @@ const zoomFrom = { opacity: 0, scale: 1.35, filter: 'blur(10px)' }
 const zoomTo = { opacity: 1, scale: 1, filter: 'blur(0px)' }
 
 /** entered: the intro has handed off, so the headline plays its arrival where the visitor can see it. */
-export default function Hero({ showAvatar, entered = true }: { showAvatar: boolean; entered?: boolean }) {
+export default function Hero({ showAvatar, entered, actionsReady, onWorkClick }: {
+  showAvatar: boolean
+  entered: boolean
+  actionsReady: boolean
+  onWorkClick: () => void
+}) {
   const section = useRef<HTMLElement>(null)
   const still = useReducedMotion()
   // Scene 1 exit: the words lift away faster than the portrait, so the eye drops to the face and on to the credits.
@@ -87,6 +95,15 @@ export default function Hero({ showAvatar, entered = true }: { showAvatar: boole
           <span className="block">{person.role} &amp; Lecturer in {person.location}.</span>
           <span className="block">I design product UI, build it in code, and teach the craft to new designers.</span>
         </motion.p>
+        <div inert={!actionsReady} className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
+          <Button asChild className="min-h-11 rounded-full px-4 text-sm font-semibold sm:px-5">
+            <a href="#work" onClick={onWorkClick}>
+              View selected work
+              <ArrowDown aria-hidden="true" strokeWidth={1.75} data-icon="inline-end" />
+            </a>
+          </Button>
+          <ContactSheet variant="secondary" />
+        </div>
       </motion.div>
 
       <motion.div className="relative mt-6 w-full max-w-5xl sm:mt-8" style={still ? undefined : { y: portraitY }}>

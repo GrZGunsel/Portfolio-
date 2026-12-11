@@ -27,9 +27,8 @@ export const nav = {
     { label: 'Travel', href: '#photography' }, // Photographer lens inside About (Step 4)
     { label: 'About', href: '#about' },
   ],
-  // Future pages: listed in More, shown as "Soon" until each route exists
+  // Secondary destinations and planned pages in the More menu.
   more: [
-    { label: 'Playground', href: null },
     { label: 'Design Tokens', href: null },
     { label: 'Teaching Notes', href: null },
     { label: 'Case Archive', href: null },

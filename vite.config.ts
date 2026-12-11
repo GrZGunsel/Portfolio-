@@ -8,12 +8,16 @@ function searchMetadata(siteUrl: string | undefined): Plugin {
   if (home && (home.protocol !== 'https:' || home.href !== `${home.origin}/`)) {
     throw new Error('SITE_URL must be the public HTTPS origin, without a path or query.')
   }
+  const archive = home ? new URL('/projects/', home) : undefined
 
   return {
     name: 'portfolio-search-metadata',
     apply: 'build',
-    transformIndexHtml() {
+    transformIndexHtml(_html, { path }) {
       if (!home) return []
+      if (path === '/projects/index.html' && archive) {
+        return [{ tag: 'link', attrs: { rel: 'canonical', href: archive.href } }]
+      }
 
       return [
         { tag: 'link', attrs: { rel: 'canonical', href: home.href } },
@@ -25,11 +29,11 @@ function searchMetadata(siteUrl: string | undefined): Plugin {
     generateBundle() {
       const sitemap = home ? `Sitemap: ${new URL('/sitemap.xml', home).href}\n` : ''
       this.emitFile({ type: 'asset', fileName: 'robots.txt', source: `User-agent: *\nAllow: /\n${sitemap}` })
-      if (home) {
+      if (home && archive) {
         this.emitFile({
           type: 'asset',
           fileName: 'sitemap.xml',
-          source: `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>${home.href}</loc></url>\n</urlset>\n`,
+          source: `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>${home.href}</loc></url>\n  <url><loc>${archive.href}</loc></url>\n</urlset>\n`,
         })
       }
     },
@@ -38,6 +42,9 @@ function searchMetadata(siteUrl: string | undefined): Plugin {
 
 export default defineConfig(({ command, mode }) => ({
   plugins: [react(), tailwindcss(), searchMetadata(command === 'build' ? loadEnv(mode, '.', 'SITE_URL').SITE_URL : undefined)],
+  build: {
+    rollupOptions: { input: { portfolio: 'index.html', projects: 'projects/index.html' } },
+  },
   resolve: {
     alias: { '@': decodeURIComponent(new URL('./src', import.meta.url).pathname).replace(/^\/([A-Za-z]:)/, '$1') },
   },

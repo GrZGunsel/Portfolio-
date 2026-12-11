@@ -53,13 +53,13 @@ function Marquee({ items, reverse, still, variant }: { items: Brand[]; reverse?:
     variant === 'logos' ? <LogoMark key={b.name} {...b} index={i} /> : <BrandPill key={b.name} {...b} />
   const [paused, setPaused] = useState(false)
   if (still) {
-    return <div className={`mx-auto flex max-w-4xl flex-wrap items-center justify-center px-5 ${variant === 'logos' ? 'gap-x-10 gap-y-5' : 'gap-3'}`}>{items.map(render)}</div>
+    return <div className={`flex flex-wrap items-center ${variant === 'logos' ? 'gap-x-10 gap-y-5' : 'gap-3'}`}>{items.map(render)}</div>
   }
   return (
     // Contained to the content width, not full-bleed (Kshitiz 2026-12-10).
     // WCAG 2.2.2: moving content gets a pause control that works for touch and keyboard, not only mouse hover.
-    <div className="relative mx-auto max-w-4xl">
-      <div className="marquee overflow-hidden [mask-image:linear-gradient(to_right,transparent,#000_12%,#000_88%,transparent)]" data-paused={paused || undefined}>
+    <div className="relative pr-12">
+      <div className="marquee overflow-hidden [mask-image:linear-gradient(to_right,#000_88%,transparent)]" data-paused={paused || undefined}>
         {/* The list twice: the track slides by exactly one copy, so the loop has no seam. The copy is hidden from screen readers. */}
         <div className={`marquee-track flex w-max items-center ${gap}`} data-reverse={reverse || undefined} style={{ '--marquee-dur': `${items.length * (variant === 'logos' ? 4 : 5)}s` } as CSSProperties}>
           {items.map(render)}
@@ -71,7 +71,7 @@ function Marquee({ items, reverse, still, variant }: { items: Brand[]; reverse?:
         onClick={() => setPaused(v => !v)}
         aria-label={paused ? 'Play company logos' : 'Pause company logos'}
         aria-pressed={paused}
-        className="press absolute top-1/2 -right-1 grid size-8 -translate-y-1/2 place-items-center rounded-full text-ink-3 hover:text-ink sm:-right-10"
+        className="press absolute top-1/2 right-0 grid size-11 -translate-y-1/2 place-items-center rounded-full text-ink-3 hover:text-brand"
       >
         {paused ? <Play size={14} strokeWidth={1.75} aria-hidden="true" /> : <Pause size={14} strokeWidth={1.75} aria-hidden="true" />}
       </button>
@@ -141,48 +141,47 @@ function Word({ token, index, progress, pass, still }: {
 
 const statementText = 'mx-auto max-w-5xl text-[clamp(1.75rem,3.7vw,2.875rem)] leading-[1.35] font-semibold tracking-[-0.03em] text-balance'
 
-/** Scene 2: the credits, then the statement writing itself as it scrolls up (unpinned, Kshitiz 2026-12-10). */
 export default function Companies({ variant = 'logos' }: { variant?: Variant }) {
   const still = useReducedMotion() ?? false
-  const track = useRef<HTMLElement>(null)
+  // Restored statement (Kshitiz 2026-12-11, "bring previous"): solid pills, clay icons, words ink in as it scrolls up.
   const line = useRef<HTMLParagraphElement>(null)
   const { scrollYProgress: raw } = useScroll({ target: line, offset: ['start end', 'start 0.25'] })
   // A plain JS copy: Framer otherwise hands opacity to a native scroll timeline, which misreads it.
   const scrollYProgress = useTransform(raw, v => v)
-
   const { scrollYProgress: passRaw } = useScroll({ target: line, offset: ['start end', 'end start'] })
   const pass = useTransform(passRaw, v => v)
-
   const words = statement.map((token, index) => (
     <span key={index}>
       <Word token={token} index={index} progress={scrollYProgress} pass={pass} still={still} />
       {index < statement.length - 1 && ' '}
     </span>
   ))
+
   return (
     <>
-      {/* Two scenes, each with its own screen (Kshitiz 2026-12-10): the credits, then the statement. */}
-      <section ref={track} aria-labelledby="companies-title" className="relative bg-canvas px-5 pt-10 pb-[15rem] text-center text-ink sm:px-8 sm:pt-12">
-        <div>
-          <h2 id="companies-title" className="text-[clamp(1.125rem,1.8vw,1.375rem)] leading-tight font-bold tracking-[-0.025em] text-ink">
-            Teams I've designed, built and taught with
-          </h2>
+    <section aria-labelledby="companies-title" className="section-y bg-canvas text-ink">
+      <div className="wrap">
+        <h2 id="companies-title" className="type-meta">
+          Teams I've designed, built and taught with
+        </h2>
 
-          <div role="list" aria-label="Companies" className={variant === 'logos' ? 'mt-5' : 'mt-6 flex flex-col gap-3'}>
-            {variant === 'logos' ? (
-              <Marquee items={brands} still={still} variant="logos" />
-            ) : (
-              <>
-                <Marquee items={rows[0]} still={still} variant="pills" />
-                <Marquee items={rows[1]} reverse still={still} variant="pills" />
-              </>
-            )}
-          </div>
+        <div role="list" aria-label="Companies" className={variant === 'logos' ? 'mt-5' : 'mt-6 flex flex-col gap-3'}>
+          {variant === 'logos' ? (
+            <Marquee items={brands} still={still} variant="logos" />
+          ) : (
+            <>
+              <Marquee items={rows[0]} still={still} variant="pills" />
+              <Marquee items={rows[1]} reverse still={still} variant="pills" />
+            </>
+          )}
         </div>
-      </section>
-      <section aria-label="What I do" className="relative bg-canvas px-5 pt-10 pb-[15rem] text-center text-ink sm:px-8">
+      </div>
+    </section>
+    <section aria-label="What I do" className="section-y bg-canvas text-center text-ink">
+      <div className="wrap">
         <p ref={line} className={statementText}>{words}</p>
-      </section>
+      </div>
+    </section>
     </>
   )
 }

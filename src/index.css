@@ -24,6 +24,12 @@
   --ink-2: #333333;
   --ink-3: #6e6e73; /* 48% ink rounded up to pass 4.5:1 on white */
   --hairline: #e0e0e0;
+  /* Pastel family: card and illustration grounds only (REVAMP-DIRECTION.md) */
+  --pastel-sky: #e4eef8;
+  --pastel-peach: #f9e7dd;
+  --pastel-sand: #f5eedb;
+  --pastel-sage: #e3efe6;
+  --pastel-mist: #efeff2;
   --brand: #0066cc; /* the only interactive colour */
   --focus: #0071e3;
   --brand-on-dark: #2997ff;
@@ -67,6 +73,12 @@
   --color-canvas: var(--canvas);
   --color-pearl: var(--pearl);
   --color-hairline: var(--hairline);
+  /* Pastel family (REVAMP-DIRECTION.md): card and illustration grounds only. Text on them is ink / ink-2. No violet. */
+  --color-pastel-sky: var(--pastel-sky);
+  --color-pastel-peach: var(--pastel-peach);
+  --color-pastel-sand: var(--pastel-sand);
+  --color-pastel-sage: var(--pastel-sage);
+  --color-pastel-mist: var(--pastel-mist);
   --color-focus: var(--focus);
   --color-brand-on-dark: var(--brand-on-dark);
   --color-tile: var(--tile);
@@ -233,7 +245,8 @@
   }
 
   .contact-bubble[data-state],
-  .contact-bubble-sheet[data-state] {
+  .contact-bubble-sheet[data-state],
+  .liquid-pop[data-state] {
     animation: none;
   }
 }
@@ -268,6 +281,25 @@
     0% { opacity: 0; transform: translateY(var(--contact-enter-offset, -4px)) scale(0.96); }
     75% { opacity: 1; transform: translateY(0) scale(1.008); }
     100% { opacity: 1; transform: translateY(0) scale(1); }
+  }
+
+  /* Liquid pop (phone popovers): a circle of the panel pours out of its trigger corner while the panel squashes and
+     settles like a drop. clip-path + transform + opacity only. --radix-popover-content-transform-origin is the trigger side. */
+  .liquid-pop[data-state="open"] {
+    animation: liquid-in 480ms cubic-bezier(0.23, 1, 0.32, 1) both;
+  }
+  .liquid-pop[data-state="closed"] {
+    animation: liquid-out 200ms cubic-bezier(0.23, 1, 0.32, 1) both;
+  }
+  @keyframes liquid-in {
+    0% { opacity: 0; clip-path: circle(0% at var(--radix-popover-content-transform-origin)); transform: scale(0.72, 0.5); }
+    40% { opacity: 1; transform: scale(1.03, 0.96); }
+    68% { transform: scale(0.99, 1.02); }
+    100% { opacity: 1; clip-path: circle(150% at var(--radix-popover-content-transform-origin)); transform: scale(1); }
+  }
+  @keyframes liquid-out {
+    0% { opacity: 1; clip-path: circle(150% at var(--radix-popover-content-transform-origin)); transform: scale(1); }
+    100% { opacity: 0; clip-path: circle(0% at var(--radix-popover-content-transform-origin)); transform: scale(0.85, 0.7); }
   }
 
   @keyframes contact-sheet-in {
@@ -376,3 +408,54 @@
 
 /* Off-screen loops cost frames for nothing: Hero sets data-offscreen when it scrolls away. */
 [data-offscreen] .hero-fly { animation-play-state: paused; }
+
+/* ---------- Page system (REVAMP-DIRECTION.md). Every section below the hero uses these; don't restate the values. ---------- */
+@utility wrap {
+  margin-inline: auto;
+  width: 100%;
+  max-width: 1180px;
+  padding-inline: 1.25rem;
+  @media (min-width: 40rem) { padding-inline: 2rem; }
+}
+@utility section-y {
+  padding-block: 6rem;
+  @media (min-width: 64rem) { padding-block: 8rem; }
+}
+@utility type-h3 {
+  font-size: clamp(1.625rem, 2.6vw, 2.25rem);
+  line-height: 1.08;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+@utility type-title {
+  /* card titles only */
+  font-size: 22px;
+  line-height: 1.15;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+@utility type-body {
+  font-size: 17px;
+  line-height: 1.5;
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+@utility type-small {
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+@utility type-meta {
+  font-size: 13px;
+  line-height: 1.35;
+  font-weight: 500;
+  color: var(--ink-3);
+}
+
+/* Squircle corners (Kshitiz 2026-12-11). Progressive: browsers without corner-shape keep the plain radius.
+   Pills and circles (rounded-full) stay round, since a squircle would square them off. */
+@supports (corner-shape: squircle) {
+  [class*="rounded-"]:not([class*="rounded-full"]) { corner-shape: squircle; }
+}
