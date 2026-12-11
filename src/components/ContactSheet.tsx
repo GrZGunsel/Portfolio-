@@ -4,7 +4,6 @@ import { Popover as PopoverPrimitive } from 'radix-ui'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { contact } from '@/data/site'
-import { useMedia } from '@/lib/useMedia'
 
 function CopyEmail() {
   const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle')
@@ -73,7 +72,6 @@ export default function ContactSheet({ variant = 'primary', onOpenChange }: {
   variant?: 'primary' | 'secondary' | 'nav'
   onOpenChange?: (open: boolean) => void
 }) {
-  const desktop = useMedia('(min-width: 768px)')
   const [open, setOpen] = useState(false)
   const titleId = useId()
   function changeOpen(next: boolean) {
@@ -97,7 +95,7 @@ export default function ContactSheet({ variant = 'primary', onOpenChange }: {
       </Button>
     )
 
-  // One popover at every width (Kshitiz 2026-12-11: no bottom sheet on phones). On phones it pours out of the button (.liquid-pop).
+  // One popover at every width (Kshitiz 2026-12-11: no bottom sheet on phones). It pours out of its button as a droplet (.glass-pop).
   return (
       <Popover open={open} onOpenChange={changeOpen}>
         <PopoverTrigger asChild>{trigger}</PopoverTrigger>
@@ -106,8 +104,9 @@ export default function ContactSheet({ variant = 'primary', onOpenChange }: {
           align={variant === 'secondary' ? 'start' : 'end'}
           sideOffset={10}
           collisionPadding={12}
-          className={`${desktop ? 'contact-bubble' : 'liquid-pop'} max-h-[calc(100dvh-6rem)] w-[23rem] max-w-[calc(100vw-1.5rem)] gap-4 overflow-y-auto overscroll-contain rounded-[20px] p-4 shadow-[0_18px_40px_-16px_rgb(0_0_0/0.28)] motion-reduce:animate-none`}
+          className={`glass-pop max-h-[calc(100dvh-6rem)] w-[23rem] max-w-[calc(100vw-1.5rem)] gap-4 overflow-y-auto overscroll-contain rounded-[20px] p-4 shadow-[0_18px_40px_-16px_rgb(0_0_0/0.28)] motion-reduce:animate-none`}
         >
+          <div className="glass-stagger flex flex-col gap-4">
           <div className={header}>
             <ContactIcon />
             <div className="min-w-0 flex-1">
@@ -121,6 +120,7 @@ export default function ContactSheet({ variant = 'primary', onOpenChange }: {
             </PopoverPrimitive.Close>
           </div>
           <ContactBody />
+          </div>
         </PopoverContent>
       </Popover>
   )

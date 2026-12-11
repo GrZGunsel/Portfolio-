@@ -65,8 +65,8 @@ function SheetContent({
         )}
         {...props}
       >
-        {children}
-        {showCloseButton && (
+        {/* Without the close button, pass children through alone: with asChild, Radix needs exactly one child. */}
+        {!showCloseButton ? children : <>{children}
           <SheetPrimitive.Close data-slot="sheet-close" asChild>
             <Button
               variant="ghost"
@@ -77,7 +77,7 @@ function SheetContent({
               <span className="sr-only">Close</span>
             </Button>
           </SheetPrimitive.Close>
-        )}
+        </>}
       </SheetPrimitive.Content>
     </SheetPortal>
   )

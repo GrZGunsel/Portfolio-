@@ -60,7 +60,19 @@ function searchMetadata(siteUrl: string | undefined): Plugin {
 export default defineConfig(({ command, mode }) => ({
   plugins: [react(), tailwindcss(), searchMetadata(command === 'build' ? loadEnv(mode, '.', 'SITE_URL').SITE_URL : undefined)],
   build: {
-    rollupOptions: { input: { portfolio: 'index.html', projects: 'projects/index.html' } },
+    rollupOptions: {
+      input: { portfolio: 'index.html', projects: 'projects/index.html' },
+      output: {
+        // Libraries change far less often than the site, so they get their own files: browsers keep them cached
+        // across deploys and download them in parallel with the site code.
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return
+          if (/node_modules\/(react|react-dom|scheduler)\//.test(id)) return 'react'
+          if (/node_modules\/(framer-motion|motion-dom|motion-utils)\//.test(id)) return 'motion'
+          if (/node_modules\/(radix-ui|@radix-ui)\//.test(id)) return 'radix'
+        },
+      },
+    },
   },
   resolve: {
     alias: { '@': decodeURIComponent(new URL('./src', import.meta.url).pathname).replace(/^\/([A-Za-z]:)/, '$1') },

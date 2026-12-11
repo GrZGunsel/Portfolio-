@@ -54,7 +54,7 @@ export default function Contact() {
           <div className="mt-12 flex flex-wrap items-center gap-3 lg:mt-16">
             <a
               href={`mailto:${contact.email}`}
-              className="type-title min-w-0 text-white underline decoration-white/30 underline-offset-[6px] [overflow-wrap:anywhere] hover:decoration-white"
+              className="type-title inline-flex min-h-11 min-w-0 items-center text-white underline decoration-white/30 underline-offset-[6px] [overflow-wrap:anywhere] hover:decoration-white"
             >
               {contact.email}
             </a>

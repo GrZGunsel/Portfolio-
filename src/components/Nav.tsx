@@ -26,7 +26,7 @@ function MobileMenu({ available, current }: { available: ReadonlySet<string>; cu
   const upcoming = [...sections.filter(({ href }) => !available.has(href)), ...planned]
 
   return (
-    // A popover from the menu button, not a side drawer (Kshitiz 2026-12-11). Pours out like the contact card (.liquid-pop).
+    // A popover from the menu button, not a side drawer (Kshitiz 2026-12-11). Pours out as a droplet, like the contact card (.glass-pop).
     <Popover>
       <PopoverTrigger asChild>
         <Button variant="ghost" size="icon-lg" className="size-11 rounded-full text-ink hover:bg-accent md:hidden" aria-label="Open menu">
@@ -38,18 +38,19 @@ function MobileMenu({ available, current }: { available: ReadonlySet<string>; cu
         sideOffset={10}
         collisionPadding={12}
         aria-label="Browse portfolio"
-        className="liquid-pop max-h-[calc(100dvh-6rem)] w-[min(calc(100vw-1.5rem),20rem)] gap-0 overflow-y-auto overscroll-contain rounded-[20px] px-4 py-2 shadow-float motion-reduce:animate-none"
+        className="glass-pop max-h-[calc(100dvh-6rem)] w-[min(calc(100vw-1.5rem),20rem)] gap-0 overflow-y-auto overscroll-contain rounded-[20px] px-4 py-2 shadow-float motion-reduce:animate-none"
       >
-        <nav aria-label="Mobile" className="flex flex-col divide-y divide-hairline">
+        {/* Touch rows: full-width 52px targets that light up under the thumb (data-pressed comes from lib/pressFeel). */}
+        <nav aria-label="Mobile" className="glass-stagger -mx-2 flex flex-col gap-0.5 py-1">
           {[...sections.filter(({ href }) => available.has(href)), ...secondary].map(({ label, href }) => (
             <PopoverPrimitive.Close asChild key={href}>
               <a
                 href={href}
                 aria-current={current === href ? 'location' : undefined}
-                className="press flex min-h-12 items-center justify-between gap-3 text-[17px] text-ink aria-[current=location]:text-brand"
+                className="group flex min-h-[52px] items-center justify-between gap-3 rounded-[14px] px-3 text-[17px] text-ink transition-colors duration-150 select-none active:bg-ink/[0.07] data-pressed:bg-ink/[0.07] aria-[current=location]:text-brand focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus [@media(hover:hover)]:hover:bg-ink/[0.04]"
               >
                 {label}
-                <ArrowRight2 size={16} {...icon} className="text-ink-3" />
+                <ArrowRight2 size={16} {...icon} className="text-ink-3 transition-transform duration-150 group-data-pressed:translate-x-1" />
               </a>
             </PopoverPrimitive.Close>
           ))}
@@ -106,7 +107,7 @@ export default function Nav({ docked, introActive, tucked = false, onContactOpen
       className={`nav-tuck pointer-events-none fixed inset-x-0 top-0 flex justify-center px-3 pt-[calc(env(safe-area-inset-top)+0.625rem)] ${introActive ? 'z-[70]' : 'z-40'}`}
     >
       <div className={`relative isolate flex w-full max-w-max items-center gap-1 rounded-full p-1.5 text-ink sm:gap-2 ${introActive ? '' : 'pointer-events-auto'}`}>
-        <motion.div aria-hidden="true" className="portfolio-nav-surface absolute inset-0 -z-10 rounded-full" {...fade(0)} />
+        <motion.div aria-hidden="true" className="liquid-glass absolute inset-0 -z-10 rounded-full [--glass-tint:rgb(255_255_255/0.66)]" {...fade(0)} />
         <a
           href="#top"
           className="press flex min-h-11 min-w-0 items-center gap-2 rounded-full pr-2 pl-1 sm:pr-3"

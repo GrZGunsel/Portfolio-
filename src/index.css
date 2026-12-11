@@ -191,13 +191,18 @@
   }
 }
 
+/* Animate section links while retaining native anchors, history and scroll offsets. */
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
 /* Press feedback for pressables that are not shadcn Buttons */
 .press {
   transition: transform 140ms var(--ease-out), background-color 160ms ease, color 160ms ease;
 }
-.press:active {
-  transform: scale(0.97);
-}
+/* Pressed feel comes from lib/pressFeel (a size-aware sink on every pressable). */
 
 .portfolio-nav-surface {
   background: rgb(250 249 247 / 0.98);
@@ -240,10 +245,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .press:active {
-    transform: none;
-  }
-
   .contact-bubble[data-state],
   .contact-bubble-sheet[data-state],
   .liquid-pop[data-state] {
@@ -475,4 +476,139 @@
 @keyframes stamp-pop {
   from { transform: scale(0.3) rotate(-20deg); opacity: 0; }
   to { transform: scale(1) rotate(0); opacity: 1; }
+}
+
+/* Pinned scroll stages: fill the visible viewport. dvh tracks iOS Safari's toolbar, so when it hides on scroll
+   the stage grows with it instead of leaving a strip of the next section showing underneath. vh is the fallback. */
+.h-stage {
+  height: 100vh;
+  height: 100dvh;
+}
+
+/* Music player: a springy entrance, drifting bubbles and a record that pauses with the track. */
+@media (prefers-reduced-motion: no-preference) {
+  .music-player-enter { animation: music-player-pop 550ms cubic-bezier(0.22, 1, 0.36, 1) both; transform-origin: bottom right; }
+  .music-record { animation: music-record-spin 12s linear infinite; }
+  .music-bubble { animation: music-bubble-rise 3.5s ease-in-out both; }
+  .music-bubble-loop { animation-iteration-count: infinite; }
+}
+@keyframes music-player-pop {
+  0% { transform: translateY(12px) scale(0.88); opacity: 0; }
+  60% { transform: translateY(-3px) scale(1.025); opacity: 1; }
+  100% { transform: translateY(0) scale(1); opacity: 1; }
+}
+@keyframes music-record-spin { to { transform: rotate(360deg); } }
+
+/* Clay statement icons keep moving while their section is visible. */
+@media (prefers-reduced-motion: no-preference) {
+  .clay-icon-idle {
+    animation: clay-icon-idle 3.8s ease-in-out infinite;
+  }
+}
+@keyframes clay-icon-idle {
+  0%, 100% { transform: translateY(0) rotate(-5deg) scale(1); }
+  25% { transform: translateY(-5px) rotate(4deg) scale(1.035); }
+  50% { transform: translateY(-2px) rotate(7deg) scale(1); }
+  75% { transform: translateY(3px) rotate(-3deg) scale(0.98); }
+}
+@keyframes music-bubble-rise {
+  0% { transform: translateY(18px) scale(0.6); opacity: 0; }
+  30% { opacity: 0.8; }
+  100% { transform: translateY(-36px) scale(1.15); opacity: 0; }
+}
+
+/* ───────────── Liquid glass (nav bar, menu and contact popovers) ─────────────
+   A translucent, saturated blur with light caught on the rim: a bright top edge, a soft inner glow, and a specular
+   sheen that follows the pointer (--gx/--gy, set in lib/pressFeel). Unlayered so it beats the popover's defaults. */
+.liquid-glass:not(.absolute):not(.fixed) { position: relative; }
+.liquid-glass {
+  isolation: isolate;
+  color: var(--ink);
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / 0.5), rgb(255 255 255 / 0.18) 40%, rgb(255 255 255 / 0.3)),
+    var(--glass-tint, rgb(255 255 255 / 0.58));
+  -webkit-backdrop-filter: blur(24px) saturate(190%) brightness(1.04);
+  backdrop-filter: blur(24px) saturate(190%) brightness(1.04);
+  border: 0;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.95),
+    inset 0 -1px 0 rgb(255 255 255 / 0.35),
+    inset 0 0 0 1px rgb(255 255 255 / 0.4),
+    inset 0 0 24px rgb(255 255 255 / 0.25),
+    0 0 0 0.5px rgb(0 0 0 / 0.1),
+    0 2px 6px rgb(0 0 0 / 0.06),
+    0 28px 56px -20px rgb(20 20 40 / 0.38);
+}
+/* Specular sheen: a soft light that sits where the pointer is (top-left until it moves). */
+.liquid-glass::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(120% 80% at var(--gx, 22%) var(--gy, -10%), rgb(255 255 255 / 0.7), rgb(255 255 255 / 0) 55%);
+  opacity: 0.85;
+  transition: background-position 200ms;
+}
+/* Rim refraction: a thin light ring, brighter on the top-left and bottom-right edges, like light bending in glass. */
+.liquid-glass::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.25px;
+  pointer-events: none;
+  background: linear-gradient(135deg, rgb(255 255 255 / 0.95), rgb(255 255 255 / 0.1) 35%, rgb(255 255 255 / 0) 55%, rgb(255 255 255 / 0.55));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+}
+/* No backdrop blur (older browsers): solid enough to read. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .liquid-glass { --glass-tint: rgb(250 249 247 / 0.97); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .liquid-glass { --glass-tint: rgb(250 249 247 / 0.97); }
+}
+
+/* Rows on glass: a drop of brighter glass under the thumb. */
+.glass-row[data-pressed],
+.glass-row:active {
+  background: rgb(255 255 255 / 0.72);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 1), 0 1px 3px rgb(0 0 0 / 0.08);
+}
+@media (hover: hover) {
+  .glass-row:hover { background: rgb(255 255 255 / 0.5); }
+}
+
+/* Liquid open: the panel pours out of its trigger as a droplet (squash, overshoot, settle), its blur sharpening
+   as it lands; the rows inside follow in a short stagger. Closing pulls it back into the trigger. */
+@media (prefers-reduced-motion: no-preference) {
+  .glass-pop { transform-origin: var(--radix-popover-content-transform-origin); }
+  .glass-pop[data-state='open'] { animation: glass-in 620ms cubic-bezier(0.2, 0.9, 0.25, 1) both; }
+  .glass-pop[data-state='closed'] { animation: glass-out 220ms cubic-bezier(0.4, 0, 0.7, 0.2) both; }
+  .glass-pop[data-state='open'] .glass-stagger > * { animation: glass-item-in 420ms cubic-bezier(0.2, 0.9, 0.25, 1) both; }
+  .glass-pop[data-state='open'] .glass-stagger > *:nth-child(1) { animation-delay: 90ms; }
+  .glass-pop[data-state='open'] .glass-stagger > *:nth-child(2) { animation-delay: 130ms; }
+  .glass-pop[data-state='open'] .glass-stagger > *:nth-child(3) { animation-delay: 170ms; }
+  .glass-pop[data-state='open'] .glass-stagger > *:nth-child(4) { animation-delay: 210ms; }
+  .glass-pop[data-state='open'] .glass-stagger > *:nth-child(5) { animation-delay: 250ms; }
+  .glass-pop[data-state='open'] .glass-stagger > *:nth-child(n + 6) { animation-delay: 290ms; }
+
+  @keyframes glass-in {
+    0% { opacity: 0; transform: scale(0.32, 0.18); border-radius: 999px; filter: blur(10px); }
+    38% { opacity: 1; transform: scale(1.05, 0.95); filter: blur(0); }
+    58% { transform: scale(0.98, 1.025); }
+    76% { transform: scale(1.008, 0.994); }
+    100% { opacity: 1; transform: scale(1); filter: blur(0); }
+  }
+  @keyframes glass-out {
+    0% { opacity: 1; transform: scale(1); filter: blur(0); }
+    100% { opacity: 0; transform: scale(0.4, 0.25); border-radius: 999px; filter: blur(8px); }
+  }
+  @keyframes glass-item-in {
+    from { opacity: 0; transform: translateY(8px) scale(0.98); filter: blur(4px); }
+    to { opacity: 1; transform: none; filter: blur(0); }
+  }
 }

@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useRef, type ReactNode } from 'react'
-import { motion, useMotionValueEvent, useReducedMotion, useScroll, useSpring, useTransform, type MotionValue } from 'framer-motion'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { AnimatePresence, motion, useMotionValueEvent, useReducedMotion, useScroll, useSpring, useTransform, type MotionValue } from 'framer-motion'
 import { Bell, ChevronDown, ChevronRight, Database, FileText, Home, LayoutGrid, ShieldCheck, TriangleAlert, Wifi, Zap, type LucideIcon } from 'lucide-react'
 import { useSize } from './canvas'
+import AnimatedTitle from './AnimatedTitle'
 
 /*
  * How I make a screen better, v3 (Kshitiz 2026-12-11). Pinned stage, native scroll.
@@ -25,7 +26,7 @@ const CAPTIONS: [string, string][] = [
   ['It didn’t start like this.', 'A screen nobody designed, and a pile of requests.'],
   ['Sort it.', 'Every request on a note, grouped by what matters.'],
   ['Sketch it.', 'Wireframes first, so the layout is settled before the pixels.'],
-  ['Build it. Ship it.', 'Designed in Figma, shipped in code, used every day.'],
+  ['Build it. Ship it.', 'Compare the cluttered screen with the finished design.'],
 ]
 
 const PHONE_W = 300
@@ -37,17 +38,31 @@ export default function ScreenFilm() {
   const track = useRef<HTMLElement>(null)
   const box = useRef<HTMLDivElement>(null)
   const { w, h } = useSize(box)
+  // The stage fills the dynamic viewport (it grows when iOS Safari's toolbar hides), but the phone is sized from the
+  // small viewport, so it doesn't jump in scale while the toolbar slides away. Only the backdrop fills the extra room.
+  const small = useRef<HTMLDivElement>(null)
+  const { h: smallH } = useSize(small)
   const still = useReducedMotion() ?? false
   const { scrollYProgress: raw } = useScroll({ target: track, offset: ['start start', 'end end'] })
   const eased = useSpring(raw, { stiffness: 260, damping: 34, mass: 0.8 })
   // First and last scenes extend past 0–1. Keep their offsets out of native scroll keyframes.
   const nativeProgress = useTransform(raw, value => value)
   const p = still ? nativeProgress : eased
-  const fit = w && h ? Math.min(1, (h - 250) / PHONE_H, (w - 32) / PHONE_W) : 0
+  const [scene, setScene] = useState(0)
+  const [request, setRequest] = useState(0)
+  const [comparison, setComparison] = useState(50)
+  useMotionValueEvent(p, 'change', value => {
+    setScene(Math.max(0, Math.min(4, Math.floor(value * 5))))
+    setRequest(Math.max(0, Math.min(3, Math.floor((value - 0.22) / 0.04))))
+  })
+  const fitH = smallH ? Math.min(h, smallH) : h
+  // Reserve actual space for the heading, progress, feedback and caption on small screens.
+  const fit = w && fitH ? Math.max(0, Math.min(1, (fitH - 400) / PHONE_H, (w - 48) / PHONE_W)) : 0
 
   return (
     <section ref={track} id="craft" aria-labelledby="film-title" className="relative h-[500svh] bg-canvas text-ink">
-      <div ref={box} className="sticky top-0 h-[100svh] overflow-hidden">
+      <div ref={box} className="h-stage sticky top-0 overflow-hidden">
+        <div ref={small} aria-hidden="true" className="pointer-events-none invisible absolute inset-x-0 top-0 h-svh" />
         <Mosaic p={p} w={w} h={h} still={still} />
 
         {/* The giant word behind the phone */}
@@ -59,25 +74,42 @@ export default function ScreenFilm() {
           ))}
         </div>
 
-        <div className="absolute inset-0 flex flex-col items-center justify-center px-4 py-6">
-          <h2 id="film-title" className="text-center text-[clamp(1.5rem,3vw,2.25rem)] leading-[1.1] font-bold tracking-[-0.035em] text-balance">
-            How I make a screen better.
-          </h2>
+        <div className="absolute inset-0 flex flex-col items-center justify-center px-4 py-5">
+          <AnimatedTitle id="film-title" title="How I make a screen better." className="text-center text-[clamp(1.25rem,3vw,2.25rem)] leading-[1.1] font-bold tracking-[-0.035em] text-balance" />
+
+          <ol aria-label="Design process" className="mt-4 flex items-center gap-3 text-[10px] font-medium sm:gap-5 sm:text-[11px]">
+            {['Result', 'Mess', 'Sort', 'Sketch', 'Ship'].map((label, i) => (
+              <li key={label} aria-current={scene === i ? 'step' : undefined} className={`flex items-center gap-1.5 transition-opacity ${scene === i ? 'opacity-100' : 'opacity-40'}`}>
+                <span aria-hidden="true" className={`size-1.5 rounded-full ${scene === i ? 'bg-ink' : 'bg-ink/40'}`} />{label}
+              </li>
+            ))}
+          </ol>
 
           {fit > 0 && (
-            <div className="relative mt-5" style={{ width: PHONE_W * fit, height: PHONE_H * fit }}>
+            <div className="relative mt-4 shrink-0" style={{ width: PHONE_W * fit, height: PHONE_H * fit }}>
               <div className="absolute top-0 left-0 origin-top-left" style={{ width: PHONE_W, height: PHONE_H, transform: `scale(${fit})` }}>
-                <Phone p={p} still={still} />
-                <Notes p={p} still={still} />
+                <Phone p={p} still={still} comparison={comparison} highlightCritical={scene === 1 && request === 2} />
               </div>
             </div>
           )}
 
-          <ol className="relative mt-5 grid w-full max-w-md px-6 text-center">
+          <div className="relative mt-4 flex h-[104px] w-full max-w-[360px] shrink-0 flex-col items-center">
+            <Feedback scene={scene} request={request} still={still} />
+            {scene === 4 && (
+              <div className="mt-3 w-full px-4">
+                <label htmlFor="screen-comparison" className="flex justify-between text-[10px] font-semibold"><span>Before</span><span>After</span></label>
+                <input id="screen-comparison" type="range" min="0" max="100" value={comparison}
+                  aria-label="Compare the before and after designs" aria-valuetext={`${comparison}% finished design`}
+                  onChange={event => setComparison(Number(event.target.value))} className="h-7 w-full cursor-ew-resize accent-[#26282c]" />
+              </div>
+            )}
+          </div>
+
+          <ol className="relative mt-2 grid w-full max-w-md px-2 text-center">
             {CAPTIONS.map(([title, line], i) => (
               <Show key={title} as="li" p={p} i={i} still={still} dy={10} seq className="col-start-1 row-start-1">
                 <span className="block text-[clamp(1.125rem,1.8vw,1.375rem)] font-semibold tracking-[-0.02em]">{title}</span>
-                <span className="mt-1 block text-[15px] text-ink-2">{line}</span>
+                <span className="mt-1 block text-[13px] leading-snug text-ink-2 sm:text-[15px]">{line}</span>
               </Show>
             ))}
           </ol>
@@ -156,21 +188,27 @@ function Mosaic({ p, w, h, still }: { p: MotionValue<number>; w: number; h: numb
 
 /* ---------- The phone and its screens ---------- */
 
-function Phone({ p, still }: { p: MotionValue<number>; still: boolean }) {
+function Phone({ p, still, comparison, highlightCritical }: { p: MotionValue<number>; still: boolean; comparison: number; highlightCritical: boolean }) {
   // The home screen scrolls itself while you read the first step, so the whole dashboard gets seen.
   const homeScroll = useTransform(p, [0.05, 0.17], [0, -640])
   return (
     <div
-      role="img"
+      role="group"
       aria-label="Phone showing a security dashboard home screen with incident counts, an alerts chart, firewall decisions and vulnerability severity. It changes to a cluttered old screen, sorted sticky notes, a wireframe and back to the finished design."
       className="absolute inset-0 rounded-[50px] bg-[#1d1d1f] p-[10px] shadow-[0_50px_100px_-40px_rgba(0,0,0,0.45),inset_0_0_0_1.5px_#3a3a3d]"
     >
       <div className="relative grid size-full overflow-hidden rounded-[40px] bg-white">
         <Show p={p} i={0} still={still} dy={0} className="col-start-1 row-start-1 will-change-[opacity]"><HomeScreen scroll={still ? undefined : homeScroll} /></Show>
-        <Show p={p} i={1} still={still} dy={0} className="col-start-1 row-start-1 will-change-[opacity]"><MessScreen /></Show>
+        <Show p={p} i={1} still={still} dy={0} className="col-start-1 row-start-1 will-change-[opacity]"><MessScreen highlightCritical={highlightCritical} /></Show>
         <Show p={p} i={2} still={still} dy={0} className="col-start-1 row-start-1 will-change-[opacity]"><SortScreen /></Show>
         <Show p={p} i={3} still={still} dy={0} className="col-start-1 row-start-1 will-change-[opacity]"><SketchScreen /></Show>
-        <Show p={p} i={4} still={still} dy={0} className="col-start-1 row-start-1 will-change-[opacity]"><HomeScreen /></Show>
+        <Show p={p} i={4} still={still} dy={0} className="col-start-1 row-start-1 will-change-[opacity]">
+          <div className="relative size-full">
+            <HomeScreen />
+            <div className="absolute inset-0" style={{ clipPath: `inset(0 ${comparison}% 0 0)` }}><MessScreen /></div>
+            <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 w-[2px] bg-[#26282c] shadow-[0_0_8px_#ffffff]" style={{ left: `${100 - comparison}%` }} />
+          </div>
+        </Show>
         <span className="absolute top-2 left-1/2 h-[24px] w-[82px] -translate-x-1/2 rounded-full bg-black" />
       </div>
     </div>
@@ -451,7 +489,7 @@ const rows = [
   ['INC-0117', 'WIN APP ERR', 'HIGH'], ['INC-0110', 'AGENT OFFLINE', 'CRIT'], ['INC-0102', 'FIM N/A', '??'], ['INC-0099', 'SCAN', 'OK'],
 ]
 
-function MessScreen() {
+function MessScreen({ highlightCritical = false }: { highlightCritical?: boolean }) {
   return (
     <div className="flex size-full flex-col bg-[#f3f4f6] pt-11 font-['Arial',sans-serif] text-[#111]">
       <div className="bg-[#1d4ed8] py-1.5 text-center text-[11px] font-bold text-white">SECURITY MONITOR v2.3</div>
@@ -461,7 +499,7 @@ function MessScreen() {
       <div className="bg-[#fde047] py-1 text-center text-[8.5px] font-bold text-[#dc2626]">NEW FEATURES!!! CLICK HERE!!!</div>
       <div className="grid grid-cols-3 gap-1 p-1.5">
         {kpis.map(([k, v], i) => (
-          <div key={k} className="border border-[#9ca3af] bg-white py-1 text-center">
+          <div key={k} className={`border border-[#9ca3af] bg-white py-1 text-center transition-colors ${highlightCritical && k === 'CRIT' ? 'ring-2 ring-[#067ff9] bg-[#eaf4ff]' : ''}`}>
             <div className="text-[7px] text-[#6b7280]">{k}</div>
             <div className={`text-[10px] font-bold tabular-nums ${i % 2 ? 'text-[#16a34a]' : 'text-[#dc2626]'}`}>{v}</div>
           </div>
@@ -477,7 +515,7 @@ function MessScreen() {
       <table className="mx-1.5 mt-1.5 border-collapse bg-white text-center text-[8.5px]">
         <tbody>
           {rows.map(r => (
-            <tr key={r[0]}>{r.map((c, i) => <td key={i} className={`border border-[#d1d5db] py-1 tabular-nums ${i === 2 ? (c === 'OK' ? 'text-[#16a34a]' : 'text-[#dc2626]') : ''}`}>{c}</td>)}</tr>
+            <tr key={r[0]} className={highlightCritical && r[2] === 'CRIT' ? 'bg-[#dcedff] outline-2 outline-[#067ff9]' : ''}>{r.map((c, i) => <td key={i} className={`border border-[#d1d5db] py-1 tabular-nums ${i === 2 ? (c === 'OK' ? 'text-[#16a34a]' : 'text-[#dc2626]') : ''}`}>{c}</td>)}</tr>
           ))}
         </tbody>
       </table>
@@ -559,44 +597,42 @@ function SketchScreen() {
   )
 }
 
-/* ---------- Messages around the phone: requests pile up in the mess, approvals land at the end. ---------- */
+/* ---------- Feedback stays outside the scaled phone, readable at every screen size. ---------- */
 
-const requests: [string, string, string][] = [
-  ['Manager', 'Can we add a 3D chart?', 'left-[-150px] top-[70px]'],
-  ['SOC lead', 'Put every alert on the home screen', 'right-[-160px] top-[150px]'],
-  ['Analyst', 'Where are the critical ones?', 'left-[-170px] top-[330px]'],
-  ['Client', 'I can never find anything.', 'right-[-140px] top-[430px]'],
-]
-const approvals: [string, string, string][] = [
-  ['Client', 'Approved. Ship it.', 'left-[-150px] top-[110px]'],
-  ['Analyst', 'Critical ones are the first thing I see.', 'right-[-150px] top-[260px]'],
-  ['Release', 'Version 1.0 is live', 'left-[-130px] top-[420px]'],
-]
+const REQUESTS = [
+  ['Manager', 'Can we add a 3D chart?'],
+  ['SOC lead', 'Put every alert on the home screen.'],
+  ['Analyst', 'Where are the critical ones?'],
+  ['Client', 'I can never find anything.'],
+] as const
 
-function Notes({ p, still }: { p: MotionValue<number>; still: boolean }) {
+function Feedback({ scene, request, still }: { scene: number; request: number; still: boolean }) {
+  const messages = [
+    ['The finished screen', 'One place to see what needs attention.'],
+    REQUESTS[request],
+    ['Set the priorities', 'Critical issues first. Extra features can wait.'],
+    ['Find the structure', 'Group the essentials before polishing the pixels.'],
+    ['See the difference', 'Drag below to compare before and after.'],
+  ]
+  const [who, message] = messages[scene]
   return (
-    <div aria-hidden="true">
-      {requests.map(([who, msg, pos], k) => <Note key={msg} p={p} from={0.24 + k * 0.03} to={0.41} still={still} who={who} msg={msg} pos={pos} />)}
-      {approvals.map(([who, msg, pos], k) => <Note key={msg} p={p} from={0.82 + k * 0.03} to={2} still={still} who={who} msg={msg} pos={pos} />)}
+    <div className={`relative w-full ${scene === 4 ? 'min-h-[35px]' : 'min-h-[76px]'}`}>
+      {scene !== 4 && <span aria-hidden="true" className="absolute inset-x-3 top-2 bottom-[-4px] rounded-[16px] bg-white/45" />}
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.div key={`${scene}-${scene === 1 ? request : 0}`}
+          initial={still ? false : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: still ? 0 : -6 }}
+          transition={{ duration: still ? 0 : 0.15 }}
+          className={scene === 4 ? 'relative text-center' : 'relative rounded-[16px] border border-white/70 bg-white/95 px-4 py-3 shadow-[0_8px_25px_-16px_#26384b50]'}>
+          {scene !== 4 && (
+            <div className="mb-1.5 flex items-center gap-2">
+              <ShieldCheck size={14} strokeWidth={1.75} className="shrink-0 text-[#067ff9]" aria-hidden="true" />
+              <span className="text-[11px] font-semibold text-ink">{who}</span>
+              {scene === 1 && <span className="ml-auto text-[10px] text-ink-3">Feedback {request + 1} / 4</span>}
+            </div>
+          )}
+          <p className="text-[12px] leading-snug text-ink sm:text-[13px]">{message}</p>
+        </motion.div>
+      </AnimatePresence>
     </div>
-  )
-}
-
-function Note({ p, from, to, still, who, msg, pos }: { p: MotionValue<number>; from: number; to: number; still: boolean; who: string; msg: string; pos: string }) {
-  const opacity = useTransform(p, [from, from + 0.025, to - 0.02, to], [0, 1, 1, 0])
-  const y = useTransform(p, [from, from + 0.03], [18, 0])
-  const scale = useTransform(p, [from, from + 0.03], [0.94, 1])
-  return (
-    <motion.div
-      className={`absolute ${pos} w-[230px] rounded-[18px] bg-white p-3 shadow-[0_18px_40px_-18px_rgba(0,0,0,0.35)]`}
-      style={{ opacity, y: still ? 0 : y, scale: still ? 1 : scale }}
-    >
-      <div className="flex items-center gap-2">
-        <span className="grid size-5 place-items-center rounded-[6px] text-white" style={{ background: C.info }}><ShieldCheck size={12} strokeWidth={2.25} /></span>
-        <span className="text-[11px] font-semibold text-ink">{who}</span>
-        <span className="ml-auto text-[10px] text-ink-3">now</span>
-      </div>
-      <div className="mt-1 text-[13px] leading-snug text-ink">{msg}</div>
-    </motion.div>
   )
 }

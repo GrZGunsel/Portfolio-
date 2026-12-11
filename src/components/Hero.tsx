@@ -71,7 +71,12 @@ export default function Hero({ showAvatar, entered, actionsReady, onWorkClick }:
             {showAvatar && <ClayAvatar className="size-9 ring-1 ring-black/10" />}
           </span>
           {/* The page's h1 is the full name (the main identity for search); it keeps the small label styling. */}
-          <h1 id="hero-title" className="text-sm font-semibold tracking-[-0.016em]">{person.name}</h1>
+          <motion.h1 id="hero-title" className="text-sm font-semibold tracking-[-0.016em]"
+            initial={still ? false : { opacity: 0, y: 10 }}
+            animate={entered ? { opacity: 1, y: 0 } : undefined}
+            transition={{ duration: still ? 0 : 0.65, ease: EASE_OUT }}>
+            {person.name}
+          </motion.h1>
         </div>
         <p className="mt-5 text-[clamp(2rem,4.4vw,3.75rem)] leading-[1.05] font-semibold tracking-[-0.035em] text-balance">
           {['Clear interfaces,', 'designed and built to ship.'].map((line, i) => (
@@ -120,7 +125,7 @@ export default function Hero({ showAvatar, entered, actionsReady, onWorkClick }:
 
           <img
             id="hero-portrait"
-            src="/assets/hero-clay-portrait.png"
+            src="/assets/hero-clay-portrait.webp"
             width={1216}
             height={1293}
             alt="Clay portrait of Kshitiz with curly hair and translucent lavender glasses"

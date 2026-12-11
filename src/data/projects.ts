@@ -25,20 +25,20 @@ export const portfolioProjects: PortfolioProject[] = [
     name: 'Harmonia Desktop',
     category: 'Music & audio',
     description: 'A desktop music app for audio extraction, playback and playlists, with optional 432 Hz retuning. Built with Next.js, React, TypeScript, Tauri and Rust.',
-    preview: '/assets/projects/harmonia/01-desktop-retune.png',
+    preview: '/assets/projects/harmonia/01-desktop-retune.webp',
     previewMode: 'desktop',
     platform: 'Desktop app · Windows & macOS',
     previewCaption: 'Harmonia Desktop · 432 Hz view · existing QA capture',
     gallery: [
       {
-        src: '/assets/projects/harmonia/02-favorites.png',
+        src: '/assets/projects/harmonia/02-favorites.webp',
         alt: 'Harmonia desktop Favorites playlist with a track list, sidebar and playback controls',
         caption: 'Favorites & playback · existing QA capture',
         width: 1365,
         height: 1000,
       },
       {
-        src: '/assets/projects/harmonia/03-playlist-import.png',
+        src: '/assets/projects/harmonia/03-playlist-import.webp',
         alt: 'Harmonia desktop playlist creation with fields for multiple YouTube links',
         caption: 'Playlist import · existing QA capture',
         width: 1365,
@@ -51,20 +51,20 @@ export const portfolioProjects: PortfolioProject[] = [
     name: 'LayaCut',
     category: 'Creative tools',
     description: 'A desktop video editor with music-synced montage generation and a multitrack timeline, built with React, TypeScript, Tauri and Rust.',
-    preview: '/assets/projects/layacut/01-layacut-editor.png',
+    preview: '/assets/projects/layacut/01-layacut-editor.webp',
     previewMode: 'desktop',
     platform: 'Desktop app',
     previewCaption: 'LayaCut editor · demo capture',
     gallery: [
       {
-        src: '/assets/projects/layacut/02-multitrack-timeline.png',
+        src: '/assets/projects/layacut/02-multitrack-timeline.webp',
         alt: 'LayaCut multitrack timeline with gameplay, titles and a music waveform',
         caption: 'Multitrack timeline · demo capture',
         width: 1604,
         height: 732,
       },
       {
-        src: '/assets/projects/layacut/03-sequence-inspector.png',
+        src: '/assets/projects/layacut/03-sequence-inspector.webp',
         alt: 'LayaCut sequence inspector showing format, duration, tracks and music tempo',
         caption: 'Sequence inspector · demo capture',
         width: 738,
@@ -74,7 +74,7 @@ export const portfolioProjects: PortfolioProject[] = [
   },
   {
     id: 'gym-app',
-    preview: '/assets/projects/gym.png',
+    preview: '/assets/projects/gym.webp',
     previewMode: 'mobile',
     name: 'Gym App',
     category: 'Fitness',
@@ -84,7 +84,7 @@ export const portfolioProjects: PortfolioProject[] = [
   },
   {
     id: 'task-management',
-    preview: '/assets/projects/tasks.png',
+    preview: '/assets/projects/tasks.webp',
     previewMode: 'desktop',
     name: 'Task Management System',
     category: 'Productivity',
@@ -94,7 +94,7 @@ export const portfolioProjects: PortfolioProject[] = [
   },
   {
     id: 'retailer-app',
-    preview: '/assets/projects/retailer.png',
+    preview: '/assets/projects/retailer.webp',
     previewMode: 'mobile',
     name: 'Retailer App',
     category: 'Retail',
@@ -104,7 +104,7 @@ export const portfolioProjects: PortfolioProject[] = [
   },
   {
     id: 'sasto-loan',
-    preview: '/assets/projects/loan.png',
+    preview: '/assets/projects/loan.webp',
     previewMode: 'desktop',
     name: 'Sasto Loan',
     category: 'Fintech',
@@ -114,7 +114,7 @@ export const portfolioProjects: PortfolioProject[] = [
   },
   {
     id: 'lumbini',
-    preview: '/assets/projects/lumbini.png',
+    preview: '/assets/projects/lumbini.webp',
     previewMode: 'desktop',
     name: 'Lumbini',
     category: 'Government',
@@ -124,7 +124,7 @@ export const portfolioProjects: PortfolioProject[] = [
   },
   {
     id: 'm3ta',
-    preview: '/assets/projects/m3ta.png',
+    preview: '/assets/projects/m3ta.webp',
     previewMode: 'mobile',
     name: 'M3TA',
     category: 'Fintech',

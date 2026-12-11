@@ -1,6 +1,7 @@
 import { useRef, useState, type CSSProperties } from 'react'
-import { motion, useReducedMotion, useScroll, useTransform, type MotionValue } from 'framer-motion'
+import { motion, useInView, useReducedMotion, useScroll, useTransform, type MotionValue } from 'framer-motion'
 import { Code2, Ear, GraduationCap, Pause, PenTool, Play, type LucideIcon } from 'lucide-react'
+import AnimatedTitle from './AnimatedTitle'
 
 // Real names only, from the site.ts timeline; add the rest when Kshitiz sends his full list (no placeholders on screen).
 // Logos: drop SVG/PNG files in public/assets/logos/ and set `logo`; until then each pill shows initials.
@@ -91,8 +92,8 @@ const statement: Token[] = [
   { text: 'and' }, { text: 'teach', pill: 'border-2 border-ink text-ink', icon: GraduationCap, tint: 'var(--ink)' }, { text: 'it' }, { text: 'to' }, { text: 'the' }, { text: 'next' }, { text: 'designers.' },
 ]
 
-function ClayIcon({ icon: Icon, tint, progress, pass, from, dir, still }: {
-  icon: LucideIcon; tint: string; progress: MotionValue<number>; pass: MotionValue<number>; from: number; dir: 1 | -1; still: boolean
+function ClayIcon({ icon: Icon, tint, progress, pass, from, dir, still, active }: {
+  icon: LucideIcon; tint: string; progress: MotionValue<number>; pass: MotionValue<number>; from: number; dir: 1 | -1; still: boolean; active: boolean
 }) {
   const rotate = useTransform(progress, [from, from + 0.06], [-30 * dir, 0], { clamp: true })
   const scale = useTransform(progress, [from, from + 0.04, from + 0.06], [0.5, 1.12, 1], { clamp: true })
@@ -103,19 +104,21 @@ function ClayIcon({ icon: Icon, tint, progress, pass, from, dir, still }: {
   return (
     <motion.span aria-hidden="true" className="mr-[0.22em] inline-grid align-[-0.14em]" style={still ? undefined : { rotate, scale }}>
       <motion.span className="inline-grid" style={still ? undefined : { rotateY: turn, rotate: tilt, y: float, transformPerspective: 220 }}>
+        <span className="clay-icon-idle inline-grid" style={{ animationPlayState: active && !still ? 'running' : 'paused', animationDelay: `${-from * 8}s`, animationDirection: dir === 1 ? 'normal' : 'reverse' }}>
         <motion.span
           variants={{ wobble: { rotate: [0, -14, 11, -6, 0], scale: [1, 1.14, 1], transition: { duration: 0.55, ease: 'easeOut' } } }}
           className="grid size-[0.95em] place-items-center rounded-[0.3em] bg-[radial-gradient(circle_at_32%_28%,#fff,#eeeef2_70%)] shadow-[inset_-0.05em_-0.07em_0.1em_rgba(0,0,0,0.16),inset_0.05em_0.06em_0.08em_rgba(255,255,255,0.9),0_0.06em_0.14em_rgba(0,0,0,0.22)]"
         >
           <Icon className="size-[0.6em]" strokeWidth={1.75} style={{ color: tint }} />
         </motion.span>
+        </span>
       </motion.span>
     </motion.span>
   )
 }
 
-function Word({ token, index, progress, pass, still }: {
-  token: Token; index: number; progress: MotionValue<number>; pass: MotionValue<number>; still: boolean
+function Word({ token, index, progress, pass, still, active }: {
+  token: Token; index: number; progress: MotionValue<number>; pass: MotionValue<number>; still: boolean; active: boolean
 }) {
   const step = 0.8 / statement.length
   const start = index * step
@@ -132,7 +135,7 @@ function Word({ token, index, progress, pass, still }: {
       style={still ? undefined : { opacity, scale }}
     >
       {token.icon && token.tint && (
-        <ClayIcon icon={token.icon} tint={token.tint} progress={progress} pass={pass} from={end - step * 0.5} dir={statement.filter(item => item.icon).indexOf(token) % 2 ? -1 : 1} still={still} />
+        <ClayIcon icon={token.icon} tint={token.tint} progress={progress} pass={pass} from={end - step * 0.5} dir={statement.filter(item => item.icon).indexOf(token) % 2 ? -1 : 1} still={still} active={active} />
       )}
       {token.text}
     </motion.span>
@@ -145,6 +148,8 @@ export default function Companies({ variant = 'logos' }: { variant?: Variant }) 
   const still = useReducedMotion() ?? false
   // Restored statement (Kshitiz 2026-12-11, "bring previous"): solid pills, clay icons, words ink in as it scrolls up.
   const line = useRef<HTMLParagraphElement>(null)
+  const statementSection = useRef<HTMLElement>(null)
+  const iconsActive = useInView(statementSection, { amount: 0.15 })
   const { scrollYProgress: raw } = useScroll({ target: line, offset: ['start end', 'start 0.25'] })
   // A plain JS copy: Framer otherwise hands opacity to a native scroll timeline, which misreads it.
   const scrollYProgress = useTransform(raw, v => v)
@@ -152,7 +157,7 @@ export default function Companies({ variant = 'logos' }: { variant?: Variant }) 
   const pass = useTransform(passRaw, v => v)
   const words = statement.map((token, index) => (
     <span key={index}>
-      <Word token={token} index={index} progress={scrollYProgress} pass={pass} still={still} />
+      <Word token={token} index={index} progress={scrollYProgress} pass={pass} still={still} active={iconsActive} />
       {index < statement.length - 1 && ' '}
     </span>
   ))
@@ -161,9 +166,7 @@ export default function Companies({ variant = 'logos' }: { variant?: Variant }) 
     <>
     <section aria-labelledby="companies-title" className="section-y bg-canvas text-ink">
       <div className="wrap">
-        <h2 id="companies-title" className="type-meta">
-          Teams I've designed, built and taught with
-        </h2>
+        <AnimatedTitle id="companies-title" className="type-meta" title="Teams I've designed, built and taught with" />
 
         <div role="list" aria-label="Companies" className={variant === 'logos' ? 'mt-5' : 'mt-6 flex flex-col gap-3'}>
           {variant === 'logos' ? (
@@ -177,7 +180,7 @@ export default function Companies({ variant = 'logos' }: { variant?: Variant }) 
         </div>
       </div>
     </section>
-    <section aria-label="What I do" className="section-y bg-canvas text-center text-ink">
+    <section ref={statementSection} aria-label="What I do" className="section-y bg-canvas text-center text-ink">
       <div className="wrap">
         <p ref={line} className={statementText}>{words}</p>
       </div>

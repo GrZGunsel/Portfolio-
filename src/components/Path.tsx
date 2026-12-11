@@ -82,26 +82,26 @@ function Role({ stop, last }: { stop: Stop; last: boolean }) {
   return (
     <motion.li
       ref={row}
-      className={`group relative grid gap-x-8 gap-y-3 pt-7 pl-9 md:pt-0 md:grid-cols-[minmax(0,3fr)_minmax(0,5fr)_minmax(0,4fr)] md:pl-12 ${last ? '' : 'border-b border-hairline'}`}
+      className={`group relative grid gap-x-8 gap-y-3 pt-7 pl-9 md:pl-12 lg:grid-cols-[minmax(0,3fr)_minmax(0,5fr)_minmax(0,4fr)] lg:pt-0 ${last ? '' : 'border-b border-hairline'}`}
       style={still ? undefined : { opacity, y }}
     >
       {/* Timeline dot: ring for side roles (teaching, study), solid for jobs. */}
-      <span aria-hidden="true" className="absolute top-[32px] left-0 grid size-[15px] place-items-center rounded-full border border-ink/25 bg-canvas md:top-[38px] md:left-[2px] lg:top-[46px]">
+      <span aria-hidden="true" className="absolute top-[32px] left-0 grid size-[15px] place-items-center rounded-full border border-ink/25 bg-canvas md:left-[2px] lg:top-[46px]">
         <motion.span
           className={`size-[9px] rounded-full ${alongside ? 'border-2 border-ink bg-canvas' : 'bg-ink'}`}
           style={still ? undefined : { opacity: dotFill, scale: dotScale }}
         />
       </span>
 
-      <div className="py-1 md:py-0 md:pt-[34px] lg:pt-[42px]">
+      <div className="py-1 lg:py-0 lg:pt-[42px]">
         <p className="type-meta tabular-nums">{stop.dates ?? (stop.label === 'Teach' ? 'Alongside' : 'Education')}</p>
         {length && <p className="mt-1 text-[12px] text-ink-3 tabular-nums">{length}</p>}
       </div>
-      <div className="md:py-8 lg:py-10 md:pt-8 lg:pt-10">
+      <div className="lg:py-10">
         <h3 className="type-h3 transition-transform duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:translate-x-1 motion-reduce:transition-none">{stop.title}</h3>
         {stop.org && <p className="mt-1 type-body font-medium text-ink">{stop.org}</p>}
       </div>
-      <div className="pb-8 md:py-8 md:pt-[34px] lg:pb-10 lg:pt-[42px]">
+      <div className="pb-8 lg:py-10 lg:pt-[42px]">
         <p className="type-body">{stop.body}</p>
         {stop.tags.length > 0 && (
           <ul aria-label="Focus" className="mt-4 flex flex-wrap gap-1.5">

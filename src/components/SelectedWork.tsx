@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { motion, useReducedMotion, useScroll } from 'framer-motion'
+import { animate, motion, useDragControls, useMotionValue, useReducedMotion, useScroll } from 'framer-motion'
 import { useScrub } from '@/lib/useScrub'
 import { ArrowLeft, ArrowRight, ArrowUpRight, Play, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { portfolioProjects, sampleCaseStudies, type PortfolioProject } from '@/data/projects'
 import SectionHead from './SectionHead'
+import AnimatedTitle from './AnimatedTitle'
 
 const TINTS = ['sky', 'peach', 'sand', 'sage', 'mist', 'peach']
 
@@ -32,7 +33,7 @@ export default function SelectedWork() {
             <a href="/projects/">View all projects<ArrowRight aria-hidden="true" strokeWidth={1.75} /></a>
           </Button>
         </div>
-        <ul aria-label="Featured projects" className="mt-12 grid grid-cols-1 gap-5 md:grid-cols-2 lg:mt-16 lg:grid-cols-12 lg:gap-6">
+        <ul aria-label="Featured projects" className="mt-12 grid grid-cols-1 gap-8 md:grid-cols-2 lg:mt-20 lg:grid-cols-12 lg:gap-x-8 lg:gap-y-10">
           {bentoOrder().map(project => <BentoTile key={project.id} project={project} index={portfolioProjects.indexOf(project)} onOpen={drawer.open} />)}
         </ul>
       </div>
@@ -43,19 +44,19 @@ export default function SelectedWork() {
 
 /*
  * Bento layout, desktop (12 columns): wide + narrow rows that alternate sides, then two halves.
- * Phones stack in this order; tablets use two columns with the feature tiles full width.
+ * Phones stack in this order; tablets use two equal columns.
  */
 /** lag: how much later in the scroll a tile lands than the first tile of its row, so rows arrive left to right. */
-type BentoSlot = { span: string; height: string; feature?: boolean; badge?: boolean; lag?: number }
+type BentoSlot = { span: string; height: string; feature?: boolean; lag?: number }
 const BENTO: Record<string, BentoSlot> = {
-  harmonia: { span: 'md:col-span-2 lg:col-span-8', height: 'lg:h-[560px]', feature: true, badge: true },
-  'gym-app': { span: 'lg:col-span-4', height: 'lg:h-[560px]', lag: 0.12 },
-  'retailer-app': { span: 'lg:col-span-4', height: 'lg:h-[500px]' },
-  layacut: { span: 'md:col-span-2 lg:col-span-8', height: 'lg:h-[500px]', feature: true, badge: true, lag: 0.12 },
-  'task-management': { span: 'md:col-span-2 lg:col-span-8', height: 'lg:h-[480px]', feature: true },
-  m3ta: { span: 'lg:col-span-4', height: 'lg:h-[480px]', lag: 0.12 },
-  'sasto-loan': { span: 'lg:col-span-6', height: 'lg:h-[460px]' },
-  lumbini: { span: 'md:col-span-2 lg:col-span-6', height: 'lg:h-[460px]', lag: 0.12 },
+  harmonia: { span: 'lg:col-span-7', height: 'lg:h-[520px]', feature: true },
+  'gym-app': { span: 'lg:col-span-5', height: 'lg:h-[520px]', lag: 0.12 },
+  'retailer-app': { span: 'lg:col-span-5', height: 'lg:h-[520px]' },
+  layacut: { span: 'lg:col-span-7', height: 'lg:h-[520px]', feature: true, lag: 0.12 },
+  'task-management': { span: 'lg:col-span-7', height: 'lg:h-[520px]', feature: true },
+  m3ta: { span: 'lg:col-span-5', height: 'lg:h-[520px]', lag: 0.12 },
+  'sasto-loan': { span: 'lg:col-span-6', height: 'lg:h-[520px]' },
+  lumbini: { span: 'lg:col-span-6', height: 'lg:h-[520px]', lag: 0.12 },
 }
 const BENTO_ORDER = ['harmonia', 'gym-app', 'retailer-app', 'layacut', 'task-management', 'm3ta', 'sasto-loan', 'lumbini']
 
@@ -77,7 +78,7 @@ function bentoOrder() {
 }
 
 function BentoTile({ project, index, onOpen }: { project: PortfolioProject; index: number; onOpen: OpenProject }) {
-  const slot = BENTO[project.id] ?? { span: 'lg:col-span-6', height: 'lg:h-[460px]' }
+  const slot = BENTO[project.id] ?? { span: 'lg:col-span-6', height: 'lg:h-[520px]' }
   const mobile = project.previewMode === 'mobile'
   const dark = project.id === 'harmonia' || project.id === 'layacut'
   const still = useReducedMotion() ?? false
@@ -113,10 +114,9 @@ function BentoTile({ project, index, onOpen }: { project: PortfolioProject; inde
         className={`group relative flex h-[440px] w-full flex-col overflow-hidden rounded-[28px] text-left ring-1 ring-black/[0.04] transition-shadow duration-300 hover:shadow-[0_24px_48px_-28px_rgb(0_0_0/0.35)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus motion-reduce:transition-none sm:h-[480px] ${slot.height}`}
       >
         {/* Copy */}
-        <motion.div style={still ? undefined : { y: copyY, opacity: copyOpacity }} className={`relative z-10 flex items-start justify-between gap-4 p-7 pb-6 sm:p-8 sm:pb-7 ${slot.feature ? 'lg:px-10 lg:pt-9' : ''}`}>
+        <motion.div style={still ? undefined : { y: copyY, opacity: copyOpacity }} className="relative z-10 flex items-start justify-between gap-4 p-7 pb-8 sm:p-8 sm:pb-9 lg:p-10 lg:pb-10">
           <div className="min-w-0">
             <span className={`flex flex-wrap items-center gap-2 text-[11px] font-medium tracking-[0.03em] ${dark ? 'text-white/60' : 'text-ink-2'}`}>
-              {slot.badge && <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${dark ? 'bg-white/10 text-white/80' : 'bg-ink text-white'}`}>Featured</span>}
               {project.category}
               <span aria-hidden="true" className={`size-1 rounded-full ${dark ? 'bg-white/25' : 'bg-ink/25'}`} />{mobile ? 'Mobile app' : project.platform ? 'Desktop app' : 'Web design'}
               {project.video && <span className="inline-flex items-center gap-1 rounded-full bg-white/80 px-2 py-0.5 text-[11px] font-semibold text-ink"><Play size={10} fill="currentColor" aria-hidden="true" />Promo</span>}
@@ -132,13 +132,13 @@ function BentoTile({ project, index, onOpen }: { project: PortfolioProject; inde
         {/* Phone previews crop naturally; desktop windows retain a consistent inset. */}
         <motion.div style={still ? undefined : { y: screenY, rotate: screenRotate }} className="relative min-h-0 flex-1 origin-bottom">
           {mobile ? (
-            <div className="absolute top-0 left-1/2 w-[58%] max-w-[250px] min-w-[180px] -translate-x-1/2 transition-transform duration-500 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:-translate-y-3 motion-reduce:transition-none">
+            <div className="absolute top-2 left-1/2 w-[52%] max-w-[220px] min-w-[160px] -translate-x-1/2 transition-transform duration-500 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:-translate-y-3 motion-reduce:transition-none">
               <div className="overflow-hidden rounded-[30px] bg-[#1c1c1e] p-[6px] shadow-[0_24px_48px_-20px_rgb(0_0_0/0.45)]">
                 <ProjectMedia project={project} className="aspect-[430/932] w-full rounded-[25px] object-cover object-top" />
               </div>
             </div>
           ) : (
-            <div className="absolute inset-x-6 top-0 bottom-6 flex transition-transform duration-500 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:-translate-y-1 motion-reduce:transition-none sm:inset-x-8 sm:bottom-8">
+            <div className="absolute inset-x-6 top-0 bottom-6 flex transition-transform duration-500 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:-translate-y-1 motion-reduce:transition-none sm:inset-x-8 sm:bottom-8 lg:inset-x-10 lg:bottom-10">
               <div className={`flex min-h-0 w-full flex-col overflow-hidden rounded-[12px] shadow-[0_24px_48px_-24px_rgb(0_0_0/0.4)] ring-1 ${dark ? 'bg-[#101113] ring-white/10' : 'bg-white ring-black/[0.06]'}`}>
                 <div aria-hidden="true" className="flex h-7 shrink-0 items-center gap-1.5 border-b border-black/[0.06] bg-[#fafafa] px-3">
                   <span className="size-2 rounded-full bg-[#ff5f57]" /><span className="size-2 rounded-full bg-[#febc2e]" /><span className="size-2 rounded-full bg-[#28c840]" />
@@ -227,7 +227,7 @@ export function ProjectArchive() {
   return (
     <main aria-labelledby="archive-title" className="bg-canvas text-ink">
       <div className="wrap section-y">
-        <h1 id="archive-title" className="text-[clamp(2.5rem,6vw,4.75rem)] leading-[0.98] font-bold tracking-[-0.05em]">All projects</h1>
+        <AnimatedTitle as="h1" id="archive-title" title="All projects" className="text-[clamp(2.5rem,6vw,4.75rem)] leading-[0.98] font-bold tracking-[-0.05em]" />
         <p className="type-body mt-5 max-w-[56ch]">Explore my product designs. Open a project for screens and a case-study overview.</p>
         <div role="group" aria-label="Filter projects by category" className="mt-10 flex flex-wrap gap-2">
           {categories.map(item => <Button key={item} variant="outline" aria-pressed={category === item} aria-controls="project-list" onClick={() => setCategory(item)} className="min-h-11 rounded-full px-4 font-semibold aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-white">{item}</Button>)}
@@ -244,24 +244,57 @@ export function ProjectArchive() {
 
 function ProjectDrawer({ selected: project, setSelected, trigger }: ReturnType<typeof useProjectDrawer>) {
   const scroller = useRef<HTMLDivElement>(null)
+  const panel = useRef<HTMLDivElement>(null)
+  const closing = useRef(false)
+  const still = useReducedMotion() ?? false
+  const dragY = useMotionValue(0)
+  const dragControls = useDragControls()
   const index = project ? portfolioProjects.indexOf(project) : -1
   const story = project ? sampleCaseStudies[project.id] : null
 
   useEffect(() => {
+    closing.current = false
     scroller.current?.scrollTo({ top: 0, behavior: 'instant' })
   }, [project?.id])
 
+  function closeDrawer() {
+    if (closing.current) return
+    closing.current = true
+    void animate(dragY, (panel.current?.offsetHeight ?? window.innerHeight) + 24, {
+      duration: still ? 0 : 0.28,
+      ease: [0.32, 0.72, 0, 1],
+      onComplete: () => setSelected(null),
+    })
+  }
+
   return (
-    <Sheet open={!!project} onOpenChange={open => { if (!open) setSelected(null) }}>
-      <SheetContent side="bottom" showCloseButton={false}
+    <Sheet open={!!project} onOpenChange={open => { if (!open) closeDrawer() }}>
+      <SheetContent asChild side="bottom" showCloseButton={false}
         onOpenAutoFocus={event => { event.preventDefault(); scroller.current?.focus() }}
         onCloseAutoFocus={event => {
           if (trigger.current?.isConnected) { event.preventDefault(); trigger.current.focus() }
         }}
-        className="gap-0 rounded-t-[28px] border-0 bg-canvas p-0 text-ink data-[side=bottom]:h-[94dvh] motion-reduce:duration-0">
-        <div className="relative flex h-16 shrink-0 items-center justify-center border-b border-hairline px-5">
-          <span aria-hidden="true" className="h-1.5 w-10 rounded-full bg-ink/15" />
-          <SheetClose aria-label="Close project details" className="press absolute right-4 grid size-11 place-items-center rounded-full bg-studio focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"><X size={19} aria-hidden="true" /></SheetClose>
+        className="gap-0 rounded-t-[28px] border-0 bg-canvas p-0 text-ink data-[side=bottom]:h-[94dvh] data-open:animate-none data-closed:animate-none transition-none">
+        <motion.div ref={panel} style={{ y: dragY }}
+          initial={still ? { y: 0 } : { y: '100%' }} animate={{ y: 0 }}
+          transition={still ? { duration: 0 } : { type: 'spring', stiffness: 320, damping: 34 }}
+          drag="y" dragListener={false} dragControls={dragControls}
+          dragConstraints={{ top: 0 }} dragElastic={0.04} dragMomentum={false}
+          onDragEnd={(_event, info) => {
+            const threshold = Math.min(150, (panel.current?.offsetHeight ?? 600) * 0.2)
+            if (info.offset.y > threshold || (info.offset.y > 30 && info.velocity.y > 600)) closeDrawer()
+            else void animate(dragY, 0, still ? { duration: 0 } : { type: 'spring', stiffness: 420, damping: 32 })
+          }}>
+        <div className="relative flex h-16 shrink-0 touch-none items-center justify-center px-5 cursor-grab active:cursor-grabbing"
+          onPointerDown={event => {
+            if (closing.current || (event.target as HTMLElement).closest('[data-drawer-close]')) return
+            dragControls.start(event)
+          }}>
+          <button type="button" onClick={event => { if (event.detail === 0) closeDrawer() }} aria-label="Drag down to close project, or press Enter"
+            className="grid h-11 w-24 touch-none place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
+            <span aria-hidden="true" className="h-1.5 w-10 rounded-full bg-ink/15" />
+          </button>
+          <SheetClose data-drawer-close aria-label="Close project details" className="press absolute right-4 grid size-11 place-items-center rounded-full bg-studio focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"><X size={19} aria-hidden="true" /></SheetClose>
         </div>
         {project && story && (
           <div ref={scroller} tabIndex={-1} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-8 pb-[calc(3rem+env(safe-area-inset-bottom))] outline-none sm:px-8">
@@ -325,6 +358,7 @@ function ProjectDrawer({ selected: project, setSelected, trigger }: ReturnType<t
             </article>
           </div>
         )}
+        </motion.div>
       </SheetContent>
     </Sheet>
   )
