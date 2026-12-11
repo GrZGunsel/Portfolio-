@@ -1,402 +1,743 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { motion, useInView, useMotionValue, useReducedMotion, useScroll, useTransform, type MotionValue } from 'framer-motion'
-import { Camera, Code2, Files, Frame, Gamepad2, GitBranch, Hash, MousePointer2, Mountain, PenTool, Play, Search, Square, Type, type LucideIcon } from 'lucide-react'
-import { useScrub } from '@/lib/useScrub'
-import { clips, postcards } from '@/data/about-media'
-import { person, timeline } from '@/data/site'
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
+import {
+  Camera,
+  ChevronLeft,
+  ChevronRight,
+  Code2,
+  Gamepad2,
+  Layers,
+  Maximize2,
+  RotateCcw,
+  X,
+} from 'lucide-react'
+import { postcards, testimonials, type TestimonialNote } from '@/data/about-media'
+import { person, teaching } from '@/data/site'
+import { useMedia } from '@/lib/useMedia'
 import SectionHead from './SectionHead'
 
 /*
- * About (Kshitiz 2026-12-11): four separate parts, each shown in the tool that side of him lives in.
- * Design → a Figma canvas. Vibe coding → a VS Code window. Travel → postcards (his photos). Gaming → a clip player (his clips).
- * Every scene is scroll-linked (transform / opacity only) and builds up as it scrolls into view. Static under reduced motion.
+ * About: Apple-clean Studio Notice Board + "Shot on the road." photography strip.
+ * 1. StudioPinboard: .canvas-grid pinboard framing Kshitiz's portrait and intro with draggable/keyboard-movable
+ *    verified craft notes (left) and testimonial slots wired to about-media.ts (right).
+ * 2. Gallery (#photography): native snap-scroll road photos with live counter + accessible 100dvh PhotoLightbox.
+ * 3. Verified 4-column career & foundation spec strip.
  */
 
-const career = timeline.filter(entry => entry.dates || entry.role === 'UI/UX Lecturer' || entry.role === 'Computing')
+const EASE_OUT = [0.23, 1, 0.32, 1] as const
+
+type NoteTint = 'sky' | 'sage' | 'sand' | 'peach' | 'mist'
+
+type StudioNoteItem = {
+  id: string
+  icon: typeof Layers
+  title: string
+  meta: string
+  body: string
+  tint: NoteTint
+  tilt: number
+}
+
+const STUDIO_NOTES: readonly StudioNoteItem[] = [
+  {
+    id: 'craft-systems',
+    icon: Layers,
+    title: 'Product & systems',
+    meta: 'Design & lecturing',
+    body: 'Fintech LOS, enterprise & consumer UI — plus UI/UX lecturing at PCPS & Techspire College.',
+    tint: 'sky',
+    tilt: -2.4,
+  },
+  {
+    id: 'craft-engineering',
+    icon: Code2,
+    title: 'Vibe engineering',
+    meta: 'Code & craft',
+    body: `${teaching.computing} + ${teaching.stack.join(', ')} — shipping Harmonia-Cloud, Web Video Editor & GymApp.`,
+    tint: 'sage',
+    tilt: 2,
+  },
+  {
+    id: 'craft-life',
+    icon: Gamepad2,
+    title: `Off-screen · ${person.handle}`,
+    meta: 'Camera & FPS',
+    body: 'On the road with a camera for light & framing — and Apex Legends, Valorant, CS & R6 for HUD clarity.',
+    tint: 'sand',
+    tilt: -1.8,
+  },
+] as const
+
+const TESTIMONIAL_TILTS = [2.4, -2, 1.8] as const
+
+const PASTEL_VAR: Record<NoteTint, string> = {
+  sky: 'var(--pastel-sky)',
+  sage: 'var(--pastel-sage)',
+  sand: 'var(--pastel-sand)',
+  peach: 'var(--pastel-peach)',
+  mist: 'var(--pastel-mist)',
+}
+
+type PhotoItem = {
+  src: string
+  alt: string
+  width: number
+  height: number
+  place?: string
+}
+
+const PHOTOS: PhotoItem[] = postcards.filter(
+  (card): card is PhotoItem => Boolean(card.src && card.width && card.height),
+)
 
 export default function About() {
-  const still = useReducedMotion() ?? false
   return (
-    <section id="about" aria-labelledby="about-title" className="relative scroll-mt-20 overflow-x-clip bg-canvas px-5 pt-16 pb-24 text-ink sm:px-8 lg:pt-28 lg:pb-36">
-      <div className="mx-auto max-w-[1180px]">
-        <SectionHead
-          id="about-title"
-          title="About me"
-          lead={`I’m ${person.name}, a Senior UI/UX Designer and Lecturer based in ${person.location}. Four sides of me, each in the tool it lives in.`}
-        />
+    <section
+      id="about"
+      aria-labelledby="about-title"
+      className="relative scroll-mt-20 overflow-x-clip section-y text-ink [--edge:1.25rem] sm:[--edge:2rem]"
+    >
+      <div className="wrap">
+        <SectionHead id="about-title" title="About me" />
+      </div>
 
-        <div className="mt-16 grid gap-28 lg:mt-24 lg:gap-40">
-          <Part id="about-designer" Icon={PenTool} label="UI/UX design" title="Senior UI/UX Designer and Lecturer" still={still}
-            detail="I design software for fintech, enterprise, and consumer teams. At PCPS College and Techspire College, I teach students how to go from a user problem to a working interface.">
-            {p => <FigmaScene p={p} />}
-          </Part>
-          <Part id="about-engineer" Icon={Code2} label="Vibe coding" title="From design to working UI" still={still} flip
-            detail="My path into design started with HTML, CSS, and JavaScript. Today I use React, TypeScript, and AI-assisted coding to build and test the interfaces I design. This site is one of them.">
-            {p => <CodeScene p={p} />}
-          </Part>
-          <Part id="photography" Icon={Camera} label="Travel" title="Postcards from the road" still={still}
-            detail="I take photos while travelling and on rides and treks. It’s another way to practise framing, working with light, and deciding what belongs in the frame.">
-            {p => <Postcards p={p} />}
-          </Part>
-          <Part id="about-gamer" Icon={Gamepad2} label="Gaming" title="In game, I’m @Gunsel" still={still} flip
-            detail="I mainly play Apex Legends and Valorant. I pay attention to what a HUD makes easy to read and how quickly a ping gets the right information to teammates.">
-            {p => <ClipPlayer p={p} />}
-          </Part>
-        </div>
+      <StudioPinboard />
 
-        <Timeline still={still} />
+      <Gallery />
+
+      <div className="wrap">
+        <dl className="mt-20 grid gap-y-8 border-t border-hairline pt-8 sm:grid-cols-2 lg:mt-24 lg:grid-cols-4 lg:gap-x-8">
+          {[
+            ['Designing since', '2021'],
+            ['Based in', person.location],
+            ['Foundation', teaching.computing],
+            ['Handle', person.handle],
+          ].map(([k, v]) => (
+            <div key={k}>
+              <dt className="type-meta">{k}</dt>
+              <dd className="type-body mt-1 font-semibold text-ink tabular-nums">
+                {v}
+              </dd>
+            </div>
+          ))}
+        </dl>
       </div>
     </section>
   )
 }
 
-/** One side of Kshitiz: words on one side, its scene on the other. The scene gets a 0→1 progress as it scrolls into view. */
-function Part({ id, Icon, label, title, detail, flip, still, children }: {
-  id: string; Icon: LucideIcon; label: string; title: string; detail: string; flip?: boolean; still: boolean
-  children: (p: MotionValue<number>) => ReactNode
-}) {
-  const row = useRef<HTMLElement>(null)
-  const { scrollYProgress } = useScroll({ target: row, offset: ['start end', 'center 45%'] })
-  const done = useMotionValue(1)
-  const p = still ? done : scrollYProgress
-  const rise = useTransform(p, [0, 0.6], [90, 0])
-  const grow = useTransform(p, [0, 0.6], [0.92, 1])
+/** Interactive studio pinboard flanking Kshitiz's portrait with verified craft notes and testimonial sticky notes. */
+function StudioPinboard() {
+  const isDesktop = useMedia('(min-width: 64rem)')
+  const [offsets, setOffsets] = useState<Record<string, { x: number; y: number }>>({})
+  const [zOrder, setZOrder] = useState<string[]>([])
+
+  const hasMoved = Object.values(offsets).some(pos => pos.x !== 0 || pos.y !== 0)
+
+  const bringToFront = useCallback((id: string) => {
+    setZOrder(prev => (prev[prev.length - 1] === id ? prev : [...prev.filter(item => item !== id), id]))
+  }, [])
+
+  const moveNote = useCallback((id: string, x: number, y: number) => {
+    const clampedX = Math.max(-220, Math.min(220, x))
+    const clampedY = Math.max(-140, Math.min(140, y))
+    setOffsets(prev => ({ ...prev, [id]: { x: clampedX, y: clampedY } }))
+  }, [])
+
+  const resetNotes = useCallback(() => {
+    setOffsets({})
+    setZOrder([])
+  }, [])
+
   return (
-    <article id={id} aria-labelledby={`${id}-title`} className={`grid scroll-mt-24 items-center gap-10 lg:gap-16 ${flip ? "lg:grid-cols-[minmax(0,1.28fr)_minmax(0,0.72fr)]" : "lg:grid-cols-[minmax(0,0.72fr)_minmax(0,1.28fr)]"}`}>
-      <div className={flip ? 'lg:order-last' : undefined}>
-        <p className="flex items-center gap-2 text-[15px] font-medium text-ink-2">
-          <Icon size={16} strokeWidth={1.75} aria-hidden="true" /> {label}
-        </p>
-        <h3 id={`${id}-title`} className="mt-4 text-[clamp(1.875rem,3.4vw,3rem)] leading-[1.02] font-bold tracking-[-0.045em] text-balance">{title}</h3>
-        <p className="mt-4 max-w-[42ch] text-[17px] leading-[1.5] text-ink-2">{detail}</p>
-      </div>
-      <motion.figure ref={row} className="m-0 will-change-transform" style={{ y: rise, scale: grow }}>
-        {children(p)}
-      </motion.figure>
-    </article>
-  )
-}
-
-/* ─── Design: a Figma canvas ───────────────────────────────────────────────────────────────────── */
-
-const layers = ['Top bar', 'KPI cards', 'Activity chart', 'Bottom nav']
-// Scroll steps for the selection: one layer after another, from the moment the scene is mostly in.
-const step = (i: number) => [0.3 + i * 0.16, 0.36 + i * 0.16] as const
-
-function FigmaScene({ p }: { p: MotionValue<number> }) {
-  // The cursor visits each selected layer (positions are % of the canvas).
-  const cx = useScrub(p, [0.2, 0.36, 0.52, 0.68, 0.84], ['70%', '46%', '46%', '50%', '46%'])
-  const cy = useScrub(p, [0.2, 0.36, 0.52, 0.68, 0.84], ['80%', '18%', '36%', '58%', '84%'])
-  return (
-    <Window className="bg-[#f5f5f5]" label="Figma-style canvas, redrawn: a phone home screen with one layer selected at a time">
-      <div className="flex h-9 shrink-0 items-center gap-3 bg-[#2c2c2c] px-3 text-white/70">
-        {[MousePointer2, Frame, Square, PenTool, Type].map((I, i) => (
-          <I key={i} size={14} strokeWidth={1.75} className={i === 0 ? 'text-white' : undefined} />
-        ))}
-        <span className="mx-auto text-[11px] text-white/60">Mobile UI <span className="text-white/35">/</span> Home</span>
-        <span className="grid size-5 place-items-center rounded-full bg-[#0d99ff] text-[10px] font-semibold text-white">K</span>
-        <span className="rounded-[5px] bg-[#0d99ff] px-2 py-0.5 text-[10px] font-semibold text-white">Share</span>
-      </div>
-      <div className="flex min-h-0 flex-1 text-[11px] text-[#333]">
-        <div className="hidden w-[22%] shrink-0 border-r border-black/10 bg-white p-2.5 sm:block">
-          <p className="font-semibold">Layers</p>
-          <p className="mt-2 flex items-center gap-1.5 text-[#333]"><Hash size={11} strokeWidth={1.75} /> Home · Light</p>
-          <ul className="mt-1">
-            {layers.map((name, i) => <Layer key={name} name={name} index={i} p={p} />)}
-          </ul>
-        </div>
-        <div className="relative min-w-0 flex-1 overflow-hidden">
-          <p className="absolute top-[5%] left-[31%] text-[10px] text-[#888]">Home · Light</p>
-          <div className="absolute top-[10%] bottom-[-8%] left-[31%] w-[38%] rounded-[14px] bg-white p-[4%] shadow-[0_8px_30px_-12px_rgba(0,0,0,0.25)]">
-            <Selectable index={0} p={p} className="h-[7%] rounded-[4px]">
-              <div className="flex h-full items-center justify-between"><span className="h-1.5 w-1/3 rounded-full bg-[#1d1d1f]" /><span className="size-3 rounded-full bg-[#e8e8ed]" /></div>
-            </Selectable>
-            <Selectable index={1} p={p} className="mt-[6%] grid h-[17%] grid-cols-2 gap-[6%]">
-              {['#dcecfb', '#fde0ec'].map(c => <span key={c} className="rounded-[6px]" style={{ background: c }} />)}
-            </Selectable>
-            <Selectable index={2} p={p} className="mt-[6%] flex h-[26%] items-end gap-[5%] rounded-[6px] bg-[#f5f5f7] p-[5%]">
-              {[40, 65, 50, 85, 60, 75, 45].map((h, i) => <span key={i} className="flex-1 rounded-t-[2px] bg-[#0066cc]" style={{ height: `${h}%`, opacity: i === 3 ? 1 : 0.35 }} />)}
-            </Selectable>
-            <div className="mt-[6%] grid gap-[4%]">
-              {[0, 1].map(i => <span key={i} className="h-3 rounded-[4px] bg-[#f5f5f7]" />)}
-            </div>
-            <Selectable index={3} p={p} className="absolute inset-x-[4%] bottom-[10%] flex h-[7%] items-center justify-around rounded-[6px] bg-[#f5f5f7]">
-              {[0, 1, 2, 3].map(i => <span key={i} className={`size-2 rounded-full ${i ? 'bg-[#c7c7cc]' : 'bg-[#1d1d1f]'}`} />)}
-            </Selectable>
+    <div className="mt-12 w-full overflow-x-clip border-y border-hairline/70 canvas-grid py-12 sm:py-16 lg:mt-16 lg:flex lg:min-h-[calc(100svh-3rem)] lg:items-center lg:py-20">
+      <div className="wrap">
+        <div className="grid gap-8 lg:grid-cols-[232px_minmax(0,1fr)_232px] lg:items-center lg:gap-10 xl:grid-cols-[252px_minmax(0,1fr)_252px] xl:gap-14">
+          {/* Left flank: verified studio craft & off-screen notes */}
+          <div className="order-2 grid gap-4 sm:grid-cols-3 lg:order-1 lg:flex lg:flex-col lg:gap-6">
+            {STUDIO_NOTES.map(note => {
+              const Icon = note.icon
+              const zIndex = 10 + Math.max(0, zOrder.indexOf(note.id) + 1)
+              return (
+                <PinnedNote
+                  key={note.id}
+                  id={note.id}
+                  label={`${note.title}: ${note.body}`}
+                  tint={note.tint}
+                  tilt={note.tilt}
+                  isDesktop={isDesktop}
+                  offset={offsets[note.id] ?? { x: 0, y: 0 }}
+                  zIndex={zIndex}
+                  onFocusMove={bringToFront}
+                  onMove={moveNote}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold tracking-[-0.01em] text-ink">
+                      <Icon size={15} strokeWidth={1.75} aria-hidden="true" className="shrink-0 text-ink-2" />
+                      <span>{note.title}</span>
+                    </span>
+                  </div>
+                  <p className="mt-2.5 text-[14px] leading-[1.45] text-ink-2">{note.body}</p>
+                  <p className="mt-3 text-[13px] font-medium text-ink-2/75">{note.meta}</p>
+                </PinnedNote>
+              )
+            })}
           </div>
-          {/* A component sheet beside the screen */}
-          <div className="absolute top-[14%] left-[74%] hidden w-[22%] gap-2 md:grid">
-            <span className="h-4 rounded-full bg-[#1d1d1f]" />
-            <span className="h-4 rounded-full border border-[#1d1d1f]" />
-            <div className="flex gap-1">{['#0066cc', '#c22c76', '#4f7a12', '#5b45c9'].map(c => <span key={c} className="size-3 rounded-full" style={{ background: c }} />)}</div>
-          </div>
-          <motion.div aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ x: cx, y: cy }}>
-            <MousePointer2 size={16} strokeWidth={1.75} className="fill-[#0d99ff] text-white" />
-            <span className="ml-3 inline-block rounded-[4px] bg-[#0d99ff] px-1.5 py-0.5 text-[10px] font-medium text-white">Kshitiz</span>
-          </motion.div>
-        </div>
-        <div className="hidden w-[22%] shrink-0 border-l border-black/10 bg-white p-2.5 md:block">
-          <p className="font-semibold">Design</p>
-          <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-2 text-[#666] tabular-nums">
-            <dt>W</dt><dd className="text-[#333]">430</dd>
-            <dt>H</dt><dd className="text-[#333]">932</dd>
-            <dt>Layout</dt><dd className="text-[#333]">Vertical · 16</dd>
-            <dt>Fill</dt><dd className="flex items-center gap-1 text-[#333]"><span className="size-2.5 rounded-[2px] border border-black/10 bg-[#f5f5f7]" />F5F5F7</dd>
-            <dt>Font</dt><dd className="text-[#333]">Inter</dd>
-          </dl>
-        </div>
-      </div>
-    </Window>
-  )
-}
 
-function Layer({ name, index, p }: { name: string; index: number; p: MotionValue<number> }) {
-  const opacity = useStep(p, index)
-  return (
-    <li className="relative mt-0.5 rounded-[4px] py-1 pl-5">
-      <motion.span aria-hidden="true" className="absolute inset-0 rounded-[4px] bg-[#e5f4ff]" style={{ opacity }} />
-      <span className="relative">{name}</span>
-    </li>
-  )
-}
+          {/* Center editorial focal point: portrait + first-person story + board controls */}
+          <div className="order-1 flex flex-col items-center text-center lg:order-2">
+            <img
+              src="/assets/about/lobby-portrait.jpg"
+              width={900}
+              height={1200}
+              loading="lazy"
+              decoding="async"
+              alt="Kshitiz in a black suit"
+              className="aspect-[4/5] w-full max-w-[240px] rounded-[24px] bg-studio object-cover object-[50%_35%] shadow-[0_20px_44px_-24px_rgb(0_0_0/0.24)] sm:max-w-[260px]"
+            />
 
-function Selectable({ index, p, className, children }: { index: number; p: MotionValue<number>; className: string; children: ReactNode }) {
-  const opacity = useStep(p, index)
-  return (
-    <div className={`relative ${className}`}>
-      {children}
-      <motion.span aria-hidden="true" className="pointer-events-none absolute -inset-[3px] border-[1.5px] border-[#0d99ff]" style={{ opacity }}>
-        {['-top-[3px] -left-[3px]', '-top-[3px] -right-[3px]', '-bottom-[3px] -left-[3px]', '-bottom-[3px] -right-[3px]'].map(pos => (
-          <span key={pos} className={`absolute size-[5px] border border-[#0d99ff] bg-white ${pos}`} />
-        ))}
-      </motion.span>
-    </div>
-  )
-}
+            <p className="mt-7 max-w-[24ch] text-[clamp(1.5rem,2.4vw,2.15rem)] leading-[1.2] font-semibold tracking-[-0.03em] text-pretty text-ink-3 [&_b]:font-semibold [&_b]:text-ink">
+              I’m <b>Kshitiz</b>. I <b>design</b> product UI for fintech, enterprise and consumer teams, and I{' '}
+              <b>teach</b> it. I <b>build</b> what I design. Away from the screen, I’m <b>on the road</b> with a
+              camera.
+            </p>
 
-/** On during its own step, off when the next starts; the last one stays on. */
-function useStep(p: MotionValue<number>, i: number) {
-  const [a, b] = step(i)
-  const last = i === layers.length - 1
-  return useScrub(p, last ? [a, b] : [a, b, step(i + 1)[0], step(i + 1)[1]], last ? [0, 1] : [0, 1, 1, 0])
-}
-
-/* ─── Vibe coding: a VS Code window ───────────────────────────────────────────────────────────── */
-
-const K = '#c586c0', S = '#569cd6', F = '#dcdcaa', V = '#9cdcfe', T = '#4ec9b0', N = '#b5cea8', P = '#d4d4d4', C = '#6a9955'
-// The real ProjectCard pattern from this site, trimmed. [text, colour] per token.
-const code: [string, string][][] = [
-  [['// Each card rises into place as you scroll', C]],
-  [['export ', K], ['function ', S], ['ProjectCard', F], ['({ ', P], ['project', V], [' }) {', P]],
-  [['  const ', S], ['{ ', P], ['scrollYProgress', V], [' } = ', P], ['useScroll', F], ['({ ', P], ['target', V], [': ', P], ['card', V], [' })', P]],
-  [['  const ', S], ['y', V], [' = ', P], ['useTransform', F], ['(', P], ['scrollYProgress', V], [', [', P], ['0', N], [', ', P], ['1', N], ['], [', P], ['60', N], [', ', P], ['0', N], ['])', P]],
-  [['  return ', K], ['(', P]],
-  [['    <', S], ['motion.li', T], [' style', V], ['={{ ', P], ['y', V], [' }}>', P]],
-  [['      <', S], ['Thumb', T], [' shot', V], ['={', P], ['project', V], ['.', P], ['shot', V], ['} />', P]],
-  [['      <', S], ['h3', S], ['>{', P], ['project', V], ['.', P], ['name', V], ['}</', P], ['h3', S], ['>', P]],
-  [['    </', S], ['motion.li', T], ['>', P]],
-  [['  )', P]],
-  [['}', P]],
-]
-
-function CodeScene({ p }: { p: MotionValue<number> }) {
-  const ready = useScrub(p, [0.82, 0.88], [0, 1])
-  return (
-    <Window className="bg-[#1f1f1f] font-mono" label="VS Code-style editor, redrawn: the scroll animation code behind this site, typed line by line">
-      <div className="flex h-8 shrink-0 items-center justify-center bg-[#181818] text-[11px] text-white/55">ProjectCard.tsx · Testing Portfolio</div>
-      <div className="flex min-h-0 flex-1 text-[11px]">
-        <div className="flex w-10 shrink-0 flex-col items-center gap-4 bg-[#181818] pt-3 text-white/40">
-          <Files size={16} strokeWidth={1.75} className="text-white/85" /><Search size={16} strokeWidth={1.75} /><GitBranch size={16} strokeWidth={1.75} />
-        </div>
-        <div className="hidden w-[24%] shrink-0 border-r border-white/5 bg-[#181818] px-2 pt-2 text-white/60 sm:block">
-          <p className="text-[10px] tracking-wide text-white/40">EXPLORER</p>
-          <ul className="mt-2 grid gap-1">
-            <li>src</li>
-            <li className="pl-3">components</li>
-            {['About.tsx', 'Hero.tsx', 'ProjectCard.tsx', 'Services.tsx'].map(f => (
-              <li key={f} className={`rounded-[3px] pl-6 ${f === 'ProjectCard.tsx' ? 'bg-[#37373d] text-white' : ''}`}>{f}</li>
-            ))}
-            <li className="pl-3">lib</li>
-            <li className="pl-6">useScrub.ts</li>
-          </ul>
-        </div>
-        <div className="flex min-w-0 flex-1 flex-col">
-          <div className="flex h-8 shrink-0 items-end bg-[#181818]">
-            <span className="flex h-full items-center border-t border-[#0078d4] bg-[#1f1f1f] px-3 text-white/85">ProjectCard.tsx</span>
-          </div>
-          <ol className="min-h-0 flex-1 overflow-hidden py-2 leading-[1.75]">
-            {code.map((tokens, i) => <CodeLine key={i} tokens={tokens} index={i} p={p} />)}
-          </ol>
-          <div className="h-[24%] shrink-0 border-t border-white/10 px-3 py-2 text-white/70">
-            <p className="text-[10px] tracking-wide text-white/40">TERMINAL</p>
-            <p className="mt-1.5"><span className="text-[#4ec9b0]">&gt;</span> npm.cmd run dev</p>
-            <motion.p className="mt-0.5" style={{ opacity: ready }}><span className="text-[#4ec9b0]">VITE</span> ready · <span className="text-[#9cdcfe]">http://localhost:5173/</span></motion.p>
-          </div>
-        </div>
-      </div>
-    </Window>
-  )
-}
-
-function CodeLine({ tokens, index, p }: { tokens: [string, string][]; index: number; p: MotionValue<number> }) {
-  const at = 0.18 + index * 0.055
-  const opacity = useScrub(p, [at, at + 0.04], [0, 1])
-  const x = useTransform(p, [at, at + 0.04], [-6, 0])
-  return (
-    <motion.li className="flex whitespace-pre" style={{ opacity, x }}>
-      <span className="w-9 shrink-0 pr-3 text-right text-white/25 tabular-nums">{index + 1}</span>
-      <span>{tokens.map(([text, color], j) => <span key={j} style={{ color }}>{text}</span>)}</span>
-    </motion.li>
-  )
-}
-
-/* ─── Travel: postcards ───────────────────────────────────────────────────────────────────────── */
-
-// Where each card lands when the stack fans out (x / y as % of the card, rotate in degrees). Front card last.
-const fan = [
-  { x: '-30%', y: '-6%', r: -9 },
-  { x: '28%', y: '-10%', r: 7 },
-  { x: '0%', y: '10%', r: -2 },
-]
-
-function Postcards({ p }: { p: MotionValue<number> }) {
-  return (
-    <div className="relative aspect-[16/11] overflow-hidden rounded-[20px] bg-studio">
-      {postcards.slice(0, 3).map((card, i) => <Postcard key={i} card={card} index={i} p={p} />)}
-    </div>
-  )
-}
-
-function Postcard({ card, index, p }: { card: (typeof postcards)[number]; index: number; p: MotionValue<number> }) {
-  const { x, y, r } = fan[index]
-  const tx = useScrub(p, [0.25, 0.85], ['0%', x])
-  const ty = useScrub(p, [0.25, 0.85], ['0%', y])
-  const rotate = useTransform(p, [0.25, 0.85], [index * 2 - 2, r])
-  return (
-    <motion.div
-      className="absolute top-1/2 left-1/2 -mt-[18%] -ml-[27%] grid aspect-[3/2] w-[54%] grid-cols-[1.15fr_1fr] gap-[4%] bg-[#fbf8f1] p-[3%] shadow-[0_18px_40px_-18px_rgba(0,0,0,0.35)] will-change-transform"
-      style={{ x: tx, y: ty, rotate }}
-    >
-      {card.src
-        ? <img src={card.src} alt={card.alt} width={600} height={600} loading="lazy" className="size-full object-cover" />
-        : (
-          <div className="grid size-full place-items-center bg-[#ebe5d6] text-center text-[#8a7f66]">
-            <span className="grid justify-items-center gap-1 text-[11px]"><Camera size={18} strokeWidth={1.75} aria-hidden="true" />Photo coming soon</span>
-          </div>
-        )}
-      <div className="relative flex flex-col">
-        <span aria-hidden="true" className="ml-auto grid aspect-[4/5] w-[30%] place-items-center border border-dashed border-[#c9bfa6] text-[#b3a789]">
-          <Mountain size={14} strokeWidth={1.75} />
-        </span>
-        <span aria-hidden="true" className="absolute top-[4%] right-[22%] aspect-square w-[26%] rounded-full border border-[#c9bfa6]/70" />
-        <span className="mt-auto text-[11px] text-[#5c5444] italic">{card.place ?? 'From Kshitiz'}</span>
-        {[0, 1, 2].map(i => <span key={i} aria-hidden="true" className="mt-[9%] h-px bg-[#d8cfba]" />)}
-      </div>
-    </motion.div>
-  )
-}
-
-/* ─── Gaming: a clip player ───────────────────────────────────────────────────────────────────── */
-
-function ClipPlayer({ p }: { p: MotionValue<number> }) {
-  const [active, setActive] = useState(0)
-  const clip = clips[active]
-  const video = useRef<HTMLVideoElement>(null)
-  const shown = useInView(video, { amount: 0.4 })
-  const scrub = useTransform(p, [0.2, 1], [0.08, 0.62])
-  // Play only while on screen.
-  useEffect(() => {
-    const v = video.current
-    if (!v) return
-    if (shown) v.play().catch(() => {})
-    else v.pause()
-  }, [shown, clip.src])
-
-  return (
-    <div>
-      <div className="relative aspect-video overflow-hidden rounded-[20px] bg-[#0b0b0f] text-white">
-        {clip.src
-          ? <video ref={video} key={clip.src} src={clip.src} poster={clip.poster} muted loop playsInline preload="metadata" className="size-full object-cover" aria-label={`${clip.game} clip by Kshitiz`} />
-          : (
-            <div className="grid size-full place-items-center text-center">
-              <span className="grid justify-items-center gap-3">
-                <span className="grid size-14 place-items-center rounded-full bg-white/10"><Play size={22} strokeWidth={1.75} aria-hidden="true" className="ml-0.5" /></span>
-                <span className="text-[13px] text-white/60">{clip.game} clip coming soon</span>
+            <div className="mt-4 hidden min-h-11 flex-wrap items-center justify-center gap-2 lg:flex">
+              <span className="text-[13px] font-medium text-ink-2/75">
+                Drag notes around the board, or use arrow keys.
               </span>
+              {hasMoved && (
+                <button
+                  type="button"
+                  onClick={resetNotes}
+                  className="press inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold text-brand hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                >
+                  <RotateCcw size={13} strokeWidth={1.75} aria-hidden="true" />
+                  Reset notes
+                </button>
+              )}
             </div>
-          )}
-        {/* HUD: name tag, corner brackets, a timeline that follows your scroll */}
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-          <p className="absolute top-4 left-5 text-[12px] font-semibold tracking-wide">@Gunsel <span className="font-normal text-white/50">· {clip.game}</span></p>
-          {['top-3 left-3 border-t-2 border-l-2', 'top-3 right-3 border-t-2 border-r-2', 'bottom-3 left-3 border-b-2 border-l-2', 'bottom-3 right-3 border-b-2 border-r-2'].map(c => (
-            <span key={c} className={`absolute size-5 border-white/40 ${c}`} />
-          ))}
-          <span className="absolute inset-x-5 bottom-5 h-[3px] overflow-hidden rounded-full bg-white/15">
-            <motion.span className="absolute inset-0 origin-left bg-white" style={{ scaleX: clip.src ? 0 : scrub }} />
-          </span>
+          </div>
+
+          {/* Right flank: pinned testimonials (wired to src/data/about-media.ts) */}
+          <div className="order-3 grid gap-4 sm:grid-cols-3 lg:flex lg:flex-col lg:gap-6">
+            {testimonials.map((item, idx) => {
+              const zIndex = 10 + Math.max(0, zOrder.indexOf(item.id) + 1)
+              return (
+                <TestimonialCard
+                  key={item.id}
+                  item={item}
+                  tilt={TESTIMONIAL_TILTS[idx % TESTIMONIAL_TILTS.length]}
+                  isDesktop={isDesktop}
+                  offset={offsets[item.id] ?? { x: 0, y: 0 }}
+                  zIndex={zIndex}
+                  onFocusMove={bringToFront}
+                  onMove={moveNote}
+                />
+              )
+            })}
+          </div>
         </div>
-      </div>
-      <div role="tablist" aria-label="Choose a clip" className="mt-4 flex gap-2">
-        {clips.map((c, i) => (
-          <button
-            key={c.game}
-            type="button"
-            role="tab"
-            aria-selected={active === i}
-            onClick={() => setActive(i)}
-            className="press h-10 rounded-full border border-hairline px-4 text-[14px] font-medium text-ink-2 hover:border-ink/30 aria-selected:border-ink aria-selected:bg-ink aria-selected:text-white"
-          >
-            {c.game}
-          </button>
-        ))}
       </div>
     </div>
   )
 }
 
-/* ─── Shared ──────────────────────────────────────────────────────────────────────────────────── */
-
-function Window({ className, label, children }: { className: string; label: string; children: ReactNode }) {
+function TestimonialCard({
+  item,
+  tilt,
+  isDesktop,
+  offset,
+  zIndex,
+  onFocusMove,
+  onMove,
+}: {
+  item: TestimonialNote
+  tilt: number
+  isDesktop: boolean
+  offset: { x: number; y: number }
+  zIndex: number
+  onFocusMove: (id: string) => void
+  onMove: (id: string, x: number, y: number) => void
+}) {
   return (
-    <div role="img" aria-label={label} className={`flex aspect-[16/10] flex-col overflow-hidden rounded-[16px] border border-black/10 shadow-[0_30px_60px_-30px_rgba(0,0,0,0.35)] ${className}`}>
+    <PinnedNote
+      id={item.id}
+      label={`${item.author}, ${item.role}: ${item.quote}`}
+      tint={item.tint}
+      tilt={tilt}
+      isDesktop={isDesktop}
+      offset={offset}
+      zIndex={zIndex}
+      onFocusMove={onFocusMove}
+      onMove={onMove}
+    >
+      <p className="text-[14px] leading-[1.45] font-medium text-ink">
+        {item.placeholder ? item.quote : `“${item.quote}”`}
+      </p>
+      <div className="mt-3.5">
+        <p className="text-[13px] font-semibold text-ink">{item.author}</p>
+        <p className="text-[13px] leading-snug font-medium text-ink-2/75">{item.role}</p>
+      </div>
+      {item.placeholder && (
+        <span className="mt-2.5 inline-block rounded-full bg-white/75 px-2.5 py-0.5 text-[13px] font-medium text-ink-2">
+          Sample note
+        </span>
+      )}
+    </PinnedNote>
+  )
+}
+
+/** Tactile sticky note with machined graphite pushpin, hover-straighten, desktop drag, and arrow-key control. */
+function PinnedNote({
+  id,
+  label,
+  tint,
+  tilt,
+  isDesktop,
+  offset,
+  zIndex,
+  onFocusMove,
+  onMove,
+  children,
+}: {
+  id: string
+  label: string
+  tint: NoteTint
+  tilt: number
+  isDesktop: boolean
+  offset: { x: number; y: number }
+  zIndex: number
+  onFocusMove: (id: string) => void
+  onMove: (id: string, x: number, y: number) => void
+  children: ReactNode
+}) {
+  const still = useReducedMotion() ?? false
+  const [dragging, setDragging] = useState(false)
+  const [hovered, setHovered] = useState(false)
+  const dragOrigin = useRef<{ clientX: number; clientY: number; x: number; y: number } | null>(null)
+
+  const effectiveTilt = still || !isDesktop || hovered || dragging ? 0 : tilt
+  const scale = dragging && !still ? 1.03 : 1
+
+  function onPointerDown(e: React.PointerEvent<HTMLDivElement>) {
+    if (!isDesktop || e.button !== 0) return
+    e.currentTarget.setPointerCapture(e.pointerId)
+    dragOrigin.current = { clientX: e.clientX, clientY: e.clientY, x: offset.x, y: offset.y }
+    setDragging(true)
+    onFocusMove(id)
+  }
+
+  function onPointerMove(e: React.PointerEvent<HTMLDivElement>) {
+    if (!dragging || !dragOrigin.current) return
+    const dx = e.clientX - dragOrigin.current.clientX
+    const dy = e.clientY - dragOrigin.current.clientY
+    onMove(id, dragOrigin.current.x + dx, dragOrigin.current.y + dy)
+  }
+
+  function finishDrag(e: React.PointerEvent<HTMLDivElement>) {
+    if (!dragging) return
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId)
+    }
+    dragOrigin.current = null
+    setDragging(false)
+  }
+
+  function onKeyDown(e: React.KeyboardEvent<HTMLDivElement>) {
+    if (!isDesktop) return
+    const step = 16
+    if (e.key === 'ArrowLeft') {
+      e.preventDefault()
+      onFocusMove(id)
+      onMove(id, offset.x - step, offset.y)
+    } else if (e.key === 'ArrowRight') {
+      e.preventDefault()
+      onFocusMove(id)
+      onMove(id, offset.x + step, offset.y)
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault()
+      onFocusMove(id)
+      onMove(id, offset.x, offset.y - step)
+    } else if (e.key === 'ArrowDown') {
+      e.preventDefault()
+      onFocusMove(id)
+      onMove(id, offset.x, offset.y + step)
+    } else if (e.key === '0' || e.key === 'Backspace') {
+      e.preventDefault()
+      onMove(id, 0, 0)
+    }
+  }
+
+  return (
+    <div
+      tabIndex={isDesktop ? 0 : undefined}
+      aria-label={isDesktop ? `${label}. Drag or use arrow keys to move; press 0 to reset.` : undefined}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={finishDrag}
+      onPointerCancel={finishDrag}
+      onPointerEnter={e => {
+        if (e.pointerType === 'mouse') setHovered(true)
+      }}
+      onPointerLeave={() => setHovered(false)}
+      onKeyDown={onKeyDown}
+      style={{
+        background: PASTEL_VAR[tint],
+        zIndex: dragging ? 40 : hovered ? 30 : zIndex,
+        transform: isDesktop
+          ? `translate3d(${offset.x}px, ${offset.y}px, 0) rotate(${effectiveTilt}deg) scale(${scale})`
+          : undefined,
+        transition: dragging || still
+          ? 'none'
+          : 'transform 220ms cubic-bezier(0.23, 1, 0.32, 1), box-shadow 220ms cubic-bezier(0.23, 1, 0.32, 1)',
+      }}
+      className={`relative rounded-[14px] p-5 pt-6 text-left shadow-[0_14px_30px_-18px_rgb(0_0_0/0.28),0_2px_6px_rgb(0_0_0/0.06)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus ${
+        isDesktop ? (dragging ? 'cursor-grabbing select-none' : 'cursor-grab select-none') : ''
+      }`}
+    >
+      {/* Machined graphite tack pin */}
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute -top-2 left-1/2 -translate-x-1/2"
+      >
+        <span className="block size-3.5 rounded-full bg-[radial-gradient(circle_at_35%_30%,#6e6e73,#272729_55%,#0e0e10)] shadow-[0_4px_6px_rgb(0_0_0/0.35),0_1px_1px_rgb(0_0_0/0.4)] ring-1 ring-white/25" />
+      </span>
+
       {children}
     </div>
   )
 }
 
-/*
- * Experience (Kshitiz 2026-12-11: "this also needs work"). The heading holds on the left while the roles scroll past; each
- * role lights up from grey as it reaches the reading line. Start year big on the left; undated roles show their kind instead.
- */
-function Timeline({ still }: { still: boolean }) {
+/** Real photography gallery with native snap-scroll, live photo counter, and accessible Apple Photos Lightbox. */
+function Gallery() {
+  const row = useRef<HTMLUListElement>(null)
+  const itemRefs = useRef<(HTMLLIElement | null)[]>([])
+  const triggerRefs = useRef<(HTMLButtonElement | null)[]>([])
+  const [activeIndex, setActiveIndex] = useState(0)
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null)
+  const still = useReducedMotion() ?? false
+
+  const formatIndex = (idx: number) =>
+    `${String(idx + 1).padStart(2, '0')} / ${String(PHOTOS.length).padStart(2, '0')}`
+
+  const updateActiveFromScroll = useCallback(() => {
+    const container = row.current
+    if (!container) return
+    const containerRect = container.getBoundingClientRect()
+    const scrollStyle = window.getComputedStyle(container)
+    const padLeft = parseFloat(scrollStyle.paddingLeft) || 0
+    const anchorX = containerRect.left + padLeft
+
+    let closest = 0
+    let minDist = Number.POSITIVE_INFINITY
+    itemRefs.current.forEach((li, i) => {
+      if (!li) return
+      const dist = Math.abs(li.getBoundingClientRect().left - anchorX)
+      if (dist < minDist) {
+        minDist = dist
+        closest = i
+      }
+    })
+    setActiveIndex(closest)
+  }, [])
+
+  useEffect(() => {
+    const container = row.current
+    if (!container) return
+    let rafId = 0
+    const onScroll = () => {
+      if (rafId) return
+      rafId = window.requestAnimationFrame(() => {
+        rafId = 0
+        updateActiveFromScroll()
+      })
+    }
+    container.addEventListener('scroll', onScroll, { passive: true })
+    return () => {
+      container.removeEventListener('scroll', onScroll)
+      if (rafId) window.cancelAnimationFrame(rafId)
+    }
+  }, [updateActiveFromScroll])
+
+  const stepGallery = (dir: 1 | -1) => {
+    const next = Math.max(0, Math.min(PHOTOS.length - 1, activeIndex + dir))
+    const target = itemRefs.current[next]
+    if (target) {
+      target.scrollIntoView({
+        behavior: still ? 'auto' : 'smooth',
+        inline: 'start',
+        block: 'nearest',
+      })
+      setActiveIndex(next)
+    } else {
+      row.current?.scrollBy({
+        left: dir * (row.current.clientWidth * 0.8),
+        behavior: still ? 'auto' : 'smooth',
+      })
+    }
+  }
+
+  const closeLightbox = useCallback(() => {
+    const lastIdx = lightboxIndex
+    setLightboxIndex(null)
+    if (lastIdx !== null) {
+      window.requestAnimationFrame(() => {
+        triggerRefs.current[lastIdx]?.focus()
+      })
+    }
+  }, [lightboxIndex])
+
   return (
-    <div className="mt-28 grid gap-8 lg:mt-40 lg:grid-cols-[17rem_1fr] lg:gap-12">
-      <div className="lg:sticky lg:top-28 lg:self-start">
-        <h3 className="text-[clamp(1.875rem,3.4vw,3rem)] leading-[1.02] font-bold tracking-[-0.045em]">Experience &amp; education</h3>
-        <p className="mt-3 text-[15px] text-ink-2">Designing, building and teaching since 2021.</p>
+    <div id="photography" className="mt-24 scroll-mt-24 lg:mt-28">
+      <div className="wrap flex flex-wrap items-end justify-between gap-4">
+        <div className="flex items-center gap-2.5">
+          <Camera size={22} strokeWidth={1.75} aria-hidden="true" className="shrink-0 text-ink-3" />
+          <h3 className="type-h3">Shot on the road.</h3>
+        </div>
+
+        <div className="flex shrink-0 items-center gap-3">
+          <span className="type-meta tabular-nums" aria-live="polite" aria-atomic="true">
+            {formatIndex(activeIndex)}
+          </span>
+          <div className="flex gap-2">
+            {(
+              [
+                [-1, ChevronLeft, 'Previous photo'],
+                [1, ChevronRight, 'Next photo'],
+              ] as const
+            ).map(([dir, Icon, label]) => (
+              <button
+                key={label}
+                type="button"
+                onClick={() => stepGallery(dir)}
+                aria-label={label}
+                className="press grid size-11 place-items-center rounded-full bg-studio text-ink-2 hover:text-brand"
+              >
+                <Icon size={20} strokeWidth={1.75} aria-hidden="true" />
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
-      <ol className="border-t border-hairline">
-        {career.map((entry, i) => <Role key={(entry.org ?? '') + entry.role + i} entry={entry} still={still} />)}
-      </ol>
+
+      <ul
+        ref={row}
+        aria-label="Photos by Kshitiz"
+        className="mt-8 flex snap-x snap-mandatory gap-4 overflow-x-auto overscroll-x-contain pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        style={{
+          paddingInline: 'max(var(--edge), calc((100vw - 1180px) / 2 + var(--edge)))',
+          scrollPaddingInline: 'max(var(--edge), calc((100vw - 1180px) / 2 + var(--edge)))',
+        }}
+      >
+        {PHOTOS.map((card, index) => (
+          <li
+            key={card.src}
+            ref={el => {
+              itemRefs.current[index] = el
+            }}
+            className="shrink-0 snap-start"
+          >
+            <button
+              ref={el => {
+                triggerRefs.current[index] = el
+              }}
+              type="button"
+              onClick={() => setLightboxIndex(index)}
+              aria-label={`View photo: ${card.alt}`}
+              className="press group relative block overflow-hidden rounded-[20px] bg-studio text-left transition-transform duration-200 ease-out [@media(hover:hover)_and_(pointer:fine)]:hover:-translate-y-1 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+            >
+              <img
+                src={card.src}
+                alt={card.alt}
+                width={card.width}
+                height={card.height}
+                loading="lazy"
+                decoding="async"
+                className="block h-[min(46svh,390px)] max-w-[calc(100vw-4.5rem)] w-auto bg-studio object-cover sm:h-[min(56svh,500px)] sm:max-w-none"
+                style={{ aspectRatio: `${card.width} / ${card.height}` }}
+              />
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute right-3.5 bottom-3.5 grid size-10 place-items-center rounded-full bg-[#050507]/70 text-white opacity-0 backdrop-blur-sm transition-opacity duration-150 [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none"
+              >
+                <Maximize2 size={16} strokeWidth={1.75} />
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+
+      <PhotoLightbox
+        index={lightboxIndex}
+        onClose={closeLightbox}
+        onSelect={setLightboxIndex}
+      />
     </div>
   )
 }
 
-function Role({ entry: { role, org, dates }, still }: { entry: (typeof career)[number]; still: boolean }) {
-  const row = useRef<HTMLLIElement>(null)
-  const { scrollYProgress } = useScroll({ target: row, offset: ['start 88%', 'start 58%'] })
-  const opacity = useScrub(scrollYProgress, [0, 1], [0.22, 1])
-  const y = useTransform(scrollYProgress, [0, 1], [28, 0])
-  const year = dates?.match(/\d{4}/)?.[0]
-  const kind = role.includes('Lecturer') ? 'Teaching' : role === 'Computing' ? 'Education' : 'Work'
-  return (
-    <motion.li ref={row} className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-5 border-b border-hairline py-6 sm:grid-cols-[8rem_minmax(0,1fr)_auto] sm:gap-x-8 lg:py-8" style={still ? undefined : { opacity, y }}>
-      <p className={year ? 'text-[clamp(1.5rem,2.6vw,2.25rem)] leading-none font-semibold tracking-[-0.04em] tabular-nums' : 'pt-1.5 text-[15px] font-medium text-ink-2'}>{year ?? kind}</p>
-      <div>
-        <p className="text-[clamp(1.25rem,1.9vw,1.625rem)] leading-tight font-semibold tracking-[-0.03em]">{role}</p>
-        {org && <p className="mt-1 text-[15px] text-ink-2">{org}</p>}
-      </div>
-      {dates && <p className="col-start-2 mt-2 text-[14px] text-ink-3 tabular-nums sm:col-start-3 sm:mt-1.5">{dates}</p>}
-    </motion.li>
+/** Accessible Apple Photos-style Lightbox with keyboard navigation, Escape close, focus trap, and focus return. */
+function PhotoLightbox({
+  index,
+  onClose,
+  onSelect,
+}: {
+  index: number | null
+  onClose: () => void
+  onSelect: (next: number) => void
+}) {
+  const still = useReducedMotion() ?? false
+  const closeBtnRef = useRef<HTMLButtonElement>(null)
+  const prevBtnRef = useRef<HTMLButtonElement>(null)
+  const nextBtnRef = useRef<HTMLButtonElement>(null)
+
+  const isOpen = index !== null
+  const photo = index !== null ? PHOTOS[index] : null
+
+  const step = useCallback(
+    (dir: 1 | -1) => {
+      if (index === null) return
+      const next = (index + dir + PHOTOS.length) % PHOTOS.length
+      onSelect(next)
+    },
+    [index, onSelect],
+  )
+
+  useEffect(() => {
+    if (!isOpen) return
+    const prevOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+
+    const focusTimer = window.requestAnimationFrame(() => {
+      closeBtnRef.current?.focus()
+    })
+
+    return () => {
+      window.cancelAnimationFrame(focusTimer)
+      document.body.style.overflow = prevOverflow
+    }
+  }, [isOpen])
+
+  useEffect(() => {
+    if (!isOpen) return
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        onClose()
+        return
+      }
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault()
+        step(-1)
+        return
+      }
+      if (e.key === 'ArrowRight') {
+        e.preventDefault()
+        step(1)
+        return
+      }
+      if (e.key === 'Tab') {
+        const focusables = [closeBtnRef.current, prevBtnRef.current, nextBtnRef.current].filter(
+          (el): el is HTMLButtonElement => Boolean(el),
+        )
+        if (focusables.length === 0) return
+        const first = focusables[0]
+        const last = focusables[focusables.length - 1]
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault()
+          last.focus()
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault()
+          first.focus()
+        }
+      }
+    }
+
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [isOpen, onClose, step])
+
+  if (typeof document === 'undefined') return null
+
+  return createPortal(
+    <AnimatePresence>
+      {isOpen && photo && index !== null && (
+        <motion.div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Photo viewer"
+          initial={still ? { opacity: 1 } : { opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={still ? { opacity: 0 } : { opacity: 0 }}
+          transition={{ duration: still ? 0 : 0.18, ease: EASE_OUT }}
+          onClick={e => {
+            if (e.target === e.currentTarget) onClose()
+          }}
+          className="fixed inset-0 z-50 flex h-dvh flex-col justify-between bg-[#050507]/92 px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] text-white backdrop-blur-md sm:p-6"
+        >
+          <div className="mx-auto flex w-full max-w-[1180px] items-center justify-between">
+            <span className="text-[13px] font-semibold tracking-[0.01em] text-white/75 tabular-nums">
+              {String(index + 1).padStart(2, '0')} / {String(PHOTOS.length).padStart(2, '0')}
+            </span>
+            <button
+              ref={closeBtnRef}
+              type="button"
+              onClick={onClose}
+              aria-label="Close photo viewer"
+              className="press grid size-11 place-items-center rounded-full bg-white/12 text-white hover:bg-white/20"
+            >
+              <X size={20} strokeWidth={1.75} aria-hidden="true" />
+            </button>
+          </div>
+
+          <div
+            className="relative mx-auto flex min-h-0 w-full max-w-[1180px] flex-1 items-center justify-center py-4"
+            onClick={e => {
+              if (e.target === e.currentTarget) onClose()
+            }}
+          >
+            <button
+              ref={prevBtnRef}
+              type="button"
+              onClick={() => step(-1)}
+              aria-label="Previous photo"
+              className="press absolute left-0 z-10 grid size-11 place-items-center rounded-full bg-white/12 text-white hover:bg-white/20 sm:left-2"
+            >
+              <ChevronLeft size={22} strokeWidth={1.75} aria-hidden="true" />
+            </button>
+
+            <motion.img
+              key={photo.src}
+              src={photo.src}
+              alt={photo.alt}
+              width={photo.width}
+              height={photo.height}
+              initial={still ? false : { opacity: 0, scale: 0.97 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ duration: still ? 0 : 0.18, ease: EASE_OUT }}
+              className="max-h-[calc(100dvh-11.5rem)] max-w-[calc(100%-6.5rem)] rounded-[16px] object-contain sm:max-w-[min(84vw,1000px)]"
+            />
+
+            <button
+              ref={nextBtnRef}
+              type="button"
+              onClick={() => step(1)}
+              aria-label="Next photo"
+              className="press absolute right-0 z-10 grid size-11 place-items-center rounded-full bg-white/12 text-white hover:bg-white/20 sm:right-2"
+            >
+              <ChevronRight size={22} strokeWidth={1.75} aria-hidden="true" />
+            </button>
+          </div>
+
+          <p className="mx-auto max-w-[60ch] pb-1 text-center text-[15px] leading-snug text-white/85 text-pretty">
+            {photo.alt}
+          </p>
+        </motion.div>
+      )}
+    </AnimatePresence>,
+    document.body,
   )
 }

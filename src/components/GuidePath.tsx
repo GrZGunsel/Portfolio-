@@ -12,7 +12,8 @@ function wave(w: number, h: number, amp: number) {
  * The guide: a dotted path with Kshitiz's blue @Gunsel cursor riding it as the section scrolls.
  * It tells the eye where to go next. Decorative only, so it is hidden from assistive tech.
  */
-export default function GuidePath({ progress, className = '', amp = 36 }: { progress: MotionValue<number>; className?: string; amp?: number }) {
+/** part: draw only the dotted path or only the cursor, so the path can sit behind cards while the cursor flies over them. */
+export default function GuidePath({ progress, className = '', amp = 36, part = 'both' }: { progress: MotionValue<number>; className?: string; amp?: number; part?: 'both' | 'path' | 'cursor' }) {
   const box = useRef<HTMLDivElement>(null)
   const { w, h } = useSize(box)
   const reduce = useReducedMotion()
@@ -23,10 +24,10 @@ export default function GuidePath({ progress, className = '', amp = 36 }: { prog
     <div ref={box} aria-hidden className={`pointer-events-none absolute ${className}`}>
       {d && (
         <>
-          <svg width={w} height={h} className="absolute inset-0 overflow-visible">
+          {part !== 'cursor' && <svg width={w} height={h} className="absolute inset-0 overflow-visible">
             <path d={d} fill="none" stroke="#0066cc" strokeOpacity={0.4} strokeWidth={1.5} strokeDasharray="1 7" strokeLinecap="round" />
-          </svg>
-          {!reduce && (
+          </svg>}
+          {!reduce && part !== 'path' && (
             <motion.div
               className="absolute top-0 left-0 flex items-start gap-0.5"
               style={{ offsetPath: `path("${d}")`, offsetDistance: distance, offsetRotate: '0deg', offsetAnchor: '2px 2px' }}

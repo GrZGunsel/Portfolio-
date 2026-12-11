@@ -8,7 +8,8 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
+import { Popover as PopoverPrimitive } from 'radix-ui'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import ClayAvatar from './ClayAvatar'
 import ContactSheet from './ContactSheet'
 import { nav, person } from '@/data/site'
@@ -16,8 +17,6 @@ import { nav, person } from '@/data/site'
 const sections = [
   { label: 'Overview', href: '#top' },
   ...nav.primary,
-  { label: 'Fintech', href: '#underwriting' },
-  { label: 'Tokens', href: '#tokens' },
 ]
 const secondary = nav.more.flatMap(({ label, href }) => (href ? [{ label, href }] : []))
 const planned = nav.more.filter(({ href }) => !href)
@@ -27,21 +26,23 @@ function MobileMenu({ available, current }: { available: ReadonlySet<string>; cu
   const upcoming = [...sections.filter(({ href }) => !available.has(href)), ...planned]
 
   return (
-    <Sheet>
-      <SheetTrigger asChild>
+    // A popover from the menu button, not a side drawer (Kshitiz 2026-12-11). Pours out like the contact card (.liquid-pop).
+    <Popover>
+      <PopoverTrigger asChild>
         <Button variant="ghost" size="icon-lg" className="size-11 rounded-full text-ink hover:bg-accent md:hidden" aria-label="Open menu">
           <HambergerMenu size={20} {...icon} />
         </Button>
-      </SheetTrigger>
-      <SheetContent
-        side="right"
-        className="h-[100dvh] w-[min(90vw,24rem)] gap-0 overflow-y-auto overscroll-contain px-6 pt-[calc(1.5rem+env(safe-area-inset-top))] pb-[calc(1.5rem+env(safe-area-inset-bottom))] motion-reduce:animate-none"
+      </PopoverTrigger>
+      <PopoverContent
+        align="end"
+        sideOffset={10}
+        collisionPadding={12}
+        aria-label="Browse portfolio"
+        className="liquid-pop max-h-[calc(100dvh-6rem)] w-[min(calc(100vw-1.5rem),20rem)] gap-0 overflow-y-auto overscroll-contain rounded-[20px] px-4 py-2 shadow-float motion-reduce:animate-none"
       >
-        <SheetTitle className="pr-10 text-[21px] font-semibold tracking-[-0.02em]">Browse portfolio</SheetTitle>
-        <SheetDescription className="sr-only">Sections and pages in Kshitiz Moktan’s portfolio.</SheetDescription>
-        <nav aria-label="Mobile" className="mt-5 flex flex-col divide-y divide-hairline">
+        <nav aria-label="Mobile" className="flex flex-col divide-y divide-hairline">
           {[...sections.filter(({ href }) => available.has(href)), ...secondary].map(({ label, href }) => (
-            <SheetClose asChild key={href}>
+            <PopoverPrimitive.Close asChild key={href}>
               <a
                 href={href}
                 aria-current={current === href ? 'location' : undefined}
@@ -50,11 +51,11 @@ function MobileMenu({ available, current }: { available: ReadonlySet<string>; cu
                 {label}
                 <ArrowRight2 size={16} {...icon} className="text-ink-3" />
               </a>
-            </SheetClose>
+            </PopoverPrimitive.Close>
           ))}
         </nav>
         {upcoming.length > 0 && (
-          <div className="mt-7 border-t border-hairline pt-5">
+          <div className="mt-2 border-t border-hairline pt-3 pb-2">
             <p className="text-[13px] font-semibold text-ink">Upcoming</p>
             <ul className="mt-2 grid grid-cols-2 gap-x-4 text-[13px] text-ink-3">
               {upcoming.map(({ label }) => (
@@ -65,8 +66,8 @@ function MobileMenu({ available, current }: { available: ReadonlySet<string>; cu
             </ul>
           </div>
         )}
-      </SheetContent>
-    </Sheet>
+      </PopoverContent>
+    </Popover>
   )
 }
 
@@ -82,7 +83,7 @@ export default function Nav({ docked, introActive, tucked = false, onContactOpen
   const [current, setCurrent] = useState('#top')
 
   useEffect(() => {
-    const mounted = new Set(sections.filter(({ href }) => document.getElementById(href.slice(1))).map(({ href }) => href))
+    const mounted = new Set([...sections, ...secondary].filter(({ href }) => document.getElementById(href.slice(1))).map(({ href }) => href))
     const updateLocation = () => setCurrent(mounted.has(window.location.hash) ? window.location.hash : '#top')
     setAvailable(mounted)
     updateLocation()
@@ -144,7 +145,7 @@ export default function Nav({ docked, introActive, tucked = false, onContactOpen
             <DropdownMenuContent align="center" sideOffset={6} className="w-56 rounded-[18px] p-1.5 shadow-float motion-reduce:animate-none">
               {secondary.map(({ label, href }) => (
                 <DropdownMenuItem key={href} asChild className="min-h-10 rounded-[11px] px-2.5">
-                  <a href={href}>{label}</a>
+                  <a href={href} aria-current={current === href ? 'location' : undefined}>{label}</a>
                 </DropdownMenuItem>
               ))}
               {upcoming.map(({ label }) => (

@@ -40,7 +40,9 @@ export default function ScreenFilm() {
   const still = useReducedMotion() ?? false
   const { scrollYProgress: raw } = useScroll({ target: track, offset: ['start start', 'end end'] })
   const eased = useSpring(raw, { stiffness: 260, damping: 34, mass: 0.8 })
-  const p = still ? raw : eased
+  // First and last scenes extend past 0–1. Keep their offsets out of native scroll keyframes.
+  const nativeProgress = useTransform(raw, value => value)
+  const p = still ? nativeProgress : eased
   const fit = w && h ? Math.min(1, (h - 250) / PHONE_H, (w - 32) / PHONE_W) : 0
 
   return (
@@ -213,7 +215,7 @@ const attention: [string, string][] = [
 ]
 const homeTabs: [LucideIcon, string][] = [[Home, 'Home'], [TriangleAlert, 'Incidents'], [Zap, 'Alerts'], [LayoutGrid, 'More']]
 
-function HomeScreen({ scroll }: { scroll?: MotionValue<number> }) {
+export function HomeScreen({ scroll }: { scroll?: MotionValue<number> }) {
   const k = SCREEN_W / DESIGN_W
   return (
     <div className="relative size-full overflow-hidden bg-white" style={{ color: C.text }}>
