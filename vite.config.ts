@@ -13,18 +13,35 @@ function searchMetadata(siteUrl: string | undefined): Plugin {
   return {
     name: 'portfolio-search-metadata',
     apply: 'build',
-    transformIndexHtml(_html, { path }) {
+    transformIndexHtml(html, { path }) {
       if (!home) return []
-      if (path === '/projects/index.html' && archive) {
-        return [{ tag: 'link', attrs: { rel: 'canonical', href: archive.href } }]
-      }
-
-      return [
-        { tag: 'link', attrs: { rel: 'canonical', href: home.href } },
-        { tag: 'meta', attrs: { property: 'og:url', content: home.href } },
+      const image = [
         { tag: 'meta', attrs: { property: 'og:image', content: new URL('/assets/nav-clay-avatar.jpg', home).href } },
         { tag: 'meta', attrs: { property: 'og:image:alt', content: 'Clay portrait of Kshitiz Moktan Tamang' } },
       ]
+      if (path === '/projects/index.html' && archive) {
+        return [
+          { tag: 'link', attrs: { rel: 'canonical', href: archive.href } },
+          { tag: 'meta', attrs: { property: 'og:url', content: archive.href } },
+          ...image,
+        ]
+      }
+
+      // Give the homepage's JSON-LD absolute URLs so the Person entity resolves to this site.
+      const ldPattern = /(<script type="application\/ld\+json">)([\s\S]*?)(<\/script>)/
+      const match = html.match(ldPattern)
+      if (!match) throw new Error('index.html is missing its JSON-LD block.')
+      const ld = JSON.parse(match[2])
+      ld.url = home.href
+      ld.mainEntity = { ...ld.mainEntity, '@id': `${home.href}#kshitiz-moktan-tamang`, url: home.href, image: new URL('/assets/nav-clay-avatar.jpg', home).href }
+      return {
+        html: html.replace(ldPattern, (_m, open: string, _body: string, close: string) => `${open}${JSON.stringify(ld)}${close}`),
+        tags: [
+          { tag: 'link', attrs: { rel: 'canonical', href: home.href } },
+          { tag: 'meta', attrs: { property: 'og:url', content: home.href } },
+          ...image,
+        ],
+      }
     },
     generateBundle() {
       const sitemap = home ? `Sitemap: ${new URL('/sitemap.xml', home).href}\n` : ''

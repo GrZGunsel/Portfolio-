@@ -24,7 +24,6 @@ export const nav = {
   primary: [
     { label: 'Work', href: '#work' },
     { label: 'Craft', href: '#craft' }, // "How I Build" stage (Step 3)
-    { label: 'Travel', href: '#photography' }, // Photographer lens inside About (Step 4)
     { label: 'About', href: '#about' },
   ],
   // Secondary destinations and planned pages in the More menu.

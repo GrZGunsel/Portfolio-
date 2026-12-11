@@ -5,7 +5,6 @@ import Hero from './components/Hero'
 import Companies from './components/Companies'
 import ScreenFilm from './components/ScreenFilm'
 import SelectedWork from './components/SelectedWork'
-import Services from './components/Services'
 import About from './components/About'
 import Path from './components/Path'
 import Contact from './components/Contact'
@@ -94,7 +93,6 @@ export default function App() {
       <ScreenFilm />
       <About />
       <Path />
-      <Services />
     </>
   ), [])
   const footer = useMemo(() => <Contact />, [])

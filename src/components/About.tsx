@@ -1,16 +1,19 @@
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
+import { useReducedMotion } from 'framer-motion'
 import {
   Camera,
-  ChevronLeft,
-  ChevronRight,
   Code2,
   Gamepad2,
+  GraduationCap,
+  Heart,
   Layers,
-  Maximize2,
+  MapPin,
+  MousePointer2,
   RotateCcw,
-  X,
+  Smile,
+  Stamp,
+  Star,
+  ThumbsUp,
 } from 'lucide-react'
 import { postcards, testimonials, type TestimonialNote } from '@/data/about-media'
 import { person, teaching } from '@/data/site'
@@ -18,16 +21,14 @@ import { useMedia } from '@/lib/useMedia'
 import SectionHead from './SectionHead'
 
 /*
- * About: Apple-clean Studio Notice Board + "Shot on the road." photography strip.
- * 1. StudioPinboard: .canvas-grid pinboard framing Kshitiz's portrait and intro with draggable/keyboard-movable
- *    verified craft notes (left) and testimonial slots wired to about-media.ts (right).
- * 2. Gallery (#photography): native snap-scroll road photos with live counter + accessible 100dvh PhotoLightbox.
- * 3. Verified 4-column career & foundation spec strip.
+ * About: a whiteboard-style studio canvas.
+ * 1. StudioBoard: dot-grid canvas with two labelled sections of draggable sticky notes around the portrait,
+ *    a live "Kshitiz" cursor with cursor chat, washi-taped prints, and a toolbar where visitors drop stamps.
+ * 2. Verified 4-column career & foundation spec strip.
  */
 
-const EASE_OUT = [0.23, 1, 0.32, 1] as const
-
-type NoteTint = 'sky' | 'sage' | 'sand' | 'peach' | 'mist'
+type StickyColor = 'yellow' | 'green' | 'blue' | 'pink' | 'violet' | 'orange'
+type StampKind = 'heart' | 'like' | 'star' | 'smile'
 
 type StudioNoteItem = {
   id: string
@@ -35,49 +36,103 @@ type StudioNoteItem = {
   title: string
   meta: string
   body: string
-  tint: NoteTint
+  color: StickyColor
   tilt: number
+  stamp?: StampKind
 }
 
-const STUDIO_NOTES: readonly StudioNoteItem[] = [
+const CRAFT_NOTES: readonly StudioNoteItem[] = [
   {
     id: 'craft-systems',
     icon: Layers,
     title: 'Product & systems',
     meta: 'Design & lecturing',
-    body: 'Fintech LOS, enterprise & consumer UI — plus UI/UX lecturing at PCPS & Techspire College.',
-    tint: 'sky',
-    tilt: -2.4,
+    body: 'Clear interfaces for fintech, enterprise and everyday products.',
+    color: 'blue',
+    tilt: -1.2,
+    stamp: 'like',
   },
   {
     id: 'craft-engineering',
     icon: Code2,
     title: 'Vibe engineering',
     meta: 'Code & craft',
-    body: `${teaching.computing} + ${teaching.stack.join(', ')} — shipping Harmonia-Cloud, Web Video Editor & GymApp.`,
-    tint: 'sage',
-    tilt: 2,
+    body: 'I build what I design. React interfaces, from first idea to working product.',
+    color: 'green',
+    tilt: 1,
+    stamp: 'heart',
+  },
+  {
+    id: 'craft-toolkit',
+    icon: Code2,
+    title: 'On my desk',
+    meta: 'The everyday toolkit',
+    body: `Figma for the ideas. ${teaching.stack.join(', ')} to bring them to life.`,
+    color: 'violet',
+    tilt: -0.8,
+  },
+] as const
+
+const LIFE_NOTES: readonly StudioNoteItem[] = [
+  {
+    id: 'craft-teaching',
+    icon: GraduationCap,
+    title: 'Pass it on.',
+    meta: 'PCPS & Techspire College',
+    body: 'Teaching UI/UX, from the first wireframe to a thoughtful interface.',
+    color: 'orange',
+    tilt: 1.2,
+    stamp: 'star',
   },
   {
     id: 'craft-life',
     icon: Gamepad2,
     title: `Off-screen · ${person.handle}`,
     meta: 'Camera & FPS',
-    body: 'On the road with a camera for light & framing — and Apex Legends, Valorant, CS & R6 for HUD clarity.',
-    tint: 'sand',
-    tilt: -1.8,
+    body: 'A camera on the road. A few rounds of Apex, Valorant, CS or R6 back home.',
+    color: 'pink',
+    tilt: -1,
+  },
+  {
+    id: 'craft-home',
+    icon: MapPin,
+    title: 'Home base',
+    meta: person.handle,
+    body: `${person.location}. Designing since 2021, with a camera never too far away.`,
+    color: 'yellow',
+    tilt: 0.9,
+    stamp: 'smile',
   },
 ] as const
 
-const TESTIMONIAL_TILTS = [2.4, -2, 1.8] as const
+const TESTIMONIAL_TILTS = [1.2, -1, 0.8] as const
 
-const PASTEL_VAR: Record<NoteTint, string> = {
-  sky: 'var(--pastel-sky)',
-  sage: 'var(--pastel-sage)',
-  sand: 'var(--pastel-sand)',
-  peach: 'var(--pastel-peach)',
-  mist: 'var(--pastel-mist)',
+const STICKY_BG: Record<StickyColor, string> = {
+  yellow: '#ffe8a3',
+  green: '#c4ecc9',
+  blue: '#c7e4fb',
+  pink: '#fdd0e2',
+  violet: '#e0d6fb',
+  orange: '#ffd8b5',
 }
+
+const TESTIMONIAL_COLOR: Record<TestimonialNote['tint'], StickyColor> = {
+  peach: 'orange',
+  mist: 'violet',
+  sand: 'yellow',
+  sky: 'blue',
+  sage: 'green',
+}
+
+const STAMPS: Record<StampKind, { icon: typeof Heart; bg: string; label: string }> = {
+  heart: { icon: Heart, bg: '#f24e6a', label: 'Love' },
+  like: { icon: ThumbsUp, bg: '#0d99ff', label: 'Plus one' },
+  star: { icon: Star, bg: '#f5a524', label: 'Star' },
+  smile: { icon: Smile, bg: '#14ae5c', label: 'Smile' },
+}
+
+const SELECTION_BLUE = '#0d99ff'
+const MAX_STAMPS = 24
 
 type PhotoItem = {
   src: string
@@ -102,9 +157,7 @@ export default function About() {
         <SectionHead id="about-title" title="About me" />
       </div>
 
-      <StudioPinboard />
-
-      <Gallery />
+      <StudioBoard />
 
       <div className="wrap">
         <dl className="mt-20 grid gap-y-8 border-t border-hairline pt-8 sm:grid-cols-2 lg:mt-24 lg:grid-cols-4 lg:gap-x-8">
@@ -127,13 +180,31 @@ export default function About() {
   )
 }
 
-/** Interactive studio pinboard flanking Kshitiz's portrait with verified craft notes and testimonial sticky notes. */
-function StudioPinboard() {
+type PlacedStamp = { key: number; kind: StampKind; x: number; y: number }
+
+/** Whiteboard canvas: sections of draggable stickies, a live cursor, and a stamp toolbar. */
+function StudioBoard() {
   const isDesktop = useMedia('(min-width: 64rem)')
+  const still = useReducedMotion() ?? false
+  const canvasRef = useRef<HTMLDivElement>(null)
+  const stampKey = useRef(0)
   const [offsets, setOffsets] = useState<Record<string, { x: number; y: number }>>({})
   const [zOrder, setZOrder] = useState<string[]>([])
+  const [tool, setTool] = useState<'select' | 'stamp'>('select')
+  const [stampKind, setStampKind] = useState<StampKind>('heart')
+  const [stamps, setStamps] = useState<PlacedStamp[]>([])
 
-  const hasMoved = Object.values(offsets).some(pos => pos.x !== 0 || pos.y !== 0)
+  const stamping = isDesktop && tool === 'stamp'
+  const hasChanges = stamps.length > 0 || Object.values(offsets).some(pos => pos.x !== 0 || pos.y !== 0)
+
+  useEffect(() => {
+    if (!stamping) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setTool('select')
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [stamping])
 
   const bringToFront = useCallback((id: string) => {
     setZOrder(prev => (prev[prev.length - 1] === id ? prev : [...prev.filter(item => item !== id), id]))
@@ -145,157 +216,315 @@ function StudioPinboard() {
     setOffsets(prev => ({ ...prev, [id]: { x: clampedX, y: clampedY } }))
   }, [])
 
-  const resetNotes = useCallback(() => {
+  const resetBoard = useCallback(() => {
     setOffsets({})
     setZOrder([])
+    setStamps([])
+    setTool('select')
   }, [])
 
+  function dropStamp(e: React.MouseEvent<HTMLDivElement>) {
+    if (!stamping || !canvasRef.current) return
+    const rect = canvasRef.current.getBoundingClientRect()
+    const x = e.clientX - rect.left
+    const y = e.clientY - rect.top
+    stampKey.current += 1
+    const next = { key: stampKey.current, kind: stampKind, x, y }
+    setStamps(prev => [...prev, next].slice(-MAX_STAMPS))
+  }
+
+  const noteProps = (id: string) => ({
+    id,
+    isDesktop,
+    draggable: isDesktop && tool === 'select',
+    offset: offsets[id] ?? { x: 0, y: 0 },
+    zIndex: 10 + Math.max(0, zOrder.indexOf(id) + 1),
+    onFocusMove: bringToFront,
+    onMove: moveNote,
+  })
+
+  const renderNote = (note: StudioNoteItem) => {
+    const Icon = note.icon
+    return (
+      <StickyNote key={note.id} {...noteProps(note.id)} label={`${note.title}: ${note.body}`}
+        color={note.color} tilt={note.tilt} stamp={note.stamp} meta={note.meta}>
+        <div className="flex items-center gap-2">
+          <Icon size={15} strokeWidth={1.75} className="shrink-0 text-ink/70" aria-hidden="true" />
+          <h3 className="text-[14px] font-semibold tracking-[-0.02em] text-ink">{note.title}</h3>
+        </div>
+        <p className="mt-2 text-[13px] leading-[1.55] text-ink/80">{note.body}</p>
+      </StickyNote>
+    )
+  }
+
+  const quotes = testimonials.filter(item => !item.placeholder)
+
   return (
-    <div className="mt-12 w-full overflow-x-clip border-y border-hairline/70 canvas-grid py-12 sm:py-16 lg:mt-16 lg:flex lg:min-h-[calc(100svh-3rem)] lg:items-center lg:py-20">
-      <div className="wrap">
-        <div className="grid gap-8 lg:grid-cols-[232px_minmax(0,1fr)_232px] lg:items-center lg:gap-10 xl:grid-cols-[252px_minmax(0,1fr)_252px] xl:gap-14">
-          {/* Left flank: verified studio craft & off-screen notes */}
-          <div className="order-2 grid gap-4 sm:grid-cols-3 lg:order-1 lg:flex lg:flex-col lg:gap-6">
-            {STUDIO_NOTES.map(note => {
-              const Icon = note.icon
-              const zIndex = 10 + Math.max(0, zOrder.indexOf(note.id) + 1)
-              return (
-                <PinnedNote
-                  key={note.id}
-                  id={note.id}
-                  label={`${note.title}: ${note.body}`}
-                  tint={note.tint}
-                  tilt={note.tilt}
-                  isDesktop={isDesktop}
-                  offset={offsets[note.id] ?? { x: 0, y: 0 }}
-                  zIndex={zIndex}
-                  onFocusMove={bringToFront}
-                  onMove={moveNote}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold tracking-[-0.01em] text-ink">
-                      <Icon size={15} strokeWidth={1.75} aria-hidden="true" className="shrink-0 text-ink-2" />
-                      <span>{note.title}</span>
-                    </span>
-                  </div>
-                  <p className="mt-2.5 text-[14px] leading-[1.45] text-ink-2">{note.body}</p>
-                  <p className="mt-3 text-[13px] font-medium text-ink-2/75">{note.meta}</p>
-                </PinnedNote>
-              )
-            })}
-          </div>
+    <div className="mx-4 mt-10 overflow-hidden rounded-[24px] border border-black/[0.07] bg-[#f5f5f4] shadow-[0_24px_60px_-40px_rgb(0_0_0/0.35)] sm:mx-8 lg:mx-auto lg:mt-12 lg:max-w-[1440px]">
+      {/* Canvas chrome */}
+      <div className="flex items-center justify-between gap-4 px-4 pt-4 sm:px-5 sm:pt-5">
+        <div className="flex items-center gap-3 rounded-[12px] bg-white px-3 py-2 shadow-[0_1px_3px_rgb(0_0_0/0.08),0_0_0_1px_rgb(0_0_0/0.04)]">
+          <span aria-hidden="true" className="grid size-7 place-items-center rounded-[8px] bg-[#9747ff] text-white">
+            <Layers size={15} strokeWidth={2} />
+          </span>
+          <span className="flex flex-col leading-tight">
+            <span className="text-[13px] font-semibold text-ink">The studio board</span>
+            <span className="text-[11px] text-ink/55">Work, life & little things</span>
+          </span>
+        </div>
+        <div className="flex items-center gap-2 rounded-[12px] bg-white px-2.5 py-1.5 shadow-[0_1px_3px_rgb(0_0_0/0.08),0_0_0_1px_rgb(0_0_0/0.04)]">
+          <span className="flex -space-x-2" aria-hidden="true">
+            <img src="/assets/nav-clay-avatar.jpg" alt="" width={28} height={28} className="size-7 rounded-full object-cover ring-2 ring-[#9747ff]" />
+            <span className="grid size-7 place-items-center rounded-full bg-[#14ae5c] text-[11px] font-semibold text-white ring-2 ring-white">You</span>
+          </span>
+          <span className="hidden pl-1 text-[12px] font-medium text-ink/55 tabular-nums sm:inline">100%</span>
+        </div>
+      </div>
 
-          {/* Center editorial focal point: portrait + first-person story + board controls */}
+      {/* Canvas */}
+      <div
+        ref={canvasRef}
+        onClick={dropStamp}
+        className="relative bg-[radial-gradient(#c9c9c6_1px,transparent_1px)] bg-size-[22px_22px] bg-position-[11px_11px] px-6 pt-8 pb-12 sm:px-8 sm:pt-10 lg:px-10 lg:pt-8 lg:pb-24"
+        style={{ cursor: stamping ? 'copy' : undefined }}
+      >
+        <div className="mx-auto grid w-full max-w-[1320px] gap-12 lg:grid-cols-[240px_minmax(0,1fr)_240px] lg:items-center lg:gap-8 xl:grid-cols-[minmax(0,1fr)_360px_minmax(0,1fr)] xl:gap-10">
+          <BoardSection label="Craft" color="#9747ff" className="order-2 lg:order-1">
+            <div className="grid gap-5 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-2 xl:items-start xl:[&>*:nth-child(2)]:mt-10 xl:[&>*:nth-child(3)]:-mt-6">
+              {CRAFT_NOTES.map(renderNote)}
+            </div>
+          </BoardSection>
+
+          {/* Centre: portrait, intro, prints */}
           <div className="order-1 flex flex-col items-center text-center lg:order-2">
-            <img
-              src="/assets/about/lobby-portrait.jpg"
-              width={900}
-              height={1200}
-              loading="lazy"
-              decoding="async"
-              alt="Kshitiz in a black suit"
-              className="aspect-[4/5] w-full max-w-[240px] rounded-[24px] bg-studio object-cover object-[50%_35%] shadow-[0_20px_44px_-24px_rgb(0_0_0/0.24)] sm:max-w-[260px]"
-            />
+            <div className="relative w-full max-w-[230px]">
+              <div className="relative rotate-[-1deg] rounded-[4px] bg-white p-2.5 pb-6 shadow-[0_1px_3px_rgb(0_0_0/0.1),0_14px_32px_-16px_rgb(0_0_0/0.3)]">
+                <WashiTape className="-top-3 left-1/2 w-20 -translate-x-1/2 rotate-[-4deg]" />
+                <img
+                  src="/assets/about/lobby-portrait.jpg"
+                  width={900}
+                  height={1200}
+                  loading="lazy"
+                  decoding="async"
+                  alt="Kshitiz in a black suit"
+                  className="aspect-[4/5] w-full rounded-[2px] bg-studio object-cover object-[50%_35%]"
+                />
+              </div>
+              {/* Prints tucked beside the portrait */}
+              {[PHOTOS[1], PHOTOS[3]].filter(Boolean).map((photo, idx) => (
+                <figure key={photo.src} className={`absolute bottom-[-18px] z-[1] hidden w-[112px] rounded-[3px] bg-white p-1.5 pb-2 shadow-[0_1px_3px_rgb(0_0_0/0.12),0_14px_30px_-16px_rgb(0_0_0/0.35)] sm:block ${idx ? '-right-[84px] rotate-[6deg]' : '-left-[84px] rotate-[-7deg]'}`}>
+                  <WashiTape className={`-top-2 w-12 ${idx ? 'right-3 rotate-[10deg]' : 'left-3 rotate-[-10deg]'}`} tone={idx ? 'pink' : 'blue'} />
+                  <img src={photo.src} alt={photo.alt} width={photo.width} height={photo.height} loading="lazy" decoding="async" className="aspect-[4/5] w-full rounded-[2px] object-cover" />
+                  <figcaption className="mt-1.5 flex items-center gap-1 px-0.5 text-[9px] font-medium text-ink-2"><Camera size={11} strokeWidth={1.75} aria-hidden="true" />{idx ? 'The little things.' : 'Off-screen.'}</figcaption>
+                </figure>
+              ))}
+              {/* Connector annotation */}
+              <div aria-hidden="true" className="pointer-events-none absolute -top-2 -right-[118px] hidden w-28 xl:block">
+                <span className="block rotate-[4deg] pl-6 text-left text-[12px] font-semibold text-[#9747ff]">that’s me</span>
+                <svg viewBox="0 0 120 70" className="mt-0.5 h-12 w-20" fill="none" stroke="#9747ff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M100 6 C 92 44, 54 62, 12 54" />
+                  <path d="M22 46 L 12 54 L 23 62" />
+                </svg>
+              </div>
+            </div>
 
-            <p className="mt-7 max-w-[24ch] text-[clamp(1.5rem,2.4vw,2.15rem)] leading-[1.2] font-semibold tracking-[-0.03em] text-pretty text-ink-3 [&_b]:font-semibold [&_b]:text-ink">
-              I’m <b>Kshitiz</b>. I <b>design</b> product UI for fintech, enterprise and consumer teams, and I{' '}
-              <b>teach</b> it. I <b>build</b> what I design. Away from the screen, I’m <b>on the road</b> with a
-              camera.
+            <h3 className="mt-9 text-[clamp(1.625rem,2.4vw,2.25rem)] leading-tight font-semibold tracking-[-0.04em]">
+              I’m Kshitiz.
+            </h3>
+            <p className="mt-2.5 max-w-[36ch] text-[15px] leading-[1.65] text-pretty text-ink-2">
+              I design, build and teach product UI. Based in {person.location}. Usually carrying a camera.
             </p>
 
-            <div className="mt-4 hidden min-h-11 flex-wrap items-center justify-center gap-2 lg:flex">
-              <span className="text-[13px] font-medium text-ink-2/75">
-                Drag notes around the board, or use arrow keys.
-              </span>
-              {hasMoved && (
-                <button
-                  type="button"
-                  onClick={resetNotes}
-                  className="press inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold text-brand hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-                >
-                  <RotateCcw size={13} strokeWidth={1.75} aria-hidden="true" />
-                  Reset notes
-                </button>
-              )}
+            <div className="mt-5 flex flex-wrap justify-center gap-2">
+              {([[Layers, 'Designer', '#9747ff'], [Code2, 'Builder', '#14ae5c'], [GraduationCap, 'Lecturer', '#f5a524']] as const).map(([Icon, label, dot]) => (
+                <span key={label} className="inline-flex items-center gap-2 rounded-full bg-white px-3.5 py-2 text-[12px] font-medium text-ink-2 shadow-[0_1px_2px_rgb(0_0_0/0.06),0_0_0_1px_rgb(0_0_0/0.06)]">
+                  <span className="size-2 rounded-full" style={{ background: dot }} aria-hidden="true" />
+                  <Icon size={15} strokeWidth={1.75} aria-hidden="true" />{label}
+                </span>
+              ))}
             </div>
+
           </div>
 
-          {/* Right flank: pinned testimonials (wired to src/data/about-media.ts) */}
-          <div className="order-3 grid gap-4 sm:grid-cols-3 lg:flex lg:flex-col lg:gap-6">
-            {testimonials.map((item, idx) => {
-              const zIndex = 10 + Math.max(0, zOrder.indexOf(item.id) + 1)
-              return (
-                <TestimonialCard
-                  key={item.id}
-                  item={item}
-                  tilt={TESTIMONIAL_TILTS[idx % TESTIMONIAL_TILTS.length]}
-                  isDesktop={isDesktop}
-                  offset={offsets[item.id] ?? { x: 0, y: 0 }}
-                  zIndex={zIndex}
-                  onFocusMove={bringToFront}
-                  onMove={moveNote}
-                />
-              )
-            })}
-          </div>
+          <BoardSection label="Beyond the screen" color="#14ae5c" className="order-3">
+            <div className="grid gap-5 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-2 xl:items-start xl:[&>*:nth-child(2)]:mt-10 xl:[&>*:nth-child(3)]:-mt-6">
+              {LIFE_NOTES.map(renderNote)}
+              {quotes.map((item, idx) => (
+                <StickyNote key={item.id} {...noteProps(item.id)}
+                  label={`${item.author}, ${item.role}: ${item.quote}`}
+                  color={TESTIMONIAL_COLOR[item.tint]} tilt={TESTIMONIAL_TILTS[idx % TESTIMONIAL_TILTS.length]}>
+                  <TestimonialBody item={item} />
+                </StickyNote>
+              ))}
+            </div>
+          </BoardSection>
         </div>
+
+        {/* Collaborator cursor with cursor chat (desktop) */}
+        {isDesktop && (
+          <div aria-hidden="true" className={`pointer-events-none absolute top-[14%] left-[30%] z-50 ${still ? '' : 'board-cursor'}`}>
+            <svg width="20" height="22" viewBox="0 0 20 22" className="drop-shadow-[0_1px_2px_rgb(0_0_0/0.25)]">
+              <path d="M2 1.5 L18 11 L10.5 12.6 L7 20 Z" fill="#9747ff" stroke="#fff" strokeWidth="1.5" strokeLinejoin="round" />
+            </svg>
+            <span className="ml-4 -mt-1 block w-max rounded-[4px_12px_12px_12px] bg-[#9747ff] px-2.5 py-1.5 text-[12px] leading-tight font-medium text-white shadow-[0_2px_6px_rgb(0_0_0/0.15)]">
+              Kshitiz
+              <span className="block text-[12px] font-normal text-white/85">Grab a note, or drop a stamp</span>
+            </span>
+          </div>
+        )}
+
+        {/* Visitor stamps */}
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-[60]">
+          {stamps.map(s => (
+            <StampBadge key={s.key} kind={s.kind} still={still} className="absolute -translate-x-1/2 -translate-y-1/2" style={{ left: s.x, top: s.y }} />
+          ))}
+        </div>
+
+        {/* Toolbar (desktop) */}
+        {isDesktop && (
+          <div
+            role="toolbar"
+            aria-label="Board tools"
+            onClick={e => e.stopPropagation()}
+            className="absolute bottom-6 left-1/2 z-[70] flex -translate-x-1/2 items-center gap-1 rounded-[14px] bg-white p-1.5 shadow-[0_2px_8px_rgb(0_0_0/0.1),0_0_0_1px_rgb(0_0_0/0.05)]"
+          >
+            <ToolButton label="Move notes" active={tool === 'select'} onClick={() => setTool('select')}>
+              <MousePointer2 size={18} strokeWidth={1.75} />
+            </ToolButton>
+            <ToolButton label="Stamp" active={tool === 'stamp'} onClick={() => setTool('stamp')}>
+              <Stamp size={18} strokeWidth={1.75} />
+            </ToolButton>
+            {tool === 'stamp' && (
+              <>
+                <span className="mx-1 h-6 w-px bg-black/10" aria-hidden="true" />
+                {(Object.keys(STAMPS) as StampKind[]).map(kind => (
+                  <button
+                    key={kind}
+                    type="button"
+                    aria-label={`${STAMPS[kind].label} stamp`}
+                    aria-pressed={stampKind === kind}
+                    onClick={() => setStampKind(kind)}
+                    className={`grid size-10 place-items-center rounded-[10px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus ${stampKind === kind ? 'bg-black/[0.06]' : 'hover:bg-black/[0.04]'}`}
+                  >
+                    <StampBadge kind={kind} still size="sm" />
+                  </button>
+                ))}
+              </>
+            )}
+            <span className="mx-1 h-6 w-px bg-black/10" aria-hidden="true" />
+            <span className="px-2 text-[12px] font-medium text-ink/55">
+              {tool === 'stamp' ? 'Click anywhere to stamp · Esc to stop' : 'Drag notes, or focus one and use arrow keys'}
+            </span>
+            {hasChanges && (
+              <ToolButton label="Reset board" onClick={resetBoard}>
+                <RotateCcw size={16} strokeWidth={1.75} />
+              </ToolButton>
+            )}
+          </div>
+        )}
       </div>
     </div>
   )
 }
 
-function TestimonialCard({
-  item,
-  tilt,
-  isDesktop,
-  offset,
-  zIndex,
-  onFocusMove,
-  onMove,
-}: {
-  item: TestimonialNote
-  tilt: number
-  isDesktop: boolean
-  offset: { x: number; y: number }
-  zIndex: number
-  onFocusMove: (id: string) => void
-  onMove: (id: string, x: number, y: number) => void
-}) {
+function ToolButton({ label, active, onClick, children }: { label: string; active?: boolean; onClick: () => void; children: ReactNode }) {
   return (
-    <PinnedNote
-      id={item.id}
-      label={`${item.author}, ${item.role}: ${item.quote}`}
-      tint={item.tint}
-      tilt={tilt}
-      isDesktop={isDesktop}
-      offset={offset}
-      zIndex={zIndex}
-      onFocusMove={onFocusMove}
-      onMove={onMove}
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      aria-pressed={active}
+      onClick={onClick}
+      className={`grid size-10 place-items-center rounded-[10px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus ${
+        active ? 'bg-[#0d99ff] text-white' : 'text-ink/75 hover:bg-black/[0.05]'
+      }`}
     >
+      {children}
+    </button>
+  )
+}
+
+/** Labelled section frame, like a whiteboard section. */
+function BoardSection({ label, color, className = '', children }: { label: string; color: string; className?: string; children: ReactNode }) {
+  return (
+    <div className={`relative rounded-[16px] border border-black/[0.08] bg-white/55 p-4 pt-11 backdrop-blur-[1px] ${className}`}>
+      <span
+        className="absolute top-3 left-3 rounded-[6px] px-2.5 py-1 text-[12px] font-semibold text-white"
+        style={{ background: color }}
+      >
+        {label}
+      </span>
+      {children}
+    </div>
+  )
+}
+
+function WashiTape({ className = '', tone = 'sand' }: { className?: string; tone?: 'sand' | 'pink' | 'blue' }) {
+  const stripes = {
+    sand: 'repeating-linear-gradient(-45deg,#f3dfa8cc 0 6px,#fbefc9cc 6px 12px)',
+    pink: 'repeating-linear-gradient(-45deg,#f7b6cfcc 0 6px,#fde0ebcc 6px 12px)',
+    blue: 'repeating-linear-gradient(-45deg,#a9d5f7cc 0 6px,#dbeefccc 6px 12px)',
+  }[tone]
+  return (
+    <span
+      aria-hidden="true"
+      className={`absolute z-10 h-6 shadow-[0_1px_2px_rgb(0_0_0/0.08)] [mask-image:linear-gradient(90deg,transparent,#000_4%,#000_96%,transparent)] ${className}`}
+      style={{ background: stripes }}
+    />
+  )
+}
+
+function StampBadge({
+  kind,
+  still,
+  size = 'md',
+  className = '',
+  style,
+}: {
+  kind: StampKind
+  still: boolean
+  size?: 'sm' | 'md'
+  className?: string
+  style?: React.CSSProperties
+}) {
+  const { icon: Icon, bg } = STAMPS[kind]
+  const dim = size === 'sm' ? 'size-7' : 'size-9'
+  return (
+    <span className={`${className}`} style={style}>
+      <span
+        className={`grid ${dim} place-items-center rounded-full text-white shadow-[0_2px_6px_rgb(0_0_0/0.2)] ring-2 ring-white ${still ? '' : 'stamp-pop'}`}
+        style={{ background: bg }}
+      >
+        <Icon size={size === 'sm' ? 14 : 18} strokeWidth={2.25} fill={kind === 'heart' || kind === 'star' ? 'currentColor' : 'none'} />
+      </span>
+    </span>
+  )
+}
+
+function TestimonialBody({ item }: { item: TestimonialNote }) {
+  return (
+    <>
       <p className="text-[14px] leading-[1.45] font-medium text-ink">
         {item.placeholder ? item.quote : `“${item.quote}”`}
       </p>
       <div className="mt-3.5">
         <p className="text-[13px] font-semibold text-ink">{item.author}</p>
-        <p className="text-[13px] leading-snug font-medium text-ink-2/75">{item.role}</p>
+        <p className="text-[13px] leading-snug font-medium text-ink/60">{item.role}</p>
       </div>
-      {item.placeholder && (
-        <span className="mt-2.5 inline-block rounded-full bg-white/75 px-2.5 py-0.5 text-[13px] font-medium text-ink-2">
-          Sample note
-        </span>
-      )}
-    </PinnedNote>
+    </>
   )
 }
 
-/** Tactile sticky note with machined graphite pushpin, hover-straighten, desktop drag, and arrow-key control. */
-function PinnedNote({
+/** Flat sticky note with selection handles, author footer, optional stamp, drag and arrow-key moves. */
+function StickyNote({
   id,
   label,
-  tint,
+  color,
   tilt,
+  stamp,
+  meta,
   isDesktop,
+  draggable,
   offset,
   zIndex,
   onFocusMove,
@@ -304,9 +533,12 @@ function PinnedNote({
 }: {
   id: string
   label: string
-  tint: NoteTint
+  color: StickyColor
   tilt: number
+  stamp?: StampKind
+  meta?: string
   isDesktop: boolean
+  draggable: boolean
   offset: { x: number; y: number }
   zIndex: number
   onFocusMove: (id: string) => void
@@ -316,13 +548,15 @@ function PinnedNote({
   const still = useReducedMotion() ?? false
   const [dragging, setDragging] = useState(false)
   const [hovered, setHovered] = useState(false)
+  const [focused, setFocused] = useState(false)
   const dragOrigin = useRef<{ clientX: number; clientY: number; x: number; y: number } | null>(null)
 
-  const effectiveTilt = still || !isDesktop || hovered || dragging ? 0 : tilt
+  const selected = (draggable && (hovered || dragging)) || (isDesktop && focused)
+  const effectiveTilt = still || !isDesktop || selected ? 0 : tilt
   const scale = dragging && !still ? 1.03 : 1
 
   function onPointerDown(e: React.PointerEvent<HTMLDivElement>) {
-    if (!isDesktop || e.button !== 0) return
+    if (!draggable || e.button !== 0) return
     e.currentTarget.setPointerCapture(e.pointerId)
     dragOrigin.current = { clientX: e.clientX, clientY: e.clientY, x: offset.x, y: offset.y }
     setDragging(true)
@@ -347,23 +581,18 @@ function PinnedNote({
 
   function onKeyDown(e: React.KeyboardEvent<HTMLDivElement>) {
     if (!isDesktop) return
-    const step = 16
-    if (e.key === 'ArrowLeft') {
+    const step = e.shiftKey ? 48 : 16
+    const moves: Record<string, [number, number]> = {
+      ArrowLeft: [-step, 0],
+      ArrowRight: [step, 0],
+      ArrowUp: [0, -step],
+      ArrowDown: [0, step],
+    }
+    const move = moves[e.key]
+    if (move) {
       e.preventDefault()
       onFocusMove(id)
-      onMove(id, offset.x - step, offset.y)
-    } else if (e.key === 'ArrowRight') {
-      e.preventDefault()
-      onFocusMove(id)
-      onMove(id, offset.x + step, offset.y)
-    } else if (e.key === 'ArrowUp') {
-      e.preventDefault()
-      onFocusMove(id)
-      onMove(id, offset.x, offset.y - step)
-    } else if (e.key === 'ArrowDown') {
-      e.preventDefault()
-      onFocusMove(id)
-      onMove(id, offset.x, offset.y + step)
+      onMove(id, offset.x + move[0], offset.y + move[1])
     } else if (e.key === '0' || e.key === 'Backspace') {
       e.preventDefault()
       onMove(id, 0, 0)
@@ -382,362 +611,45 @@ function PinnedNote({
         if (e.pointerType === 'mouse') setHovered(true)
       }}
       onPointerLeave={() => setHovered(false)}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
       onKeyDown={onKeyDown}
       style={{
-        background: PASTEL_VAR[tint],
-        zIndex: dragging ? 40 : hovered ? 30 : zIndex,
+        background: STICKY_BG[color],
+        zIndex: dragging ? 40 : selected ? 30 : zIndex,
         transform: isDesktop
           ? `translate3d(${offset.x}px, ${offset.y}px, 0) rotate(${effectiveTilt}deg) scale(${scale})`
           : undefined,
+        boxShadow: dragging
+          ? '0 2px 4px rgb(0 0 0 / 0.08), 0 22px 40px -16px rgb(0 0 0 / 0.35)'
+          : '0 1px 2px rgb(0 0 0 / 0.08), 0 8px 18px -10px rgb(0 0 0 / 0.25)',
         transition: dragging || still
           ? 'none'
           : 'transform 220ms cubic-bezier(0.23, 1, 0.32, 1), box-shadow 220ms cubic-bezier(0.23, 1, 0.32, 1)',
       }}
-      className={`relative rounded-[14px] p-5 pt-6 text-left shadow-[0_14px_30px_-18px_rgb(0_0_0/0.28),0_2px_6px_rgb(0_0_0/0.06)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus ${
-        isDesktop ? (dragging ? 'cursor-grabbing select-none' : 'cursor-grab select-none') : ''
+      className={`relative rounded-[4px] p-4 text-left outline-none ${
+        draggable ? (dragging ? 'cursor-grabbing select-none' : 'cursor-grab select-none') : ''
       }`}
     >
-      {/* Machined graphite tack pin */}
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute -top-2 left-1/2 -translate-x-1/2"
-      >
-        <span className="block size-3.5 rounded-full bg-[radial-gradient(circle_at_35%_30%,#6e6e73,#272729_55%,#0e0e10)] shadow-[0_4px_6px_rgb(0_0_0/0.35),0_1px_1px_rgb(0_0_0/0.4)] ring-1 ring-white/25" />
-      </span>
-
       {children}
-    </div>
-  )
-}
 
-/** Real photography gallery with native snap-scroll, live photo counter, and accessible Apple Photos Lightbox. */
-function Gallery() {
-  const row = useRef<HTMLUListElement>(null)
-  const itemRefs = useRef<(HTMLLIElement | null)[]>([])
-  const triggerRefs = useRef<(HTMLButtonElement | null)[]>([])
-  const [activeIndex, setActiveIndex] = useState(0)
-  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null)
-  const still = useReducedMotion() ?? false
-
-  const formatIndex = (idx: number) =>
-    `${String(idx + 1).padStart(2, '0')} / ${String(PHOTOS.length).padStart(2, '0')}`
-
-  const updateActiveFromScroll = useCallback(() => {
-    const container = row.current
-    if (!container) return
-    const containerRect = container.getBoundingClientRect()
-    const scrollStyle = window.getComputedStyle(container)
-    const padLeft = parseFloat(scrollStyle.paddingLeft) || 0
-    const anchorX = containerRect.left + padLeft
-
-    let closest = 0
-    let minDist = Number.POSITIVE_INFINITY
-    itemRefs.current.forEach((li, i) => {
-      if (!li) return
-      const dist = Math.abs(li.getBoundingClientRect().left - anchorX)
-      if (dist < minDist) {
-        minDist = dist
-        closest = i
-      }
-    })
-    setActiveIndex(closest)
-  }, [])
-
-  useEffect(() => {
-    const container = row.current
-    if (!container) return
-    let rafId = 0
-    const onScroll = () => {
-      if (rafId) return
-      rafId = window.requestAnimationFrame(() => {
-        rafId = 0
-        updateActiveFromScroll()
-      })
-    }
-    container.addEventListener('scroll', onScroll, { passive: true })
-    return () => {
-      container.removeEventListener('scroll', onScroll)
-      if (rafId) window.cancelAnimationFrame(rafId)
-    }
-  }, [updateActiveFromScroll])
-
-  const stepGallery = (dir: 1 | -1) => {
-    const next = Math.max(0, Math.min(PHOTOS.length - 1, activeIndex + dir))
-    const target = itemRefs.current[next]
-    if (target) {
-      target.scrollIntoView({
-        behavior: still ? 'auto' : 'smooth',
-        inline: 'start',
-        block: 'nearest',
-      })
-      setActiveIndex(next)
-    } else {
-      row.current?.scrollBy({
-        left: dir * (row.current.clientWidth * 0.8),
-        behavior: still ? 'auto' : 'smooth',
-      })
-    }
-  }
-
-  const closeLightbox = useCallback(() => {
-    const lastIdx = lightboxIndex
-    setLightboxIndex(null)
-    if (lastIdx !== null) {
-      window.requestAnimationFrame(() => {
-        triggerRefs.current[lastIdx]?.focus()
-      })
-    }
-  }, [lightboxIndex])
-
-  return (
-    <div id="photography" className="mt-24 scroll-mt-24 lg:mt-28">
-      <div className="wrap flex flex-wrap items-end justify-between gap-4">
-        <div className="flex items-center gap-2.5">
-          <Camera size={22} strokeWidth={1.75} aria-hidden="true" className="shrink-0 text-ink-3" />
-          <h3 className="type-h3">Shot on the road.</h3>
-        </div>
-
-        <div className="flex shrink-0 items-center gap-3">
-          <span className="type-meta tabular-nums" aria-live="polite" aria-atomic="true">
-            {formatIndex(activeIndex)}
-          </span>
-          <div className="flex gap-2">
-            {(
-              [
-                [-1, ChevronLeft, 'Previous photo'],
-                [1, ChevronRight, 'Next photo'],
-              ] as const
-            ).map(([dir, Icon, label]) => (
-              <button
-                key={label}
-                type="button"
-                onClick={() => stepGallery(dir)}
-                aria-label={label}
-                className="press grid size-11 place-items-center rounded-full bg-studio text-ink-2 hover:text-brand"
-              >
-                <Icon size={20} strokeWidth={1.75} aria-hidden="true" />
-              </button>
-            ))}
-          </div>
-        </div>
+      <div className="mt-3 flex items-center gap-1.5">
+        <img src="/assets/nav-clay-avatar.jpg" alt="" width={16} height={16} className="size-4 rounded-full object-cover" aria-hidden="true" />
+        <span className="truncate text-[11px] font-medium text-ink/55">Kshitiz{meta ? ` · ${meta}` : ''}</span>
       </div>
 
-      <ul
-        ref={row}
-        aria-label="Photos by Kshitiz"
-        className="mt-8 flex snap-x snap-mandatory gap-4 overflow-x-auto overscroll-x-contain pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-        style={{
-          paddingInline: 'max(var(--edge), calc((100vw - 1180px) / 2 + var(--edge)))',
-          scrollPaddingInline: 'max(var(--edge), calc((100vw - 1180px) / 2 + var(--edge)))',
-        }}
-      >
-        {PHOTOS.map((card, index) => (
-          <li
-            key={card.src}
-            ref={el => {
-              itemRefs.current[index] = el
-            }}
-            className="shrink-0 snap-start"
-          >
-            <button
-              ref={el => {
-                triggerRefs.current[index] = el
-              }}
-              type="button"
-              onClick={() => setLightboxIndex(index)}
-              aria-label={`View photo: ${card.alt}`}
-              className="press group relative block overflow-hidden rounded-[20px] bg-studio text-left transition-transform duration-200 ease-out [@media(hover:hover)_and_(pointer:fine)]:hover:-translate-y-1 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
-            >
-              <img
-                src={card.src}
-                alt={card.alt}
-                width={card.width}
-                height={card.height}
-                loading="lazy"
-                decoding="async"
-                className="block h-[min(46svh,390px)] max-w-[calc(100vw-4.5rem)] w-auto bg-studio object-cover sm:h-[min(56svh,500px)] sm:max-w-none"
-                style={{ aspectRatio: `${card.width} / ${card.height}` }}
-              />
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute right-3.5 bottom-3.5 grid size-10 place-items-center rounded-full bg-[#050507]/70 text-white opacity-0 backdrop-blur-sm transition-opacity duration-150 [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none"
-              >
-                <Maximize2 size={16} strokeWidth={1.75} />
-              </span>
-            </button>
-          </li>
-        ))}
-      </ul>
-
-      <PhotoLightbox
-        index={lightboxIndex}
-        onClose={closeLightbox}
-        onSelect={setLightboxIndex}
-      />
-    </div>
-  )
-}
-
-/** Accessible Apple Photos-style Lightbox with keyboard navigation, Escape close, focus trap, and focus return. */
-function PhotoLightbox({
-  index,
-  onClose,
-  onSelect,
-}: {
-  index: number | null
-  onClose: () => void
-  onSelect: (next: number) => void
-}) {
-  const still = useReducedMotion() ?? false
-  const closeBtnRef = useRef<HTMLButtonElement>(null)
-  const prevBtnRef = useRef<HTMLButtonElement>(null)
-  const nextBtnRef = useRef<HTMLButtonElement>(null)
-
-  const isOpen = index !== null
-  const photo = index !== null ? PHOTOS[index] : null
-
-  const step = useCallback(
-    (dir: 1 | -1) => {
-      if (index === null) return
-      const next = (index + dir + PHOTOS.length) % PHOTOS.length
-      onSelect(next)
-    },
-    [index, onSelect],
-  )
-
-  useEffect(() => {
-    if (!isOpen) return
-    const prevOverflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-
-    const focusTimer = window.requestAnimationFrame(() => {
-      closeBtnRef.current?.focus()
-    })
-
-    return () => {
-      window.cancelAnimationFrame(focusTimer)
-      document.body.style.overflow = prevOverflow
-    }
-  }, [isOpen])
-
-  useEffect(() => {
-    if (!isOpen) return
-
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault()
-        onClose()
-        return
-      }
-      if (e.key === 'ArrowLeft') {
-        e.preventDefault()
-        step(-1)
-        return
-      }
-      if (e.key === 'ArrowRight') {
-        e.preventDefault()
-        step(1)
-        return
-      }
-      if (e.key === 'Tab') {
-        const focusables = [closeBtnRef.current, prevBtnRef.current, nextBtnRef.current].filter(
-          (el): el is HTMLButtonElement => Boolean(el),
-        )
-        if (focusables.length === 0) return
-        const first = focusables[0]
-        const last = focusables[focusables.length - 1]
-        if (e.shiftKey && document.activeElement === first) {
-          e.preventDefault()
-          last.focus()
-        } else if (!e.shiftKey && document.activeElement === last) {
-          e.preventDefault()
-          first.focus()
-        }
-      }
-    }
-
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [isOpen, onClose, step])
-
-  if (typeof document === 'undefined') return null
-
-  return createPortal(
-    <AnimatePresence>
-      {isOpen && photo && index !== null && (
-        <motion.div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Photo viewer"
-          initial={still ? { opacity: 1 } : { opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={still ? { opacity: 0 } : { opacity: 0 }}
-          transition={{ duration: still ? 0 : 0.18, ease: EASE_OUT }}
-          onClick={e => {
-            if (e.target === e.currentTarget) onClose()
-          }}
-          className="fixed inset-0 z-50 flex h-dvh flex-col justify-between bg-[#050507]/92 px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] text-white backdrop-blur-md sm:p-6"
-        >
-          <div className="mx-auto flex w-full max-w-[1180px] items-center justify-between">
-            <span className="text-[13px] font-semibold tracking-[0.01em] text-white/75 tabular-nums">
-              {String(index + 1).padStart(2, '0')} / {String(PHOTOS.length).padStart(2, '0')}
-            </span>
-            <button
-              ref={closeBtnRef}
-              type="button"
-              onClick={onClose}
-              aria-label="Close photo viewer"
-              className="press grid size-11 place-items-center rounded-full bg-white/12 text-white hover:bg-white/20"
-            >
-              <X size={20} strokeWidth={1.75} aria-hidden="true" />
-            </button>
-          </div>
-
-          <div
-            className="relative mx-auto flex min-h-0 w-full max-w-[1180px] flex-1 items-center justify-center py-4"
-            onClick={e => {
-              if (e.target === e.currentTarget) onClose()
-            }}
-          >
-            <button
-              ref={prevBtnRef}
-              type="button"
-              onClick={() => step(-1)}
-              aria-label="Previous photo"
-              className="press absolute left-0 z-10 grid size-11 place-items-center rounded-full bg-white/12 text-white hover:bg-white/20 sm:left-2"
-            >
-              <ChevronLeft size={22} strokeWidth={1.75} aria-hidden="true" />
-            </button>
-
-            <motion.img
-              key={photo.src}
-              src={photo.src}
-              alt={photo.alt}
-              width={photo.width}
-              height={photo.height}
-              initial={still ? false : { opacity: 0, scale: 0.97 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: still ? 0 : 0.18, ease: EASE_OUT }}
-              className="max-h-[calc(100dvh-11.5rem)] max-w-[calc(100%-6.5rem)] rounded-[16px] object-contain sm:max-w-[min(84vw,1000px)]"
-            />
-
-            <button
-              ref={nextBtnRef}
-              type="button"
-              onClick={() => step(1)}
-              aria-label="Next photo"
-              className="press absolute right-0 z-10 grid size-11 place-items-center rounded-full bg-white/12 text-white hover:bg-white/20 sm:right-2"
-            >
-              <ChevronRight size={22} strokeWidth={1.75} aria-hidden="true" />
-            </button>
-          </div>
-
-          <p className="mx-auto max-w-[60ch] pb-1 text-center text-[15px] leading-snug text-white/85 text-pretty">
-            {photo.alt}
-          </p>
-        </motion.div>
+      {stamp && (
+        <StampBadge kind={stamp} still className="pointer-events-none absolute -top-3 -right-3 rotate-[8deg]" />
       )}
-    </AnimatePresence>,
-    document.body,
+
+      {/* Selection outline + handles */}
+      {selected && (
+        <span aria-hidden="true" className="pointer-events-none absolute -inset-[5px] rounded-[2px] border-[1.5px]" style={{ borderColor: SELECTION_BLUE }}>
+          {['-top-[4px] -left-[4px]', '-top-[4px] -right-[4px]', '-bottom-[4px] -left-[4px]', '-bottom-[4px] -right-[4px]'].map(pos => (
+            <span key={pos} className={`absolute size-[7px] border-[1.5px] bg-white ${pos}`} style={{ borderColor: SELECTION_BLUE }} />
+          ))}
+        </span>
+      )}
+    </div>
   )
 }

@@ -59,8 +59,8 @@ export default function ScreenFilm() {
           ))}
         </div>
 
-        <div className="absolute inset-0 flex flex-col items-center pt-[calc(5rem+env(safe-area-inset-top))] pb-6">
-          <h2 id="film-title" className="text-[clamp(1.5rem,3vw,2.25rem)] leading-[1.1] font-bold tracking-[-0.035em] text-balance">
+        <div className="absolute inset-0 flex flex-col items-center justify-center px-4 py-6">
+          <h2 id="film-title" className="text-center text-[clamp(1.5rem,3vw,2.25rem)] leading-[1.1] font-bold tracking-[-0.035em] text-balance">
             How I make a screen better.
           </h2>
 

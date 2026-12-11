@@ -70,9 +70,10 @@ export default function Hero({ showAvatar, entered, actionsReady, onWorkClick }:
           <span className="relative size-9 shrink-0">
             {showAvatar && <ClayAvatar className="size-9 ring-1 ring-black/10" />}
           </span>
-          <span className="text-sm font-semibold tracking-[-0.016em]">{person.name}</span>
+          {/* The page's h1 is the full name (the main identity for search); it keeps the small label styling. */}
+          <h1 id="hero-title" className="text-sm font-semibold tracking-[-0.016em]">{person.name}</h1>
         </div>
-        <h1 id="hero-title" className="mt-5 text-[clamp(2rem,4.4vw,3.75rem)] leading-[1.05] font-semibold tracking-[-0.035em]">
+        <p className="mt-5 text-[clamp(2rem,4.4vw,3.75rem)] leading-[1.05] font-semibold tracking-[-0.035em] text-balance">
           {['Clear interfaces,', 'designed and built to ship.'].map((line, i) => (
             <motion.span
               key={line}
@@ -84,7 +85,7 @@ export default function Hero({ showAvatar, entered, actionsReady, onWorkClick }:
               {line}
             </motion.span>
           ))}
-        </h1>
+        </p>
         {/* Two set lines rather than a wrapped paragraph, so the break always falls between the two thoughts. */}
         <motion.p
           className="mt-5 text-sm leading-[1.6] text-ink-3 sm:text-base"
