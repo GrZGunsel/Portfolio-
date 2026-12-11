@@ -17,7 +17,7 @@ export const contact = {
   phoneHref: 'tel:+9779808520475',
   github: { label: 'GitHub', handle: 'GrZGunsel', href: 'https://github.com/GrZGunsel' },
   instagram: { label: 'Instagram', handle: '@_Kshitiz_Moktan', href: 'https://instagram.com/_Kshitiz_Moktan' },
-  linkedin: null as null | { label: string; href: string }, // UNCONFIRMED: profile URL not supplied yet
+  linkedin: { label: 'LinkedIn', handle: 'Kshitiz Moktan Tamang', href: 'https://www.linkedin.com/in/kshitiz-moktan-tamang-920bb4218' },
 }
 
 export const nav = {

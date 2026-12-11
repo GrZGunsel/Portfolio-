@@ -42,7 +42,7 @@ function ContactBody() {
         </span>
       </a>
       <div className="flex items-center gap-5 border-t border-hairline px-1 pt-1">
-        {[contact.github, contact.instagram].map(({ href, label, handle }) => (
+        {[contact.linkedin, contact.github, contact.instagram].map(({ href, label, handle }) => (
           <a key={label} href={href} target="_blank" rel="noreferrer" className={social} title={handle}>
             {label} <ArrowUpRight size={13} strokeWidth={1.75} aria-hidden="true" />
           </a>

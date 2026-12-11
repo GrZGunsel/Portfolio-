@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { motion, useReducedMotion, useScroll } from 'framer-motion'
 import { useScrub } from '@/lib/useScrub'
 import { Call, Code, Copy, Instagram, TickCircle } from 'iconsax-react'
+import { Linkedin } from 'lucide-react'
 import { contact, person } from '@/data/site'
 import SectionHead from './SectionHead'
 
@@ -78,6 +79,12 @@ export default function Contact() {
               <a href={contact.instagram.href} target="_blank" rel="noreferrer" className={link}>
                 <Instagram {...icon} />
                 {contact.instagram.handle}
+              </a>
+            </li>
+            <li>
+              <a href={contact.linkedin.href} target="_blank" rel="noreferrer" className={link}>
+                <Linkedin size={18} strokeWidth={1.5} aria-hidden="true" />
+                {contact.linkedin.label}
               </a>
             </li>
           </ul>
