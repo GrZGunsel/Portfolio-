@@ -15,9 +15,17 @@ function searchMetadata(siteUrl: string | undefined): Plugin {
     apply: 'build',
     transformIndexHtml(html, { path }) {
       if (!home) return []
+      // A 1200×630 share card: the size link previews (LinkedIn, X, Slack, iMessage) show as a large image.
+      const card = new URL('/assets/og-card.jpg', home).href
+      const cardAlt = 'Kshitiz Moktan Tamang, Senior UI/UX Designer and Lecturer in Lalitpur, Nepal'
       const image = [
-        { tag: 'meta', attrs: { property: 'og:image', content: new URL('/assets/nav-clay-avatar.jpg', home).href } },
-        { tag: 'meta', attrs: { property: 'og:image:alt', content: 'Clay portrait of Kshitiz Moktan Tamang' } },
+        { tag: 'meta', attrs: { property: 'og:image', content: card } },
+        { tag: 'meta', attrs: { property: 'og:image:type', content: 'image/jpeg' } },
+        { tag: 'meta', attrs: { property: 'og:image:width', content: '1200' } },
+        { tag: 'meta', attrs: { property: 'og:image:height', content: '630' } },
+        { tag: 'meta', attrs: { property: 'og:image:alt', content: cardAlt } },
+        { tag: 'meta', attrs: { name: 'twitter:image', content: card } },
+        { tag: 'meta', attrs: { name: 'twitter:image:alt', content: cardAlt } },
       ]
       if (path === '/projects/index.html' && archive) {
         return [
@@ -47,10 +55,11 @@ function searchMetadata(siteUrl: string | undefined): Plugin {
       const sitemap = home ? `Sitemap: ${new URL('/sitemap.xml', home).href}\n` : ''
       this.emitFile({ type: 'asset', fileName: 'robots.txt', source: `User-agent: *\nAllow: /\n${sitemap}` })
       if (home && archive) {
+        const lastmod = new Date().toISOString().slice(0, 10)
         this.emitFile({
           type: 'asset',
           fileName: 'sitemap.xml',
-          source: `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>${home.href}</loc></url>\n  <url><loc>${archive.href}</loc></url>\n</urlset>\n`,
+          source: `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>${home.href}</loc><lastmod>${lastmod}</lastmod></url>\n  <url><loc>${archive.href}</loc><lastmod>${lastmod}</lastmod></url>\n</urlset>\n`,
         })
       }
     },

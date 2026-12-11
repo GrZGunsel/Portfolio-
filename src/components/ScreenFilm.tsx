@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { AnimatePresence, motion, useMotionValueEvent, useReducedMotion, useScroll, useSpring, useTransform, type MotionValue } from 'framer-motion'
-import { Bell, ChevronDown, ChevronRight, Database, FileText, Home, LayoutGrid, ShieldCheck, TriangleAlert, Wifi, Zap, type LucideIcon } from 'lucide-react'
+import { Bell, ChevronDown, ChevronRight, ChevronsLeftRight, Database, FileText, Home, LayoutGrid, ShieldCheck, TriangleAlert, Wifi, Zap, type LucideIcon } from 'lucide-react'
 import { useSize } from './canvas'
 import AnimatedTitle from './AnimatedTitle'
 
@@ -88,21 +88,13 @@ export default function ScreenFilm() {
           {fit > 0 && (
             <div className="relative mt-4 shrink-0" style={{ width: PHONE_W * fit, height: PHONE_H * fit }}>
               <div className="absolute top-0 left-0 origin-top-left" style={{ width: PHONE_W, height: PHONE_H, transform: `scale(${fit})` }}>
-                <Phone p={p} still={still} comparison={comparison} highlightCritical={scene === 1 && request === 2} />
+                <Phone p={p} still={still} comparison={comparison} onCompare={setComparison} comparing={scene === 4} highlightCritical={scene === 1 && request === 2} />
               </div>
             </div>
           )}
 
           <div className="relative mt-4 flex h-[104px] w-full max-w-[360px] shrink-0 flex-col items-center">
             <Feedback scene={scene} request={request} still={still} />
-            {scene === 4 && (
-              <div className="mt-3 w-full px-4">
-                <label htmlFor="screen-comparison" className="flex justify-between text-[10px] font-semibold"><span>Before</span><span>After</span></label>
-                <input id="screen-comparison" type="range" min="0" max="100" value={comparison}
-                  aria-label="Compare the before and after designs" aria-valuetext={`${comparison}% finished design`}
-                  onChange={event => setComparison(Number(event.target.value))} className="h-7 w-full cursor-ew-resize accent-[#26282c]" />
-              </div>
-            )}
           </div>
 
           <ol className="relative mt-2 grid w-full max-w-md px-2 text-center">
@@ -188,7 +180,9 @@ function Mosaic({ p, w, h, still }: { p: MotionValue<number>; w: number; h: numb
 
 /* ---------- The phone and its screens ---------- */
 
-function Phone({ p, still, comparison, highlightCritical }: { p: MotionValue<number>; still: boolean; comparison: number; highlightCritical: boolean }) {
+function Phone({ p, still, comparison, onCompare, comparing, highlightCritical }: {
+  p: MotionValue<number>; still: boolean; comparison: number; onCompare: (value: number) => void; comparing: boolean; highlightCritical: boolean
+}) {
   // The home screen scrolls itself while you read the first step, so the whole dashboard gets seen.
   const homeScroll = useTransform(p, [0.05, 0.17], [0, -640])
   return (
@@ -203,13 +197,52 @@ function Phone({ p, still, comparison, highlightCritical }: { p: MotionValue<num
         <Show p={p} i={2} still={still} dy={0} className="col-start-1 row-start-1 will-change-[opacity]"><SortScreen /></Show>
         <Show p={p} i={3} still={still} dy={0} className="col-start-1 row-start-1 will-change-[opacity]"><SketchScreen /></Show>
         <Show p={p} i={4} still={still} dy={0} className="col-start-1 row-start-1 will-change-[opacity]">
-          <div className="relative size-full">
-            <HomeScreen />
-            <div className="absolute inset-0" style={{ clipPath: `inset(0 ${comparison}% 0 0)` }}><MessScreen /></div>
-            <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 w-[2px] bg-[#26282c] shadow-[0_0_8px_#ffffff]" style={{ left: `${100 - comparison}%` }} />
-          </div>
+          <ScreenComparison value={comparison} onChange={onCompare} active={comparing} />
         </Show>
         <span className="absolute top-2 left-1/2 h-[24px] w-[82px] -translate-x-1/2 rounded-full bg-black" />
+      </div>
+    </div>
+  )
+}
+
+/** The comparison handle lives on the screen. Bounds account for the phone's CSS scale. */
+function ScreenComparison({ value, onChange, active }: { value: number; onChange: (value: number) => void; active: boolean }) {
+  const screen = useRef<HTMLDivElement>(null)
+  const updateFromPointer = (clientX: number) => {
+    const bounds = screen.current?.getBoundingClientRect()
+    if (!bounds?.width) return
+    onChange(Math.round(Math.max(0, Math.min(100, 100 - ((clientX - bounds.left) / bounds.width) * 100))))
+  }
+  return (
+    <div ref={screen} className="relative size-full">
+      <HomeScreen />
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ clipPath: `inset(0 ${value}% 0 0)` }}><MessScreen /></div>
+      <div aria-hidden="true" className="pointer-events-none absolute inset-x-3 top-12 flex justify-between text-[9px] font-semibold">
+        <span className="rounded-full bg-white/90 px-2 py-1 shadow-sm">Before</span>
+        <span className="rounded-full bg-white/90 px-2 py-1 shadow-sm">After</span>
+      </div>
+      <div role="slider" aria-label="Before and after comparison" aria-orientation="horizontal"
+        aria-valuemin={0} aria-valuemax={100} aria-valuenow={100 - value} aria-valuetext={`${value}% finished design`}
+        tabIndex={active ? 0 : -1} aria-hidden={!active} className={`absolute inset-y-0 z-10 flex w-11 -translate-x-1/2 touch-none items-center justify-center outline-none ${active ? 'cursor-ew-resize' : 'pointer-events-none'}`}
+        style={{ left: `${100 - value}%` }}
+        onPointerDown={event => {
+          if (!active || event.button !== 0) return
+          event.currentTarget.setPointerCapture(event.pointerId)
+          updateFromPointer(event.clientX)
+        }}
+        onPointerMove={event => { if (event.currentTarget.hasPointerCapture(event.pointerId)) updateFromPointer(event.clientX) }}
+        onPointerUp={event => { if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId) }}
+        onPointerCancel={event => { if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId) }}
+        onKeyDown={event => {
+          const next = event.key === 'ArrowRight' ? value - 5 : event.key === 'ArrowLeft' ? value + 5 : event.key === 'Home' ? 100 : event.key === 'End' ? 0 : null
+          if (next === null) return
+          event.preventDefault()
+          onChange(Math.max(0, Math.min(100, next)))
+        }}>
+        <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 w-0.5 bg-white shadow-[0_0_4px_#00000070]" />
+        <span aria-hidden="true" className="pointer-events-none relative grid size-9 place-items-center rounded-full border border-black/10 bg-white text-ink shadow-lg in-focus-visible:ring-2 in-focus-visible:ring-[#067ff9]">
+          <ChevronsLeftRight size={18} strokeWidth={2} />
+        </span>
       </div>
     </div>
   )
@@ -612,7 +645,7 @@ function Feedback({ scene, request, still }: { scene: number; request: number; s
     REQUESTS[request],
     ['Set the priorities', 'Critical issues first. Extra features can wait.'],
     ['Find the structure', 'Group the essentials before polishing the pixels.'],
-    ['See the difference', 'Drag below to compare before and after.'],
+    ['See the difference', 'Drag the handle on the screen to compare.'],
   ]
   const [who, message] = messages[scene]
   return (

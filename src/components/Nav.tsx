@@ -22,14 +22,34 @@ const secondary = nav.more.flatMap(({ label, href }) => (href ? [{ label, href }
 const planned = nav.more.filter(({ href }) => !href)
 const icon = { color: 'currentColor', variant: 'Linear' } as const
 
+/** The section on screen when the menu opens (the hash alone goes stale as the visitor scrolls). */
+function useSectionInView(active: boolean, hrefs: string[], fallback: string) {
+  const [href, setHref] = useState(fallback)
+  useEffect(() => {
+    if (!active) return
+    const line = window.innerHeight * 0.4
+    let found = '#top'
+    for (const h of hrefs) {
+      const el = document.getElementById(h.slice(1))
+      if (el && el.getBoundingClientRect().top <= line) found = h
+    }
+    setHref(found)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active])
+  return href
+}
+
 function MobileMenu({ available, current }: { available: ReadonlySet<string>; current: string }) {
+  const [open, setOpen] = useState(false)
+  const links = [...sections.filter(({ href }) => available.has(href)), ...secondary]
+  const here = useSectionInView(open, links.map(({ href }) => href), current)
   const upcoming = [...sections.filter(({ href }) => !available.has(href)), ...planned]
 
   return (
     // A popover from the menu button, not a side drawer (Kshitiz 2026-12-11). Pours out as a droplet, like the contact card (.glass-pop).
-    <Popover>
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button variant="ghost" size="icon-lg" className="size-11 rounded-full text-ink hover:bg-accent md:hidden" aria-label="Open menu">
+        <Button variant="ghost" size="icon-lg" className="size-11 rounded-full text-ink hover:bg-accent data-[state=open]:bg-accent md:hidden" aria-label="Open menu">
           <HambergerMenu size={20} {...icon} />
         </Button>
       </PopoverTrigger>
@@ -38,29 +58,43 @@ function MobileMenu({ available, current }: { available: ReadonlySet<string>; cu
         sideOffset={10}
         collisionPadding={12}
         aria-label="Browse portfolio"
-        className="glass-pop max-h-[calc(100dvh-6rem)] w-[min(calc(100vw-1.5rem),20rem)] gap-0 overflow-y-auto overscroll-contain rounded-[20px] px-4 py-2 shadow-float motion-reduce:animate-none"
+        className="glass-pop max-h-[calc(100dvh-6rem)] w-[min(calc(100vw-1.5rem),21rem)] gap-0 overflow-y-auto overscroll-contain rounded-[24px] p-2 shadow-[0_1px_2px_rgb(0_0_0/0.04),0_24px_48px_-16px_rgb(0_0_0/0.22)] ring-black/[0.06] motion-reduce:animate-none"
       >
-        {/* Touch rows: full-width 52px targets that light up under the thumb (data-pressed comes from lib/pressFeel). */}
-        <nav aria-label="Mobile" className="glass-stagger -mx-2 flex flex-col gap-0.5 py-1">
-          {[...sections.filter(({ href }) => available.has(href)), ...secondary].map(({ label, href }) => (
-            <PopoverPrimitive.Close asChild key={href}>
-              <a
-                href={href}
-                aria-current={current === href ? 'location' : undefined}
-                className="group flex min-h-[52px] items-center justify-between gap-3 rounded-[14px] px-3 text-[17px] text-ink transition-colors duration-150 select-none active:bg-ink/[0.07] data-pressed:bg-ink/[0.07] aria-[current=location]:text-brand focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus [@media(hover:hover)]:hover:bg-ink/[0.04]"
-              >
-                {label}
-                <ArrowRight2 size={16} {...icon} className="text-ink-3 transition-transform duration-150 group-data-pressed:translate-x-1" />
-              </a>
-            </PopoverPrimitive.Close>
-          ))}
+        {/* Touch rows: full-width 52px targets that light up under the thumb (data-pressed comes from lib/pressFeel).
+            The section on screen gets a soft blue row and a dot in place of the arrow. */}
+        <nav aria-label="Mobile" className="glass-stagger flex flex-col gap-0.5">
+          {links.map(({ label, href }, i) => {
+            const isHere = here === href
+            return (
+              <PopoverPrimitive.Close asChild key={href}>
+                <a
+                  href={href}
+                  aria-current={isHere ? 'location' : undefined}
+                  className="group flex min-h-[54px] items-center gap-3.5 rounded-[16px] px-3.5 text-[17px] tracking-[-0.01em] text-ink transition-colors duration-150 select-none active:bg-ink/[0.06] data-pressed:bg-ink/[0.06] aria-[current=location]:bg-brand/[0.07] aria-[current=location]:font-medium aria-[current=location]:text-brand focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus [@media(hover:hover)]:hover:bg-ink/[0.035]"
+                >
+                  <span aria-hidden="true" className="w-5 text-[12px] font-medium text-ink-3 tabular-nums group-aria-[current=location]:text-brand/70">
+                    {String(i + 1).padStart(2, '0')}
+                  </span>
+                  <span className="flex-1">{label}</span>
+                  {isHere ? (
+                    <span aria-hidden="true" className="mr-1 size-1.5 rounded-full bg-brand shadow-[0_0_0_4px_rgb(0_102_204/0.12)]" />
+                  ) : (
+                    <ArrowRight2 size={15} {...icon} className="text-ink-3/70 transition-transform duration-150 group-data-pressed:translate-x-1 [@media(hover:hover)]:group-hover:translate-x-0.5" />
+                  )}
+                </a>
+              </PopoverPrimitive.Close>
+            )
+          })}
         </nav>
         {upcoming.length > 0 && (
-          <div className="mt-2 border-t border-hairline pt-3 pb-2">
-            <p className="text-[13px] font-semibold text-ink">Upcoming</p>
-            <ul className="mt-2 grid grid-cols-2 gap-x-4 text-[13px] text-ink-3">
+          <div className="glass-stagger mx-1.5 mt-2 border-t border-hairline px-2 pt-3.5 pb-2">
+            <div className="flex items-center justify-between">
+              <p className="text-[13px] font-semibold text-ink">Upcoming</p>
+              <span className="text-[12px] text-ink-3 tabular-nums">{upcoming.length} soon</span>
+            </div>
+            <ul className="mt-2.5 flex flex-wrap gap-1.5">
               {upcoming.map(({ label }) => (
-                <li key={label} className="py-1.5">
+                <li key={label} className="rounded-full bg-studio px-3 py-1.5 text-[13px] text-ink-2">
                   {label}
                 </li>
               ))}
