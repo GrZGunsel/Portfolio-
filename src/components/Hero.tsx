@@ -1,4 +1,4 @@
-import { useRef, type CSSProperties } from 'react'
+import { useEffect, useRef, type CSSProperties } from 'react'
 import { motion, useReducedMotion, useScroll, useTransform } from 'framer-motion'
 import { person } from '@/data/site'
 import ClayAvatar from './ClayAvatar'
@@ -46,6 +46,14 @@ export default function Hero({ showAvatar, entered = true }: { showAvatar: boole
   const portraitY = useTransform(scrollYProgress, [0, 1], [0, -40])
   // The thoughts dissolve first, so nothing drifts into the companies scene below.
   const wordsOpacity = useTransform(scrollYProgress, [0.04, 0.48], [1, 0])
+  // The thought words loop forever and animate blur (paint work): pause them whenever the hero is off screen.
+  useEffect(() => {
+    const el = section.current
+    if (!el) return
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) delete el.dataset.offscreen; else el.dataset.offscreen = '' })
+    io.observe(el)
+    return () => io.disconnect()
+  }, [])
 
   return (
     <section ref={section} id="top" aria-labelledby="hero-title" className="relative isolate flex min-h-[100svh] flex-col items-center justify-center overflow-x-clip bg-canvas px-5 py-[calc(2.5rem+env(safe-area-inset-top))] text-center text-ink sm:px-8">

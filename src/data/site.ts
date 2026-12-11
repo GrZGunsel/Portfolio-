@@ -24,7 +24,7 @@ export const nav = {
   primary: [
     { label: 'Work', href: '#work' },
     { label: 'Craft', href: '#craft' }, // "How I Build" stage (Step 3)
-    { label: 'Photography', href: '#photography' }, // Photographer lens inside About (Step 4)
+    { label: 'Travel', href: '#photography' }, // Photographer lens inside About (Step 4)
     { label: 'About', href: '#about' },
   ],
   // Future pages: listed in More, shown as "Soon" until each route exists

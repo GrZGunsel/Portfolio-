@@ -1,11 +1,13 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { LayoutGroup, MotionConfig } from 'framer-motion'
 import IntroCurtain from './components/IntroCurtain'
 import Hero from './components/Hero'
 import Companies from './components/Companies'
 import ScreenFilm from './components/ScreenFilm'
 import SelectedWork from './components/SelectedWork'
+import Services from './components/Services'
 import About from './components/About'
+import Contact from './components/Contact'
 import PageScrollbar from './components/PageScrollbar'
 import Nav from './components/Nav'
 import { MessageCircle } from 'lucide-react'
@@ -45,6 +47,18 @@ export default function App() {
 
   // One ClayAvatar is mounted at a time; its layoutId flies it intro → hero badge → nav and back.
   const navShown = docked && (scrolled || contactOpen)
+  // Nav state flips while scrolling (reveal at 64px, tuck past 600px). Only Nav and Hero read it, so the rest of the page
+  // is built once: re-rendering every section on a nav change cost several frames mid-scroll.
+  const sections = useMemo(() => (
+    <>
+      <Companies />
+      <ScreenFilm />
+      <SelectedWork />
+      <About />
+      <Services />
+    </>
+  ), [])
+  const footer = useMemo(() => <Contact />, [])
 
   return (
     <MotionConfig reducedMotion="user">
@@ -53,11 +67,9 @@ export default function App() {
         <Nav docked={navShown} introActive={phase !== 'done' || !navShown} tucked={tucked && !contactOpen} onContactOpenChange={setContactOpen} />
         <main>
           <Hero showAvatar={docked && !navShown} entered={docked} />
-          <Companies />
-          <ScreenFilm />
-          <SelectedWork />
-          <About />
+          {sections}
         </main>
+        {footer}
         <PageScrollbar />
         {/* shortcut: opens email until the chatbot exists; then this button opens the chat instead. */}
         {phase === 'done' && (

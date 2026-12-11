@@ -373,3 +373,6 @@
     background: rgb(0 0 0 / 0.45);
   }
 }
+
+/* Off-screen loops cost frames for nothing: Hero sets data-offscreen when it scrolls away. */
+[data-offscreen] .hero-fly { animation-play-state: paused; }

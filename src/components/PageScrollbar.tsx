@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react'
  * The page's scrollbar, floating over the content instead of taking a gutter (Kshitiz 2026-12-10), so locking scroll
  * (intro, case-study drawer) never shifts the layout. Desktop only: the native bar is hidden there in index.css;
  * touch devices keep their own overlay bar. Shows while scrolling or hovered, fades when idle, and drags like a real one.
+ * Performance: page size is measured only on resize; a scroll writes one transform, at most once per frame.
  */
 export default function PageScrollbar() {
   const rail = useRef<HTMLDivElement>(null)
@@ -13,20 +14,28 @@ export default function PageScrollbar() {
     const r = rail.current!
     const t = thumb.current!
     let idle = 0
+    let frame = 0
     let size = 0
+    let max = 0
+    let travel = 0
 
-    const place = () => {
-      const doc = document.documentElement
+    const move = () => {
+      frame = 0
+      t.style.transform = `translateY(${max > 0 ? (window.scrollY / max) * travel : 0}px)`
+    }
+    const measure = () => {
       const view = window.innerHeight
-      const max = doc.scrollHeight - view
+      const full = document.documentElement.scrollHeight
+      max = full - view
       r.style.display = max > 1 ? '' : 'none'
-      size = Math.max(40, (view / doc.scrollHeight) * view)
+      size = Math.max(40, (view / full) * view)
+      travel = view - size
       t.style.height = `${size}px`
-      t.style.transform = `translateY(${max > 0 ? (window.scrollY / max) * (view - size) : 0}px)`
+      move()
     }
     const wake = () => {
-      place()
-      r.dataset.active = ''
+      if (!frame) frame = requestAnimationFrame(move)
+      if (!('active' in r.dataset)) r.dataset.active = ''
       clearTimeout(idle)
       idle = window.setTimeout(() => delete r.dataset.active, 900)
     }
@@ -35,8 +44,6 @@ export default function PageScrollbar() {
     let startY = 0
     let startScroll = 0
     const onMove = (e: PointerEvent) => {
-      const max = document.documentElement.scrollHeight - window.innerHeight
-      const travel = window.innerHeight - size
       window.scrollTo({ top: startScroll + ((e.clientY - startY) / travel) * max, behavior: 'instant' })
     }
     const onUp = (e: PointerEvent) => {
@@ -55,17 +62,18 @@ export default function PageScrollbar() {
       t.addEventListener('pointercancel', onUp, { once: true })
     }
 
-    const grow = new ResizeObserver(place)
+    const grow = new ResizeObserver(measure)
     grow.observe(document.body)
     window.addEventListener('scroll', wake, { passive: true })
-    window.addEventListener('resize', place)
+    window.addEventListener('resize', measure)
     t.addEventListener('pointerdown', onDown)
-    place()
+    measure()
     return () => {
       grow.disconnect()
       window.removeEventListener('scroll', wake)
-      window.removeEventListener('resize', place)
+      window.removeEventListener('resize', measure)
       t.removeEventListener('pointerdown', onDown)
+      cancelAnimationFrame(frame)
       clearTimeout(idle)
     }
   }, [])

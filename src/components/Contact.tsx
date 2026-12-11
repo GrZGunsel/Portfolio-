@@ -1,9 +1,9 @@
-import { useState } from 'react'
-import { motion, useReducedMotion } from 'framer-motion'
+import { useRef, useState } from 'react'
+import { motion, useReducedMotion, useScroll } from 'framer-motion'
+import { useScrub } from '@/lib/useScrub'
 import { Call, Code, Copy, Instagram, TickCircle } from 'iconsax-react'
 import { contact, person } from '@/data/site'
 
-const ease = [0.23, 1, 0.32, 1] as const
 const icon = { size: 18, color: 'currentColor', variant: 'Linear' } as const
 
 function CopyEmail() {
@@ -31,19 +31,24 @@ function CopyEmail() {
 }
 
 export default function Contact() {
-  const reduce = useReducedMotion()
+  const reduce = useReducedMotion() ?? false
+  const footer = useRef<HTMLElement>(null)
+  // Scrubbed with the last screen of scroll: the words settle first, the waving figure rises behind them.
+  const { scrollYProgress: p } = useScroll({ target: footer, offset: ['start end', 'end end'] })
+  const textY = useScrub(p, [0, 0.7], [90, 0])
+  const textO = useScrub(p, [0.05, 0.5], [0, 1])
+  const figY = useScrub(p, [0.1, 1], [180, 0])
+  const figS = useScrub(p, [0.1, 1], [0.86, 1])
+  const figO = useScrub(p, [0.15, 0.6], [0, 1])
   const year = new Date().getFullYear()
   const link = 'flex min-h-11 items-center gap-2.5 text-[17px] text-[#2997ff] hover:underline underline-offset-4'
 
   return (
-    <footer id="contact" aria-labelledby="contact-title" className="overflow-hidden bg-black pt-24 pb-[calc(2rem+env(safe-area-inset-bottom))] text-white lg:pt-32">
-      <div className="mx-auto grid max-w-[1320px] items-center gap-10 px-5 sm:px-8 lg:grid-cols-12 lg:px-10">
+    <footer ref={footer} id="contact" aria-labelledby="contact-title" className="overflow-hidden border-t border-white/10 bg-black pt-24 pb-[calc(2rem+env(safe-area-inset-bottom))] text-white lg:pt-32">
+      <div className="mx-auto grid max-w-[1180px] items-center gap-10 px-5 sm:px-8 lg:grid-cols-12 lg:px-10">
         <motion.div
           className="lg:col-span-7"
-          initial={{ opacity: 0, y: reduce ? 0 : 16 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: '-80px' }}
-          transition={{ duration: 0.6, ease }}
+          style={reduce ? undefined : { y: textY, opacity: textO }}
         >
           <h2 id="contact-title" className="text-[clamp(2rem,4.4vw,3.5rem)] leading-[1.07] font-semibold tracking-[-0.02em]">
             Let’s build something calm.
@@ -86,10 +91,7 @@ export default function Contact() {
 
         <motion.div
           className="lg:col-span-5"
-          initial={{ opacity: 0, y: reduce ? 0 : 40 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: '-80px' }}
-          transition={{ type: 'spring', duration: 0.9, bounce: 0.2 }}
+          style={reduce ? undefined : { y: figY, scale: figS, opacity: figO }}
         >
           <img
             src="/assets/outro-wave-char.jpg"
@@ -108,7 +110,7 @@ export default function Contact() {
         </motion.div>
       </div>
 
-      <div className="mx-auto mt-16 flex max-w-[1320px] flex-wrap justify-between gap-2 border-t border-white/10 px-5 pt-6 text-[12px] text-[#7a7a7a] sm:px-8 lg:px-10">
+      <div className="mx-auto mt-16 flex max-w-[1180px] flex-wrap justify-between gap-2 border-t border-white/10 px-5 pt-6 text-[12px] text-[#7a7a7a] sm:px-8 lg:px-10">
         <p>© {year} {person.name}</p>
         <p>Built with React, Tailwind and Motion.</p>
       </div>

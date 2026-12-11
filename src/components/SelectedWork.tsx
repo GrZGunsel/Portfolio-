@@ -1,7 +1,9 @@
 import { useRef, useState } from 'react'
-import { motion, useReducedMotion } from 'framer-motion'
-import { ArrowUpRight, ChevronDown, Globe, Monitor, Smartphone, Tablet, X, type LucideIcon } from 'lucide-react'
+import { motion, useMotionValue, useReducedMotion, useScroll, useSpring, useTransform } from 'framer-motion'
+import { ArrowUpRight, ChevronDown, X } from 'lucide-react'
+import { useMedia } from '@/lib/useMedia'
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
+import SectionHead from './SectionHead'
 
 /*
  * Selected work (Kshitiz 2026-12-10): an Apple-style bento of featured projects; each tile opens its case study in a
@@ -11,6 +13,17 @@ import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle } from '@
  */
 
 type Shot = 'dashboard' | 'mobile' | 'web'
+// Each project owns one colour: the tile, its redrawn screen and its case-study drawer all wear it.
+type Tint = { bg: string; accent: string }
+const TINTS: Tint[] = [
+  { bg: '#dcecfb', accent: '#2f7fd8' },
+  { bg: '#ffe2d3', accent: '#e0703a' },
+  { bg: '#fff0b8', accent: '#c28f00' },
+  { bg: '#e6e1fc', accent: '#7a62e0' },
+  { bg: '#d5f2de', accent: '#2e9a55' },
+  { bg: '#fde0ec', accent: '#d6457f' },
+]
+const tintOf = (p: Project) => TINTS[projects.indexOf(p) % TINTS.length]
 type Project = {
   name: string
   kind: string
@@ -155,109 +168,65 @@ const archive: { name: string; kind: string; year: string }[] = [
   { name: 'Ticket Ghar', kind: 'Events · Website', year: '2022' },
   { name: 'Ward Office Portal', kind: 'Government · Website', year: '2021' },
 ]
-const ARCHIVE_PREVIEW = 6
 const platforms = ['All', 'Web app', 'Mobile', 'Website', 'Tablet'] as const
 type Platform = (typeof platforms)[number]
-const platformIcon: Record<string, LucideIcon> = { 'Web app': Monitor, Mobile: Smartphone, Website: Globe, Tablet }
 
-const EASE_OUT = [0.23, 1, 0.32, 1] as const
+
+type Entry = { name: string; kind: string; year: string; project?: Project }
+// One list for everything: the six featured projects (with case studies) first, then the archive.
+const entries: Entry[] = [...projects.map(p => ({ name: p.name, kind: p.kind, year: p.year, project: p })), ...archive]
+const PREVIEW = 10
 
 export default function SelectedWork() {
   const still = useReducedMotion() ?? false
+  const fine = useMedia('(hover: hover) and (pointer: fine)')
   const [open, setOpen] = useState<Project | null>(null)
   const [more, setMore] = useState(false)
   const [platform, setPlatform] = useState<Platform>('All')
-  const matching = platform === 'All' ? archive : archive.filter(r => r.kind.endsWith(platform))
-  const rows = more ? matching : matching.slice(0, ARCHIVE_PREVIEW)
-  const hidden = matching.length - rows.length
+  const matching = platform === 'All' ? entries : entries.filter(e => e.kind.endsWith(platform))
+  const rows = more ? matching : matching.slice(0, PREVIEW)
 
   return (
-    <section id="work" aria-labelledby="work-title" className="bg-canvas px-5 pt-[15rem] pb-32 text-ink sm:px-8">
+    <section id="work" aria-labelledby="work-title" className="bg-canvas px-5 pt-28 pb-32 text-ink sm:px-8 lg:pt-40">
       <div className="mx-auto max-w-[1180px]">
-        <div className="text-center">
-          <h2 id="work-title" className="text-[clamp(1.5rem,2.6vw,2.125rem)] leading-tight font-bold tracking-[-0.03em] text-balance">
-            Selected work
-          </h2>
-          <p className="mt-1.5 text-[15px] leading-relaxed text-pretty text-ink-3">
-            A few from 40+ interfaces I've designed. Most client work is under NDA, so screens are redrawn, not shown. Placeholder projects for now.
-          </p>
+        <SectionHead
+          id="work-title"
+          title="Selected work"
+          lead="A few from 40+ interfaces I’ve designed. Most client work is under NDA, so screens are redrawn, not shown. Placeholder projects for now."
+        />
+
+        <div role="group" aria-label="Filter by platform" className="mt-12 flex flex-wrap gap-x-6 gap-y-2 lg:mt-16">
+          {platforms.map(p => {
+            const count = p === 'All' ? entries.length : entries.filter(e => e.kind.endsWith(p)).length
+            return (
+              <button
+                key={p}
+                type="button"
+                onClick={() => { setPlatform(p); setMore(false) }}
+                aria-pressed={platform === p}
+                aria-controls="work-index"
+                className="press min-h-11 text-[15px] font-medium text-ink-3 hover:text-ink-2 aria-pressed:text-ink"
+              >
+                {p}<sup className="ml-0.5 text-[10px] tabular-nums">{count}</sup>
+              </button>
+            )
+          })}
         </div>
 
-        {/* Bento: one hero tile, one tall phone tile, then pairs of different widths. */}
-        <ul className="mt-14 grid grid-cols-1 gap-6 lg:auto-rows-[340px] lg:grid-cols-6 lg:gap-7">
-          {projects.map((p, i) => (
-            <motion.li
-              key={p.name}
-              className={p.tile}
-              initial={still ? { opacity: 0 } : { opacity: 0, y: 40, scale: 0.97 }}
-              whileInView={{ opacity: 1, y: 0, scale: 1 }}
-              viewport={{ once: true, margin: '-10% 0px' }}
-              transition={{ duration: 0.7, delay: still ? 0 : [0, 0.08, 0, 0.06, 0, 0.06][i], ease: EASE_OUT }}
-            >
-              <Tile project={p} onOpen={() => setOpen(p)} />
-            </motion.li>
-          ))}
-        </ul>
+        <Index rows={rows} onOpen={setOpen} fine={fine} still={still} />
 
-        <section aria-labelledby="project-archive-title" className="mt-20 grid gap-6 rounded-[22px] bg-studio p-4 sm:p-7 lg:mt-24 lg:grid-cols-[minmax(0,15rem)_minmax(0,1fr)] lg:gap-9 lg:p-9">
-          <div>
-            <h3 id="project-archive-title" className="text-[clamp(1.4rem,2.6vw,2.125rem)] leading-tight font-semibold tracking-[-0.04em]">More projects</h3>
-            <p className="mt-2 max-w-[28ch] text-sm leading-relaxed text-ink-3">Placeholder entries while I prepare the project archive.</p>
-            <div role="group" aria-label="Filter by platform" className="mt-4 grid grid-cols-2 gap-1.5 sm:flex sm:flex-wrap lg:grid lg:grid-cols-1">
-              {platforms.map(p => {
-                const count = p === 'All' ? archive.length : archive.filter(project => project.kind.endsWith(p)).length
-                return (
-                  <button
-                    key={p}
-                    type="button"
-                    onClick={() => { setPlatform(p); setMore(false) }}
-                    aria-pressed={platform === p}
-                    aria-controls="project-archive-list"
-                    className={`press flex min-h-11 items-center justify-between gap-2 rounded-xl border px-3 text-left text-sm font-medium whitespace-nowrap ${
-                      platform === p ? 'border-ink bg-ink text-white' : 'border-hairline bg-white text-ink-2 hover:border-ink/30'
-                    }`}
-                  >
-                    {p}
-                    <span aria-hidden="true" className={`text-xs tabular-nums ${platform === p ? 'text-white/75' : 'text-ink-3'}`}>{count}</span>
-                  </button>
-                )
-              })}
-            </div>
-          </div>
-          <div className="min-w-0">
-            <p role="status" className="pb-2 text-xs font-medium text-ink-3 tabular-nums">Showing {rows.length} of {matching.length} {matching.length === 1 ? 'project' : 'projects'}</p>
-            <ul id="project-archive-list" className="divide-y divide-hairline border-y border-hairline">
-              {rows.map(r => {
-                const [field, kind] = r.kind.split(' · ')
-                const Icon = platformIcon[kind] ?? Monitor
-                return (
-                  <li key={r.name} className="grid min-h-16 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 py-2.5 sm:gap-4">
-                    <span aria-hidden="true" className="grid size-9 place-items-center rounded-lg bg-white text-ink-3">
-                      <Icon size={17} strokeWidth={1.75} aria-hidden="true" />
-                    </span>
-                    <span className="min-w-0">
-                      <span className="block text-sm font-semibold leading-snug text-ink [overflow-wrap:anywhere] sm:text-base">{r.name}</span>
-                      <span className="mt-0.5 block text-xs leading-snug text-ink-3 sm:text-sm">{field} · {kind}</span>
-                    </span>
-                    <span className="text-right text-xs text-ink-3 tabular-nums sm:text-sm">{r.year}</span>
-                  </li>
-                )
-              })}
-            </ul>
-            {(more || hidden > 0) && <div className="mt-4 flex">
-              <button
-                type="button"
-                onClick={() => setMore(v => !v)}
-                aria-expanded={more}
-                aria-controls="project-archive-list"
-                className="press inline-flex h-11 w-40 items-center justify-center gap-1.5 rounded-xl border border-hairline bg-white text-[14px] font-semibold hover:border-ink/30"
-              >
-                {more ? 'Show fewer' : <>Show all <span className="text-ink-3 tabular-nums">({matching.length})</span></>}
-                <ChevronDown size={16} strokeWidth={1.75} aria-hidden="true" className={`transition-transform duration-200 ${more ? 'rotate-180' : ''}`} />
-              </button>
-            </div>}
-          </div>
-        </section>
+        {matching.length > PREVIEW && (
+          <button
+            type="button"
+            onClick={() => setMore(v => !v)}
+            aria-expanded={more}
+            aria-controls="work-index"
+            className="press mt-8 inline-flex h-11 w-44 items-center justify-center gap-1.5 rounded-full border border-hairline text-[14px] font-semibold hover:border-ink/30"
+          >
+            {more ? 'Show fewer' : <>Show all <span className="text-ink-3 tabular-nums">({matching.length})</span></>}
+            <ChevronDown size={16} strokeWidth={1.75} aria-hidden="true" className={`transition-transform duration-200 ${more ? 'rotate-180' : ''}`} />
+          </button>
+        )}
       </div>
 
       <CaseStudy project={open} onClose={() => setOpen(null)} />
@@ -265,29 +234,93 @@ export default function SelectedWork() {
   )
 }
 
-/** The entire project tile opens the case study. The arrow marks that action visually. */
-function Tile({ project: p, onOpen }: { project: Project; onOpen: () => void }) {
-  const tall = p.tile.includes('row-span-2')
+/*
+ * The index (Kshitiz 2026-12-11: minimal, but not boring). Big project names, one per row, each rising out of its line as
+ * it scrolls in. On a mouse, hovering a featured project dims the rest and a preview of its redrawn screen follows the cursor.
+ */
+function Index({ rows, onOpen, fine, still }: { rows: Entry[]; onOpen: (p: Project) => void; fine: boolean; still: boolean }) {
+  const list = useRef<HTMLUListElement>(null)
+  const [hover, setHover] = useState<Project | null>(null)
+  const mx = useMotionValue(0)
+  const my = useMotionValue(0)
+  const follow = { stiffness: 320, damping: 32, mass: 0.6 }
+  const x = useSpring(mx, follow)
+  const y = useSpring(my, follow)
+
   return (
-    <button
-      type="button"
-      onClick={onOpen}
-      aria-haspopup="dialog"
-      aria-label={`${p.name}: open case study`}
-      className={`group press relative flex h-full w-full flex-col overflow-hidden rounded-[28px] bg-studio p-7 text-left sm:p-10 ${tall ? 'min-h-[460px]' : 'min-h-[340px]'}`}
-    >
-      <span className="relative z-10 block max-w-[30ch]">
-        <span className="block text-[13px] font-medium text-ink-3">{p.kind} · <span className="tabular-nums">{p.year}</span></span>
-        <span className={`mt-1 block font-bold tracking-[-0.03em] text-balance ${tall ? 'text-[clamp(1.5rem,2.4vw,2rem)] leading-[1.1]' : 'text-[21px] leading-tight'}`}>{p.name}</span>
-        <span className="mt-1.5 block text-[15px] leading-snug text-ink-3">{p.tagline}</span>
+    <div className="relative mt-6">
+      <ul
+        id="work-index"
+        ref={list}
+        className="border-t border-hairline"
+        onPointerMove={e => {
+          const r = list.current?.getBoundingClientRect()
+          if (r) { mx.set(e.clientX - r.left); my.set(e.clientY - r.top) }
+        }}
+        onPointerLeave={() => setHover(null)}
+      >
+        {rows.map((entry, i) => (
+          <Row key={entry.name} entry={entry} index={i} still={still} dim={!!hover && hover !== entry.project}
+            onHover={() => setHover(fine ? entry.project ?? null : null)} onOpen={onOpen} />
+        ))}
+      </ul>
+      {fine && !still && (
+        <motion.div aria-hidden="true" className="pointer-events-none absolute top-0 left-0 z-20 -mt-[130px] ml-[48px] aspect-[4/3] w-[340px]" style={{ x, y }}>
+          <motion.div
+            className="relative size-full overflow-hidden rounded-[20px] shadow-[0_30px_60px_-25px_rgba(0,0,0,0.35)]"
+            initial={false}
+            animate={{ opacity: hover ? 1 : 0, scale: hover ? 1 : 0.85 }}
+            transition={{ duration: 0.25, ease: [0.23, 1, 0.32, 1] }}
+          >
+            {projects.map(p => (
+              <div key={p.name} className="absolute inset-0 transition-opacity duration-200" style={{ background: tintOf(p).bg, opacity: hover === p ? 1 : 0 }}>
+                <div className="absolute inset-x-[8%] top-[12%] bottom-0"><Thumb shot={p.shot} accent={tintOf(p).accent} /></div>
+              </div>
+            ))}
+          </motion.div>
+        </motion.div>
+      )}
+    </div>
+  )
+}
+
+function Row({ entry, index, still, dim, onHover, onOpen }: {
+  entry: Entry; index: number; still: boolean; dim: boolean; onHover: () => void; onOpen: (p: Project) => void
+}) {
+  const row = useRef<HTMLLIElement>(null)
+  const { scrollYProgress } = useScroll({ target: row, offset: ['start end', 'start 72%'] })
+  const rise = useTransform(scrollYProgress, [0, 1], ['105%', '0%'])
+  const { project } = entry
+  const inner = (
+    <>
+      <span className="pt-2 text-[13px] text-ink-3 tabular-nums">{String(index + 1).padStart(2, '0')}</span>
+      <span className="min-w-0">
+        <span className="block overflow-hidden pb-[0.06em]">
+          <motion.span
+            className="block text-[clamp(1.875rem,5vw,4.25rem)] leading-[1.02] font-semibold tracking-[-0.05em] transition-transform duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] [@media(hover:hover)_and_(pointer:fine)]:group-hover:translate-x-3"
+            style={still ? undefined : { y: rise }}
+          >
+            {entry.name}
+          </motion.span>
+        </span>
+        <span className="mt-1 block text-[14px] text-ink-3 sm:hidden">{entry.kind}</span>
       </span>
-      <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 top-[48%] transition-transform duration-500 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:-translate-y-1.5 group-hover:scale-[1.02]">
-        <Thumb shot={p.shot} />
+      <span className="flex items-center gap-5 pt-2 text-[14px] text-ink-3">
+        <span className="hidden sm:inline">{entry.kind}</span>
+        <span className="tabular-nums">{entry.year}</span>
+        <span className="grid size-9 place-items-center">
+          {project && <ArrowUpRight size={18} strokeWidth={1.75} aria-hidden="true" className="text-ink transition-transform duration-200 ease-out [@media(hover:hover)_and_(pointer:fine)]:group-hover:rotate-45" />}
+        </span>
       </span>
-      <span aria-hidden="true" className="absolute right-6 bottom-6 z-10 grid size-9 place-items-center rounded-full bg-ink text-white shadow-[0_6px_16px_-6px_rgba(0,0,0,0.4)]">
-        <ArrowUpRight size={18} strokeWidth={1.75} />
-      </span>
-    </button>
+    </>
+  )
+  const grid = 'grid w-full grid-cols-[2.5rem_minmax(0,1fr)_auto] items-start gap-3 py-6 text-left sm:gap-6 lg:py-8'
+  return (
+    <li ref={row} className="border-b border-hairline transition-opacity duration-200" style={{ opacity: dim ? 0.3 : 1 }} onPointerEnter={onHover}>
+      {project
+        ? <button type="button" onClick={() => onOpen(project)} aria-haspopup="dialog" aria-label={`${entry.name}: open case study`} className={`group press ${grid}`}>{inner}</button>
+        : <div className={grid}>{inner}</div>}
+    </li>
   )
 }
 
@@ -328,8 +361,8 @@ function CaseStudy({ project: p, onClose }: { project: Project | null; onClose: 
                   ))}
                 </dl>
 
-                <div className="relative mt-8 aspect-[16/9] overflow-hidden rounded-[24px] bg-studio">
-                  <div className="absolute inset-x-0 top-[10%] bottom-0"><Thumb shot={p.shot} /></div>
+                <div className="relative mt-8 aspect-[16/9] overflow-hidden rounded-[24px]" style={{ background: tintOf(p).bg }}>
+                  <div className="absolute inset-x-0 top-[10%] bottom-0"><Thumb shot={p.shot} accent={tintOf(p).accent} /></div>
                   <span className="absolute top-4 left-4 rounded-full bg-white/80 px-2.5 py-1 text-[11px] font-medium text-ink-3">Redrawn illustration · original under NDA</span>
                 </div>
 
@@ -349,8 +382,8 @@ function CaseStudy({ project: p, onClose }: { project: Project | null; onClose: 
 
                 <div className="mt-8 grid gap-4 sm:grid-cols-2">
                   {(['web', 'mobile'] as Shot[]).map(s => (
-                    <div key={s} className="relative aspect-[4/3] overflow-hidden rounded-[24px] bg-studio">
-                      <div className="absolute inset-x-0 top-[10%] bottom-0"><Thumb shot={s === 'web' ? p.shot : 'mobile'} /></div>
+                    <div key={s} className="relative aspect-[4/3] overflow-hidden rounded-[24px]" style={{ background: tintOf(p).bg }}>
+                      <div className="absolute inset-x-0 top-[10%] bottom-0"><Thumb shot={s === 'web' ? p.shot : 'mobile'} accent={tintOf(p).accent} /></div>
                     </div>
                   ))}
                 </div>
@@ -366,11 +399,12 @@ function CaseStudy({ project: p, onClose }: { project: Project | null; onClose: 
   )
 }
 
-/* ---------- drawn wireframe thumbnails: neutral, no invented content ---------- */
+/* ---------- drawn screens: greys plus the project accent on the one element that matters; no invented content ---------- */
 
 const bar = 'block rounded-full bg-[#d9dbe0]'
 
-function Thumb({ shot }: { shot: Shot }) {
+function Thumb({ shot, accent }: { shot: Shot; accent: string }) {
+  const soft = `${accent}26` // accent at 15% for fills
   if (shot === 'mobile') {
     return (
       <div className="absolute inset-0 flex items-end justify-center gap-4">
@@ -378,7 +412,7 @@ function Thumb({ shot }: { shot: Shot }) {
           <div key={i} className={`w-[34%] max-w-[180px] rounded-t-[26px] border-[5px] border-b-0 border-white bg-white shadow-[0_20px_50px_-20px_rgba(0,0,0,0.2)] ${i ? 'h-[82%]' : 'h-[96%]'}`}>
             <div className="h-full rounded-t-[20px] bg-[#fafafa] p-3">
               <span className={`${bar} h-2 w-1/2`} />
-              <span className="mt-3 block h-[30%] rounded-xl bg-[#e6e8ec]" />
+              <span className="mt-3 block h-[30%] rounded-xl" style={{ background: i ? soft : accent }} />
               <div className="mt-3 space-y-2">{[90, 70, 80, 60].map(w => <span key={w} className={`${bar} h-1.5`} style={{ width: `${w}%` }} />)}</div>
             </div>
           </div>
@@ -393,8 +427,8 @@ function Thumb({ shot }: { shot: Shot }) {
         <div className="flex flex-col items-center px-[12%] pt-[6%]">
           <span className={`${bar} h-3 w-2/3`} />
           <span className={`${bar} mt-2.5 h-1.5 w-1/2 bg-[#e6e8ec]`} />
-          <span className="mt-4 block h-5 w-24 rounded-full bg-[#c9ccd3]" />
-          <span className="mt-[5%] block aspect-[16/6] w-full rounded-xl bg-[#eceef1]" />
+          <span className="mt-4 block h-5 w-24 rounded-full" style={{ background: accent }} />
+          <span className="mt-[5%] block aspect-[16/6] w-full rounded-xl" style={{ background: soft }} />
         </div>
       </div>
     )
@@ -407,10 +441,10 @@ function Thumb({ shot }: { shot: Shot }) {
       </div>
       <div className="flex-1 p-3">
         <span className={`${bar} h-2.5 w-1/3`} />
-        <div className="mt-3 grid grid-cols-3 gap-2">{[0, 1, 2].map(i => <span key={i} className="block h-10 rounded-lg bg-[#f1f2f4]" />)}</div>
+        <div className="mt-3 grid grid-cols-3 gap-2">{[0, 1, 2].map(i => <span key={i} className="block h-10 rounded-lg" style={{ background: i ? '#f1f2f4' : soft }} />)}</div>
         <svg viewBox="0 0 200 60" preserveAspectRatio="none" className="mt-3 h-[38%] w-full" aria-hidden="true">
-          <path d="M0 50 C30 44 45 48 70 36 S120 26 140 22 S180 12 200 8 L200 60 L0 60Z" fill="#eef0f3" />
-          <path d="M0 50 C30 44 45 48 70 36 S120 26 140 22 S180 12 200 8" fill="none" stroke="#c4c7ce" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
+          <path d="M0 50 C30 44 45 48 70 36 S120 26 140 22 S180 12 200 8 L200 60 L0 60Z" fill={soft} />
+          <path d="M0 50 C30 44 45 48 70 36 S120 26 140 22 S180 12 200 8" fill="none" stroke={accent} strokeWidth="2" vectorEffect="non-scaling-stroke" />
         </svg>
       </div>
     </div>
