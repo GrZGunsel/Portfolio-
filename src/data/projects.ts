@@ -6,6 +6,8 @@ export type PortfolioProject = {
   fileKey?: string
   nodeId?: string
   preview: string
+  previewWidth: number
+  previewHeight: number
   previewMode: 'mobile' | 'desktop'
   platform?: string
   previewCaption?: string
@@ -26,6 +28,8 @@ export const portfolioProjects: PortfolioProject[] = [
     category: 'Music & audio',
     description: 'A desktop music app for audio extraction, playback and playlists, with optional 432 Hz retuning. Built with Next.js, React, TypeScript, Tauri and Rust.',
     preview: '/assets/projects/harmonia/01-desktop-retune.webp',
+    previewWidth: 1365,
+    previewHeight: 1000,
     previewMode: 'desktop',
     platform: 'Desktop app · Windows & macOS',
     previewCaption: 'Harmonia Desktop · 432 Hz view · existing QA capture',
@@ -52,6 +56,8 @@ export const portfolioProjects: PortfolioProject[] = [
     category: 'Creative tools',
     description: 'A desktop video editor with music-synced montage generation and a multitrack timeline, built with React, TypeScript, Tauri and Rust.',
     preview: '/assets/projects/layacut/01-layacut-editor.webp',
+    previewWidth: 1800,
+    previewHeight: 1130,
     previewMode: 'desktop',
     platform: 'Desktop app',
     previewCaption: 'LayaCut editor · demo capture',
@@ -75,6 +81,8 @@ export const portfolioProjects: PortfolioProject[] = [
   {
     id: 'gym-app',
     preview: '/assets/projects/gym.webp',
+    previewWidth: 430,
+    previewHeight: 1640,
     previewMode: 'mobile',
     name: 'Gym App',
     category: 'Fitness',
@@ -85,6 +93,8 @@ export const portfolioProjects: PortfolioProject[] = [
   {
     id: 'task-management',
     preview: '/assets/projects/tasks.webp',
+    previewWidth: 1800,
+    previewHeight: 1257,
     previewMode: 'desktop',
     name: 'Task Management System',
     category: 'Productivity',
@@ -95,6 +105,8 @@ export const portfolioProjects: PortfolioProject[] = [
   {
     id: 'retailer-app',
     preview: '/assets/projects/retailer.webp',
+    previewWidth: 430,
+    previewHeight: 1288,
     previewMode: 'mobile',
     name: 'Retailer App',
     category: 'Retail',
@@ -105,6 +117,8 @@ export const portfolioProjects: PortfolioProject[] = [
   {
     id: 'sasto-loan',
     preview: '/assets/projects/loan.webp',
+    previewWidth: 1205,
+    previewHeight: 3600,
     previewMode: 'desktop',
     name: 'Sasto Loan',
     category: 'Fintech',
@@ -115,6 +129,8 @@ export const portfolioProjects: PortfolioProject[] = [
   {
     id: 'lumbini',
     preview: '/assets/projects/lumbini.webp',
+    previewWidth: 1800,
+    previewHeight: 1100,
     previewMode: 'desktop',
     name: 'Lumbini',
     category: 'Government',
@@ -125,6 +141,8 @@ export const portfolioProjects: PortfolioProject[] = [
   {
     id: 'm3ta',
     preview: '/assets/projects/m3ta.webp',
+    previewWidth: 430,
+    previewHeight: 939,
     previewMode: 'mobile',
     name: 'M3TA',
     category: 'Fintech',

@@ -1,12 +1,11 @@
 import { useRef, useState } from 'react'
 import { motion, useReducedMotion, useScroll } from 'framer-motion'
 import { useScrub } from '@/lib/useScrub'
-import { Call, Code, Copy, Instagram, TickCircle } from 'iconsax-react'
-import { Linkedin } from 'lucide-react'
+import { Check, Code2, Copy, Instagram, Linkedin, Phone } from 'lucide-react'
 import { contact, person } from '@/data/site'
 import SectionHead from './SectionHead'
 
-const icon = { size: 18, color: 'currentColor', variant: 'Linear' } as const
+const icon = { size: 18, strokeWidth: 1.75, 'aria-hidden': true } as const
 
 function CopyEmail() {
   const [copied, setCopied] = useState(false)
@@ -26,7 +25,7 @@ function CopyEmail() {
       aria-live="polite"
       className="press flex h-11 w-[104px] items-center justify-center gap-1.5 rounded-full border border-white/25 text-[14px] text-white hover:border-white/60"
     >
-      {copied ? <TickCircle {...icon} size={16} /> : <Copy {...icon} size={16} />}
+      {copied ? <Check {...icon} size={16} /> : <Copy {...icon} size={16} />}
       {copied ? 'Copied' : 'Copy'}
     </button>
   )
@@ -65,13 +64,13 @@ export default function Contact() {
           <ul className="mt-8 flex flex-wrap gap-x-8 gap-y-1">
             <li>
               <a href={contact.phoneHref} className={`${link} tabular-nums`}>
-                <Call {...icon} />
+                <Phone {...icon} />
                 {contact.phone}
               </a>
             </li>
             <li>
               <a href={contact.github.href} target="_blank" rel="noreferrer" className={link}>
-                <Code {...icon} />
+                <Code2 {...icon} />
                 {contact.github.handle}
               </a>
             </li>
@@ -83,7 +82,7 @@ export default function Contact() {
             </li>
             <li>
               <a href={contact.linkedin.href} target="_blank" rel="noreferrer" className={link}>
-                <Linkedin size={18} strokeWidth={1.5} aria-hidden="true" />
+                <Linkedin {...icon} />
                 {contact.linkedin.label}
               </a>
             </li>

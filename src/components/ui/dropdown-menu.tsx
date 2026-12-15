@@ -1,7 +1,7 @@
 import * as React from "react"
 import { cn } from "cn"
 import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui"
-import { ArrowRight2, TickCircle } from "iconsax-react"
+import { Check, ChevronRight } from "lucide-react"
 
 function DropdownMenu({
   ...props
@@ -103,7 +103,7 @@ function DropdownMenuCheckboxItem({
         data-slot="dropdown-menu-checkbox-item-indicator"
       >
         <DropdownMenuPrimitive.ItemIndicator>
-          <TickCircle size={16} color="currentColor" variant="Linear" />
+          <Check size={16} strokeWidth={1.75} aria-hidden="true" />
         </DropdownMenuPrimitive.ItemIndicator>
       </span>
       {children}
@@ -145,7 +145,7 @@ function DropdownMenuRadioItem({
         data-slot="dropdown-menu-radio-item-indicator"
       >
         <DropdownMenuPrimitive.ItemIndicator>
-          <TickCircle size={16} color="currentColor" variant="Linear" />
+          <Check size={16} strokeWidth={1.75} aria-hidden="true" />
         </DropdownMenuPrimitive.ItemIndicator>
       </span>
       {children}
@@ -227,7 +227,7 @@ function DropdownMenuSubTrigger({
       {...props}
     >
       {children}
-      <ArrowRight2 size={16} color="currentColor" variant="Linear" className="ml-auto" />
+      <ChevronRight size={16} strokeWidth={1.75} aria-hidden="true" className="ml-auto" />
     </DropdownMenuPrimitive.SubTrigger>
   )
 }

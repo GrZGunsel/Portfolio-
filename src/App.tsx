@@ -11,12 +11,11 @@ import Contact from './components/Contact'
 import PageScrollbar from './components/PageScrollbar'
 import PortfolioMusic from './components/PortfolioMusic'
 import Nav from './components/Nav'
-import { MessageCircle } from 'lucide-react'
-import { contact } from '@/data/site'
+import PortfolioChatLauncher from './components/PortfolioChatLauncher'
 
 type Phase = 'intro' | 'docking' | 'done'
 
-const introSessionKey = 'portfolio-intro-played'
+const introSessionKey = 'portfolio-intro-3d-v7'
 
 function startPhase(): Phase {
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return 'done'
@@ -34,6 +33,29 @@ function focusWork() {
   work.focus({ preventScroll: true })
 }
 
+function findSection(hash: string) {
+  let id = hash.slice(1)
+  try { id = decodeURIComponent(id) } catch { /* Keep the literal ID for malformed fragments. */ }
+  return document.getElementById(id)
+}
+
+function scrollToSectionOnClick(event: MouseEvent) {
+  if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+  if (!(event.target instanceof Element)) return
+  const link = event.target.closest<HTMLAnchorElement>('a[href^="#"]')
+  if (!link || (link.target && link.target !== '_self') || link.hasAttribute('download')) return
+  const section = findSection(link.hash)
+  if (!section) return
+
+  event.preventDefault()
+  if (window.location.hash) {
+    window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search)
+  }
+  section.tabIndex = -1
+  section.focus({ preventScroll: true })
+  section.scrollIntoView({ block: 'start' })
+}
+
 // The nav stays hidden at the top of the page (the hero carries the identity) and appears once the visitor scrolls.
 const NAV_REVEAL_Y = 64
 // Past the first screen, scrolling down tucks the nav away and any scroll up brings it back.
@@ -49,6 +71,11 @@ export default function App() {
   const docked = phase !== 'intro'
 
   useEffect(() => {
+    document.addEventListener('click', scrollToSectionOnClick)
+    return () => document.removeEventListener('click', scrollToSectionOnClick)
+  }, [])
+
+  useEffect(() => {
     if (phase !== 'intro') return
     // A visitor who refreshes mid-intro has already started it in this session.
     try { window.sessionStorage.setItem(introSessionKey, '1') } catch { /* Continue when storage is unavailable. */ }
@@ -56,12 +83,23 @@ export default function App() {
 
   useEffect(() => {
     let last = window.scrollY
+    let navRevealed = last > NAV_REVEAL_Y
+    let navTucked = false
     const onScroll = () => {
       const y = window.scrollY
-      setScrolled(y > NAV_REVEAL_Y)
-      if (y < NAV_TUCK_Y) setTucked(false)
-      else if (y - last > NAV_TUCK_DELTA) setTucked(true)
-      else if (last - y > NAV_TUCK_DELTA) setTucked(false)
+      const revealed = y > NAV_REVEAL_Y
+      if (revealed !== navRevealed) {
+        navRevealed = revealed
+        setScrolled(revealed)
+      }
+      let nextTucked = navTucked
+      if (y < NAV_TUCK_Y) nextTucked = false
+      else if (y - last > NAV_TUCK_DELTA) nextTucked = true
+      else if (last - y > NAV_TUCK_DELTA) nextTucked = false
+      if (nextTucked !== navTucked) {
+        navTucked = nextTucked
+        setTucked(nextTucked)
+      }
       if (Math.abs(y - last) > NAV_TUCK_DELTA) last = y
     }
     window.addEventListener('scroll', onScroll, { passive: true })
@@ -75,9 +113,7 @@ export default function App() {
       const hash = initialHash.current
       initialHash.current = ''
       if (hash !== window.location.hash) return
-      let id = hash.slice(1)
-      try { id = decodeURIComponent(id) } catch { /* Keep the literal ID for malformed fragments. */ }
-      document.getElementById(id)?.scrollIntoView({ block: 'start', behavior: 'instant' })
+      findSection(hash)?.scrollIntoView({ block: 'start', behavior: 'instant' })
     })
     return () => cancelAnimationFrame(frame)
   }, [phase])
@@ -110,7 +146,16 @@ export default function App() {
           </a>
         )}
         {/* introActive also keeps the hidden nav inert and click-through */}
-        <Nav docked={navShown} introActive={phase !== 'done' || !navShown} tucked={tucked && !contactOpen} onContactOpenChange={setContactOpen} />
+        <Nav
+          docked={navShown}
+          introActive={phase !== 'done' || !navShown}
+          tucked={tucked && !contactOpen}
+          onContactOpenChange={setContactOpen}
+          onReplayIntro={() => {
+            window.scrollTo({ top: 0, behavior: 'instant' })
+            setPhase('intro')
+          }}
+        />
         <main>
           <Hero
             showAvatar={docked && !navShown}
@@ -122,18 +167,10 @@ export default function App() {
         </main>
         {footer}
         <PageScrollbar />
-        {/* shortcut: opens email until the chatbot exists; then this button opens the chat instead. */}
         {phase === 'done' && (
-          <div className="fixed right-[max(1.25rem,env(safe-area-inset-right))] bottom-[max(1.25rem,env(safe-area-inset-bottom))] z-40 flex flex-col items-center gap-2">
+          <div className="fixed right-[max(1.25rem,env(safe-area-inset-right))] bottom-[max(1.25rem,env(safe-area-inset-bottom))] z-40 flex items-center gap-2 md:flex-col">
             <PortfolioMusic />
-            <a
-              href={`mailto:${contact.email}`}
-              aria-label="Chat with Kshitiz (opens email for now)"
-              title="Chat with Kshitiz"
-              className="press inline-flex size-12 items-center justify-center rounded-full border border-hairline bg-white text-ink shadow-sm hover:text-brand"
-            >
-              <MessageCircle size={20} strokeWidth={1.75} aria-hidden="true" />
-            </a>
+            <PortfolioChatLauncher />
           </div>
         )}
         {phase !== 'done' && <IntroCurtain docked={docked} onDock={() => setPhase('docking')} onDone={() => setPhase('done')} />}

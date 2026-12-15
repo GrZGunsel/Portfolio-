@@ -31,10 +31,10 @@ const flights = words.map((text, i) => {
 })
 
 /** showAvatar: the clay avatar sits in the identity badge while the nav is hidden; on scroll it flies into the nav. */
-// Headline arrival (Apple-style zoom): each line settles from slightly large and soft; strong ease-out, marketing length.
+// Each line settles into place without an animated filter over the large heading surface.
 const EASE_OUT = [0.23, 1, 0.32, 1] as const
-const zoomFrom = { opacity: 0, scale: 1.35, filter: 'blur(10px)' }
-const zoomTo = { opacity: 1, scale: 1, filter: 'blur(0px)' }
+const zoomFrom = { opacity: 0, scale: 1.12 }
+const zoomTo = { opacity: 1, scale: 1 }
 
 /** entered: the intro has handed off, so the headline plays its arrival where the visitor can see it. */
 export default function Hero({ showAvatar, entered, actionsReady, onWorkClick }: {
@@ -54,7 +54,7 @@ export default function Hero({ showAvatar, entered, actionsReady, onWorkClick }:
   const portraitY = useTransform(scrollYProgress, [0, 1], [0, -40])
   // The thoughts dissolve first, so nothing drifts into the companies scene below.
   const wordsOpacity = useTransform(scrollYProgress, [0.04, 0.48], [1, 0])
-  // The thought words loop forever and animate blur (paint work): pause them whenever the hero is off screen.
+  // The thought words run only while the hero is on screen.
   useEffect(() => {
     const el = section.current
     if (!el) return
@@ -64,7 +64,7 @@ export default function Hero({ showAvatar, entered, actionsReady, onWorkClick }:
   }, [])
 
   return (
-    <section ref={section} id="top" aria-labelledby="hero-title" className="relative isolate flex min-h-[100svh] flex-col items-center justify-center overflow-x-clip bg-canvas px-5 py-[calc(2.5rem+env(safe-area-inset-top))] text-center text-ink sm:px-8">
+    <section ref={section} id="top" aria-labelledby="hero-title" data-hero-entered={entered || undefined} className="relative isolate flex min-h-[100svh] flex-col items-center justify-center overflow-x-clip bg-canvas px-5 py-[calc(2.5rem+env(safe-area-inset-top))] text-center text-ink sm:px-8">
       <motion.div className="relative z-10 flex flex-col items-center" style={still ? undefined : { y: textY, opacity: textOpacity }}>
         <div className="flex items-center gap-2.5">
           <span className="relative size-9 shrink-0">

@@ -1,8 +1,6 @@
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
-import { motion, useReducedMotion, useScroll } from 'framer-motion'
-import { useScrub } from '@/lib/useScrub'
+import { motion, useInView, useReducedMotion } from 'framer-motion'
 import {
-  ArrowUpRight,
   Camera,
   Code2,
   Gamepad2,
@@ -10,7 +8,6 @@ import {
   Heart,
   Layers,
   MapPin,
-  MessageSquarePlus,
   MousePointer2,
   RotateCcw,
   Smile,
@@ -18,44 +15,41 @@ import {
   Star,
   ThumbsUp,
 } from 'lucide-react'
-import { postcards, testimonials, type TestimonialNote } from '@/data/about-media'
-import { contact, person, teaching } from '@/data/site'
+import { postcards } from '@/data/about-media'
+import { person, teaching } from '@/data/site'
 import { useMedia } from '@/lib/useMedia'
 import SectionHead from './SectionHead'
 
-/*
- * Scroll motion (scrubbed, so it plays backwards on the way up; static with reduced motion):
- * the board opens out of a clipped card, the two sections slide in, notes drop onto the board one by one,
- * the portrait settles, its prints slide out from behind it, then the copy, cursor and toolbar arrive.
- */
 type LandFrom = { x?: number; y?: number; rotate?: number; scale?: number }
-type ScrollOffset = NonNullable<Parameters<typeof useScroll>[0]>['offset']
 
-/** Scroll-scrubbed arrival: from `from` to rest while the element crosses `range`; `lag` delays it within that range. */
+/** A single viewport entrance keeps the notes still during subsequent scrolling and dragging. */
 function Land({
   from,
   lag = 0,
-  range = ['start 95%', 'start 55%'],
   className,
   children,
 }: {
   from: LandFrom
   lag?: number
-  range?: ScrollOffset
   className?: string
   children: ReactNode
 }) {
   const still = useReducedMotion() ?? false
-  const ref = useRef<HTMLDivElement>(null)
-  const { scrollYProgress: p } = useScroll({ target: ref, offset: range })
-  const end = Math.min(1, lag + 0.6)
-  const x = useScrub(p, [lag, end], [from.x ?? 0, 0])
-  const y = useScrub(p, [lag, end], [from.y ?? 0, 0])
-  const rotate = useScrub(p, [lag, end], [from.rotate ?? 0, 0])
-  const scale = useScrub(p, [lag, end], [from.scale ?? 1, 1])
-  const opacity = useScrub(p, [lag, Math.min(1, lag + 0.35)], [0, 1])
-  if (still) return <div ref={ref} className={className}>{children}</div>
-  return <motion.div ref={ref} className={className} style={{ x, y, rotate, scale, opacity }}>{children}</motion.div>
+  if (still) return <div className={className}>{children}</div>
+  return (
+    <motion.div
+      className={className}
+      initial={{
+        transform: `translate(${(from.x ?? 0) * 0.35}px, ${(from.y ?? 0) * 0.35}px) rotate(${(from.rotate ?? 0) * 0.5}deg) scale(${1 + ((from.scale ?? 1) - 1) * 0.4})`,
+        opacity: 0.78,
+      }}
+      whileInView={{ transform: 'translate(0px, 0px) rotate(0deg) scale(1)', opacity: 1 }}
+      viewport={{ once: true, amount: 0.12 }}
+      transition={{ delay: lag * 0.35, duration: 0.38, ease: [0.23, 1, 0.32, 1] }}
+    >
+      {children}
+    </motion.div>
+  )
 }
 
 /*
@@ -143,7 +137,6 @@ const LIFE_NOTES: readonly StudioNoteItem[] = [
   },
 ] as const
 
-const TESTIMONIAL_TILTS = [1.2, -1, 0.8] as const
 
 const STICKY_BG: Record<StickyColor, string> = {
   yellow: '#ffe8a3',
@@ -152,14 +145,6 @@ const STICKY_BG: Record<StickyColor, string> = {
   pink: '#fdd0e2',
   violet: '#e0d6fb',
   orange: '#ffd8b5',
-}
-
-const TESTIMONIAL_COLOR: Record<TestimonialNote['tint'], StickyColor> = {
-  peach: 'orange',
-  mist: 'violet',
-  sand: 'yellow',
-  sky: 'blue',
-  sage: 'green',
 }
 
 const STAMPS: Record<StampKind, { icon: typeof Heart; bg: string; label: string }> = {
@@ -204,13 +189,13 @@ export default function About() {
             ['Based in', person.location],
             ['Foundation', teaching.computing],
             ['Handle', person.handle],
-          ].map(([k, v], i) => (
-            <Land key={k} from={{ y: 28 }} lag={i * 0.12} range={['start 100%', 'start 72%']}>
+          ].map(([k, v]) => (
+            <div key={k}>
               <dt className="type-meta">{k}</dt>
               <dd className="type-body mt-1 font-semibold text-ink tabular-nums">
                 {v}
               </dd>
-            </Land>
+            </div>
           ))}
         </dl>
       </div>
@@ -233,12 +218,9 @@ function StudioBoard() {
   const [stamps, setStamps] = useState<PlacedStamp[]>([])
 
   const stamping = isDesktop && tool === 'stamp'
-
-  // The board opens from a clipped, slightly small card as it scrolls in.
   const boardRef = useRef<HTMLDivElement>(null)
-  const { scrollYProgress: boardIn } = useScroll({ target: boardRef, offset: ['start 100%', 'start 35%'] })
-  const boardClip = useScrub(boardIn, [0, 1], ['inset(8% 6% 8% 6% round 32px)', 'inset(0% 0% 0% 0% round 24px)'])
-  const boardScale = useScrub(boardIn, [0, 1], [0.94, 1])
+  const boardVisible = useInView(boardRef)
+
   const hasChanges = stamps.length > 0 || Object.values(offsets).some(pos => pos.x !== 0 || pos.y !== 0)
 
   useEffect(() => {
@@ -289,12 +271,8 @@ function StudioBoard() {
 
   const renderNote = (note: StudioNoteItem) => {
     const Icon = note.icon
-    const order = [...CRAFT_NOTES, ...LIFE_NOTES].findIndex(item => item.id === note.id) % 3
-    const right = LIFE_NOTES.some(item => item.id === note.id)
     return (
-      <Land key={note.id} lag={order * 0.14 + (right ? 0.07 : 0)} range={['start 100%', 'start 50%']}
-        from={{ y: -70, rotate: (right ? 1 : -1) * (8 - order * 3), scale: 1.12 }}>
-      <StickyNote {...noteProps(note.id)} label={`${note.title}: ${note.body}`}
+      <StickyNote key={note.id} {...noteProps(note.id)} label={`${note.title}: ${note.body}`}
         color={note.color} tilt={note.tilt} stamp={note.stamp} meta={note.meta}>
         <div className="flex items-center gap-2">
           <Icon size={15} strokeWidth={1.75} className="shrink-0 text-ink/70" aria-hidden="true" />
@@ -302,17 +280,13 @@ function StudioBoard() {
         </div>
         <p className="mt-2 text-[13px] leading-[1.55] text-ink/80">{note.body}</p>
       </StickyNote>
-      </Land>
     )
   }
 
-  const quotes = testimonials.filter(item => !item.placeholder)
-
   return (
-    <motion.div
+    <div
       ref={boardRef}
-      style={still ? undefined : { clipPath: boardClip, scale: boardScale }}
-      className="mx-4 mt-10 overflow-hidden rounded-[24px] border border-black/[0.07] bg-[#f5f5f4] shadow-[0_24px_60px_-40px_rgb(0_0_0/0.35)] sm:mx-8 lg:mx-auto lg:mt-12 lg:max-w-[1440px]">
+      className="isolate mx-4 mt-10 overflow-hidden rounded-[24px] border border-black/[0.07] bg-[#f5f5f4] shadow-[0_24px_60px_-40px_rgb(0_0_0/0.35)] sm:mx-8 lg:mx-auto lg:mt-12 lg:max-w-[1440px]">
       {/* Canvas chrome */}
       <div className="flex items-center justify-between gap-4 px-4 pt-4 sm:px-5 sm:pt-5">
         <div className="flex items-center gap-3 rounded-[12px] bg-white px-3 py-2 shadow-[0_1px_3px_rgb(0_0_0/0.08),0_0_0_1px_rgb(0_0_0/0.04)]">
@@ -341,7 +315,7 @@ function StudioBoard() {
         style={{ cursor: stamping ? 'copy' : undefined }}
       >
         <div className="mx-auto grid w-full max-w-[1320px] gap-12 lg:grid-cols-[240px_minmax(0,1fr)_240px] lg:items-center lg:gap-8 xl:grid-cols-[minmax(0,1fr)_360px_minmax(0,1fr)] xl:gap-10">
-          <Land from={{ x: -60, y: 30 }} range={['start 100%', 'start 60%']} className="order-2 lg:order-1">
+          <Land from={{ x: -60, y: 30 }} className="order-2 lg:order-1">
           <BoardSection label="Craft" color="#9747ff">
             <div className="grid gap-5 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-2 xl:items-start xl:[&>*:nth-child(2)]:mt-10 xl:[&>*:nth-child(3)]:-mt-6">
               {CRAFT_NOTES.map(renderNote)}
@@ -352,7 +326,7 @@ function StudioBoard() {
           {/* Centre: portrait, intro, prints */}
           <div className="order-1 flex flex-col items-center text-center lg:order-2">
             <div className="relative w-full max-w-[230px]">
-              <Land from={{ y: 70, rotate: -7, scale: 0.9 }} range={['start 100%', 'start 45%']}>
+              <Land from={{ y: 70, rotate: -7, scale: 0.9 }}>
               <div className="relative rotate-[-1deg] rounded-[4px] bg-white p-2.5 pb-6 shadow-[0_1px_3px_rgb(0_0_0/0.1),0_14px_32px_-16px_rgb(0_0_0/0.3)]">
                 <WashiTape className="-top-3 left-1/2 w-20 -translate-x-1/2 rotate-[-4deg]" />
                 <img
@@ -368,7 +342,7 @@ function StudioBoard() {
               </Land>
               {/* Prints tucked beside the portrait */}
               {[PHOTOS[1], PHOTOS[3]].filter(Boolean).map((photo, idx) => (
-                <Land key={photo.src} lag={0.3 + idx * 0.08} range={['start 100%', 'start 40%']}
+                <Land key={photo.src} lag={0.3 + idx * 0.08}
                   from={{ x: idx ? -100 : 100, rotate: idx ? -6 : 7, scale: 0.85 }}
                   className={`absolute bottom-[-18px] z-[1] hidden w-[112px] sm:block ${idx ? '-right-[84px] rotate-[6deg]' : '-left-[84px] rotate-[-7deg]'}`}>
                 <figure className="relative rounded-[3px] bg-white p-1.5 pb-2 shadow-[0_1px_3px_rgb(0_0_0/0.12),0_14px_30px_-16px_rgb(0_0_0/0.35)]">
@@ -379,7 +353,7 @@ function StudioBoard() {
                 </Land>
               ))}
               {/* Connector annotation */}
-              <Land from={{ x: -24, rotate: -10 }} lag={0.45} range={['start 100%', 'start 40%']} className="pointer-events-none absolute -top-2 -right-[118px] hidden w-28 xl:block">
+              <Land from={{ x: -24, rotate: -10 }} lag={0.45} className="pointer-events-none absolute -top-2 -right-[118px] hidden w-28 xl:block">
               <div aria-hidden="true">
                 <span className="block rotate-[4deg] pl-6 text-left text-[12px] font-semibold text-[#9747ff]">that’s me</span>
                 <svg viewBox="0 0 120 70" className="mt-0.5 h-12 w-20" fill="none" stroke="#9747ff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
@@ -390,18 +364,18 @@ function StudioBoard() {
               </Land>
             </div>
 
-            <Land from={{ y: 28 }} range={['start 100%', 'start 70%']}>
+            <Land from={{ y: 28 }}>
             <h3 className="mt-9 text-[clamp(1.625rem,2.4vw,2.25rem)] leading-tight font-semibold tracking-[-0.04em]">
               I’m Kshitiz.
             </h3>
             </Land>
-            <Land from={{ y: 24 }} lag={0.1} range={['start 100%', 'start 70%']}>
+            <Land from={{ y: 24 }} lag={0.1}>
             <p className="mt-2.5 max-w-[36ch] text-[15px] leading-[1.65] text-pretty text-ink-2">
               I design, build and teach product UI. Based in {person.location}. Usually carrying a camera.
             </p>
             </Land>
 
-            <Land from={{ y: 20, scale: 0.95 }} lag={0.2} range={['start 100%', 'start 70%']}>
+            <Land from={{ y: 20, scale: 0.95 }} lag={0.2}>
             <div className="mt-5 flex flex-wrap justify-center gap-2">
               {([[Layers, 'Designer', '#9747ff'], [Code2, 'Builder', '#14ae5c'], [GraduationCap, 'Lecturer', '#f5a524']] as const).map(([Icon, label, dot]) => (
                 <span key={label} className="inline-flex items-center gap-2 rounded-full bg-white px-3.5 py-2 text-[12px] font-medium text-ink-2 shadow-[0_1px_2px_rgb(0_0_0/0.06),0_0_0_1px_rgb(0_0_0/0.06)]">
@@ -425,37 +399,10 @@ function StudioBoard() {
 
           </div>
 
-          <Land from={{ x: 60, y: 30 }} lag={0.06} range={['start 100%', 'start 60%']} className="order-3">
+          <Land from={{ x: 60, y: 30 }} lag={0.06} className="order-3">
           <BoardSection label="Beyond the screen" color="#14ae5c">
             <div className="grid gap-5 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-2 xl:items-start xl:[&>*:nth-child(2)]:mt-10 xl:[&>*:nth-child(3)]:-mt-6">
               {LIFE_NOTES.map(renderNote)}
-              <Land from={{ y: -45, rotate: -5 }} lag={0.18} range={['start 100%', 'start 50%']}>
-                <StickyNote {...noteProps('leave-testimonial')} label="Worked together? Add a testimonial."
-                  color="violet" tilt={-1.2} meta="Your words welcome">
-                  <div className="flex items-center gap-2">
-                    <MessageSquarePlus size={16} strokeWidth={1.75} className="shrink-0 text-ink/70" aria-hidden="true" />
-                    <h3 className="text-[14px] font-semibold tracking-[-0.02em] text-ink">Worked together?</h3>
-                  </div>
-                  <p className="mt-2 text-[13px] leading-[1.55] text-ink/80">A teammate, client or student? Leave a few words about your experience with me.</p>
-                  <a
-                    href={`mailto:${contact.email}?subject=${encodeURIComponent('A testimonial for Kshitiz')}&body=${encodeURIComponent('Hi Kshitiz,\n\nHere is my testimonial:\n\n\nMy name:\nMy role / how we worked together:\n\n')}`}
-                    onPointerDown={event => event.stopPropagation()}
-                    onKeyDown={event => event.stopPropagation()}
-                    onClick={event => event.stopPropagation()}
-                    className="mt-3 inline-flex min-h-11 items-center gap-1.5 rounded-full bg-white/70 px-3 text-[12px] font-semibold text-ink hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-                    aria-label="Add a testimonial by email">
-                    Add a testimonial <ArrowUpRight size={14} aria-hidden="true" />
-                  </a>
-                  <p className="mt-1 text-[10px] text-ink/55">Opens your email app.</p>
-                </StickyNote>
-              </Land>
-              {quotes.map((item, idx) => (
-                <StickyNote key={item.id} {...noteProps(item.id)}
-                  label={`${item.author}, ${item.role}: ${item.quote}`}
-                  color={TESTIMONIAL_COLOR[item.tint]} tilt={TESTIMONIAL_TILTS[idx % TESTIMONIAL_TILTS.length]}>
-                  <TestimonialBody item={item} />
-                </StickyNote>
-              ))}
             </div>
           </BoardSection>
           </Land>
@@ -463,8 +410,8 @@ function StudioBoard() {
 
         {/* Collaborator cursor with cursor chat (desktop) */}
         {isDesktop && (
-          <Land from={{ x: -80, y: -40 }} lag={0.35} range={['start 100%', 'start 30%']} className="pointer-events-none absolute top-[14%] left-[30%] z-50">
-          <div aria-hidden="true" className={still ? '' : 'board-cursor'}>
+          <Land from={{ x: -80, y: -40 }} lag={0.35} className="pointer-events-none absolute top-[14%] left-[30%] z-50">
+          <div aria-hidden="true" className={still ? '' : 'board-cursor'} style={{ animationPlayState: boardVisible ? 'running' : 'paused' }}>
             <svg width="20" height="22" viewBox="0 0 20 22" className="drop-shadow-[0_1px_2px_rgb(0_0_0/0.25)]">
               <path d="M2 1.5 L18 11 L10.5 12.6 L7 20 Z" fill="#9747ff" stroke="#fff" strokeWidth="1.5" strokeLinejoin="round" />
             </svg>
@@ -486,7 +433,7 @@ function StudioBoard() {
         {/* Toolbar (desktop) */}
         {isDesktop && (
           <div className="absolute bottom-6 left-1/2 z-[70] -translate-x-1/2">
-          <Land from={{ y: 48, scale: 0.9 }} lag={0.2} range={['end 100%', 'end 80%']}>
+          <Land from={{ y: 48, scale: 0.9 }} lag={0.2}>
           <div
             role="toolbar"
             aria-label="Board tools"
@@ -530,7 +477,7 @@ function StudioBoard() {
           </div>
         )}
       </div>
-    </motion.div>
+    </div>
   )
 }
 
@@ -605,20 +552,6 @@ function StampBadge({
         <Icon size={size === 'sm' ? 14 : 18} strokeWidth={2.25} fill={kind === 'heart' || kind === 'star' ? 'currentColor' : 'none'} />
       </span>
     </span>
-  )
-}
-
-function TestimonialBody({ item }: { item: TestimonialNote }) {
-  return (
-    <>
-      <p className="text-[14px] leading-[1.45] font-medium text-ink">
-        {item.placeholder ? item.quote : `“${item.quote}”`}
-      </p>
-      <div className="mt-3.5">
-        <p className="text-[13px] font-semibold text-ink">{item.author}</p>
-        <p className="text-[13px] leading-snug font-medium text-ink/60">{item.role}</p>
-      </div>
-    </>
   )
 }
 

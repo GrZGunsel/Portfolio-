@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
-import { animate, motion, useDragControls, useMotionValue, useReducedMotion, useScroll } from 'framer-motion'
-import { useScrub } from '@/lib/useScrub'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { animate, motion, useDragControls, useMotionValue, useReducedMotion, useTransform } from 'framer-motion'
 import { ArrowLeft, ArrowRight, ArrowUpRight, Play, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
+import { Sheet, SheetClose, SheetContent, SheetDescription, SheetOverlay, SheetTitle } from '@/components/ui/sheet'
 import { portfolioProjects, sampleCaseStudies, type PortfolioProject } from '@/data/projects'
+import { useScrollLock } from '@/lib/useScrollLock'
 import SectionHead from './SectionHead'
 import AnimatedTitle from './AnimatedTitle'
 
@@ -46,7 +46,7 @@ export default function SelectedWork() {
  * Bento layout, desktop (12 columns): wide + narrow rows that alternate sides, then two halves.
  * Phones stack in this order; tablets use two equal columns.
  */
-/** lag: how much later in the scroll a tile lands than the first tile of its row, so rows arrive left to right. */
+/** lag: how much later a tile lands than the first tile of its row. */
 type BentoSlot = { span: string; height: string; feature?: boolean; lag?: number }
 const BENTO: Record<string, BentoSlot> = {
   harmonia: { span: 'lg:col-span-7', height: 'lg:h-[520px]', feature: true },
@@ -82,31 +82,16 @@ function BentoTile({ project, index, onOpen }: { project: PortfolioProject; inde
   const mobile = project.previewMode === 'mobile'
   const dark = project.id === 'harmonia' || project.id === 'layacut'
   const still = useReducedMotion() ?? false
-  const tile = useRef<HTMLLIElement>(null)
   const lag = slot.lag ?? 0
 
-  /*
-   * Scroll-linked, so it scrubs both ways:
-   * - landing: from the tile's top entering the screen until it's 30% up, the tile rises, scales up and fades in;
-   *   later tiles in a row (lag) land a beat after the first.
-   * - copy follows the tile a little later.
-   * - the screen inside rises into place across the tile's first half on screen, and phones straighten as they land.
-   * Opacity goes through useScrub, per its note on scroll-linked opacity.
-   */
-  const { scrollYProgress: land } = useScroll({ target: tile, offset: ['start end', 'start 70%'] })
-  const { scrollYProgress: pass } = useScroll({ target: tile, offset: ['start end', 'center center'] })
-  const y = useScrub(land, [lag, 1], [32, 0])
-  const scale = useScrub(land, [lag, 1], [0.98, 1])
-  const opacity = useScrub(land, [lag, Math.min(1, lag + 0.55)], [0, 1])
-  const copyY = useScrub(land, [lag + 0.25, 1], [18, 0])
-  const copyOpacity = useScrub(land, [lag + 0.25, 1], [0, 1])
-  const screenY = useScrub(pass, [0, 1], [24, 0])
-  const screenRotate = useScrub(pass, [0, 1], [mobile ? (lag ? 2 : -2) : 0, 0])
-
   return (
-    <li ref={tile} id={`work-${project.id}`} className={`scroll-mt-24 ${slot.span}`}>
+    <li id={`work-${project.id}`} className={`scroll-mt-24 ${slot.span}`}>
       <motion.button
-        style={{ background: dark ? (project.id === 'harmonia' ? '#201c15' : '#17191b') : `var(--pastel-${TINTS[index % TINTS.length]})`, ...(still ? {} : { y, scale, opacity }) }}
+        initial={still ? false : { transform: 'translateY(14px)', opacity: 0.78 }}
+        whileInView={still ? undefined : { transform: 'translateY(0px)', opacity: 1 }}
+        viewport={{ once: true, amount: 0.12 }}
+        transition={{ delay: lag * 0.5, duration: 0.35, ease: [0.23, 1, 0.32, 1] }}
+        style={{ background: dark ? (project.id === 'harmonia' ? '#201c15' : '#17191b') : `var(--pastel-${TINTS[index % TINTS.length]})` }}
         type="button"
         aria-haspopup="dialog"
         aria-label={`${project.name}: open project details`}
@@ -114,12 +99,12 @@ function BentoTile({ project, index, onOpen }: { project: PortfolioProject; inde
         className={`group relative flex h-[440px] w-full flex-col overflow-hidden rounded-[28px] text-left ring-1 ring-black/[0.04] transition-shadow duration-300 hover:shadow-[0_24px_48px_-28px_rgb(0_0_0/0.35)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus motion-reduce:transition-none sm:h-[480px] ${slot.height}`}
       >
         {/* Copy */}
-        <motion.div style={still ? undefined : { y: copyY, opacity: copyOpacity }} className="relative z-10 flex items-start justify-between gap-4 p-7 pb-8 sm:p-8 sm:pb-9 lg:p-10 lg:pb-10">
+        <div className="relative z-10 flex items-start justify-between gap-4 p-7 pb-8 sm:p-8 sm:pb-9 lg:p-10 lg:pb-10">
           <div className="min-w-0">
-            <span className={`flex flex-wrap items-center gap-2 text-[11px] font-medium tracking-[0.03em] ${dark ? 'text-white/60' : 'text-ink-2'}`}>
+            <span className={`flex flex-wrap items-center gap-2 text-[13px] font-medium tracking-[0.02em] ${dark ? 'text-white/75' : 'text-ink-2'}`}>
               {project.category}
               <span aria-hidden="true" className={`size-1 rounded-full ${dark ? 'bg-white/25' : 'bg-ink/25'}`} />{mobile ? 'Mobile app' : project.platform ? 'Desktop app' : 'Web design'}
-              {project.video && <span className="inline-flex items-center gap-1 rounded-full bg-white/80 px-2 py-0.5 text-[11px] font-semibold text-ink"><Play size={10} fill="currentColor" aria-hidden="true" />Promo</span>}
+              {project.video && <span className="inline-flex items-center gap-1 rounded-full bg-white/85 px-2.5 py-0.5 text-[13px] font-semibold text-ink"><Play size={11} fill="currentColor" aria-hidden="true" />Promo</span>}
             </span>
             <h3 className={`mt-3 font-semibold tracking-[-0.035em] ${dark ? 'text-white' : 'text-ink'} ${slot.feature ? 'text-[clamp(1.5rem,2.4vw,2.125rem)] leading-[1.1]' : 'text-[25px] leading-tight'}`}>{project.name}</h3>
             <p className={`mt-3 max-w-[42ch] text-[14px] leading-[1.65] ${dark ? 'text-white/65' : 'text-ink-2'}`}>{TILE_COPY[project.id] ?? project.description}</p>
@@ -127,10 +112,10 @@ function BentoTile({ project, index, onOpen }: { project: PortfolioProject; inde
           <span aria-hidden="true" className={`grid size-10 shrink-0 place-items-center rounded-full border transition-colors duration-300 motion-reduce:transition-none ${dark ? 'border-white/15 bg-white/5 text-white group-hover:bg-white group-hover:text-ink' : 'border-black/5 bg-white/65 text-ink group-hover:bg-ink group-hover:text-white'}`}>
             <ArrowUpRight size={18} strokeWidth={1.75} />
           </span>
-        </motion.div>
+        </div>
 
         {/* Phone previews crop naturally; desktop windows retain a consistent inset. */}
-        <motion.div style={still ? undefined : { y: screenY, rotate: screenRotate }} className="relative min-h-0 flex-1 origin-bottom">
+        <div className="relative min-h-0 flex-1">
           {mobile ? (
             <div className="absolute top-2 left-1/2 w-[52%] max-w-[220px] min-w-[160px] -translate-x-1/2 transition-transform duration-500 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:-translate-y-3 motion-reduce:transition-none">
               <div className="overflow-hidden rounded-[30px] bg-[#1c1c1e] p-[6px] shadow-[0_24px_48px_-20px_rgb(0_0_0/0.45)]">
@@ -147,7 +132,7 @@ function BentoTile({ project, index, onOpen }: { project: PortfolioProject; inde
               </div>
             </div>
           )}
-        </motion.div>
+        </div>
       </motion.button>
     </li>
   )
@@ -179,7 +164,7 @@ function ProjectMedia({ project, className }: { project: PortfolioProject; class
   }, [still, video?.src])
 
   if (!video) {
-    return <img src={project.preview} alt={`${project.name} interface design`} loading="lazy" decoding="async" className={className} />
+    return <img src={project.preview} width={project.previewWidth} height={project.previewHeight} alt={`${project.name} interface design`} loading="lazy" decoding="async" className={className} />
   }
   return (
     <video
@@ -205,9 +190,9 @@ function ProjectCard({ project, index, onOpen }: { project: PortfolioProject; in
         className="group block w-full rounded-[24px] text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus">
         <div className="relative flex aspect-[4/3] items-center justify-center overflow-hidden rounded-[24px] p-6 sm:p-8" style={{ background: `var(--pastel-${TINTS[index % TINTS.length]})` }}>
           <div className={`overflow-hidden bg-white shadow-[0_20px_40px_-20px_rgb(0_0_0/0.3)] transition-transform duration-300 group-hover:scale-[1.025] motion-reduce:transition-none ${project.previewMode === 'mobile' ? 'h-full aspect-[430/932] max-w-[75%] rounded-[20px] ring-[5px] ring-[#252527]' : 'aspect-[16/10] w-full rounded-[8px] ring-1 ring-black/5'}`}>
-            <img src={project.preview} alt={`${project.name} interface design`} loading="lazy" decoding="async" className="size-full object-cover object-top" />
+            <img src={project.preview} width={project.previewWidth} height={project.previewHeight} alt={`${project.name} interface design`} loading="lazy" decoding="async" className="size-full object-cover object-top" />
           </div>
-          <span className="absolute right-4 bottom-4 inline-flex items-center gap-1.5 rounded-full bg-white/95 px-3 py-2 text-[11px] font-semibold text-ink shadow-sm">View project<ArrowUpRight size={13} aria-hidden="true" /></span>
+          <span className="absolute right-4 bottom-4 inline-flex items-center gap-1.5 rounded-full bg-white/95 px-3 py-2 text-[13px] font-semibold text-ink shadow-sm">View project<ArrowUpRight size={14} aria-hidden="true" /></span>
         </div>
         <div className="mt-5 flex flex-wrap items-baseline justify-between gap-2">
           <h3 className="type-title inline-flex items-center gap-2 text-ink">{project.name}<ArrowUpRight size={17} strokeWidth={1.75} aria-hidden="true" className="text-ink-3" /></h3>
@@ -246,22 +231,53 @@ function ProjectDrawer({ selected: project, setSelected, trigger }: ReturnType<t
   const scroller = useRef<HTMLDivElement>(null)
   const panel = useRef<HTMLDivElement>(null)
   const closing = useRef(false)
+  const wasOpen = useRef(false)
+  const activeAnim = useRef<ReturnType<typeof animate> | null>(null)
   const still = useReducedMotion() ?? false
+  useScrollLock(Boolean(project))
   const dragY = useMotionValue(0)
   const dragControls = useDragControls()
+  const overlayOpacity = useTransform(dragY, v => {
+    const h = panel.current?.offsetHeight || (typeof window !== 'undefined' ? window.innerHeight : 700)
+    return Math.max(0, Math.min(1, 1 - v / Math.max(320, h)))
+  })
   const index = project ? portfolioProjects.indexOf(project) : -1
   const story = project ? sampleCaseStudies[project.id] : null
 
+  useLayoutEffect(() => {
+    if (project && !wasOpen.current) {
+      wasOpen.current = true
+      closing.current = false
+      activeAnim.current?.stop()
+      if (still) {
+        dragY.set(0)
+        return
+      }
+      dragY.set(window.innerHeight)
+      activeAnim.current = animate(dragY, 0, { type: 'spring', stiffness: 320, damping: 34 })
+    } else if (!project) {
+      wasOpen.current = false
+      closing.current = false
+      activeAnim.current?.stop()
+    }
+  }, [project, still, dragY])
+
   useEffect(() => {
-    closing.current = false
     scroller.current?.scrollTo({ top: 0, behavior: 'instant' })
   }, [project?.id])
 
   function closeDrawer() {
     if (closing.current) return
     closing.current = true
-    void animate(dragY, (panel.current?.offsetHeight ?? window.innerHeight) + 24, {
-      duration: still ? 0 : 0.28,
+    activeAnim.current?.stop()
+    const travel = (panel.current?.offsetHeight ?? window.innerHeight) + 24
+    if (still) {
+      dragY.set(travel)
+      setSelected(null)
+      return
+    }
+    activeAnim.current = animate(dragY, travel, {
+      duration: 0.24,
       ease: [0.32, 0.72, 0, 1],
       onComplete: () => setSelected(null),
     })
@@ -269,21 +285,30 @@ function ProjectDrawer({ selected: project, setSelected, trigger }: ReturnType<t
 
   return (
     <Sheet open={!!project} onOpenChange={open => { if (!open) closeDrawer() }}>
-      <SheetContent asChild side="bottom" showCloseButton={false}
-        onOpenAutoFocus={event => { event.preventDefault(); scroller.current?.focus() }}
+      <SheetContent asChild side="bottom" showCloseButton={false} animated={false}
+        overlay={
+          <SheetOverlay unstyled asChild>
+            <motion.div
+              style={{ opacity: overlayOpacity }}
+              className="fixed inset-0 z-50 overscroll-none bg-black/32"
+            />
+          </SheetOverlay>
+        }
+        onOpenAutoFocus={event => { event.preventDefault(); scroller.current?.focus({ preventScroll: true }) }}
         onCloseAutoFocus={event => {
-          if (trigger.current?.isConnected) { event.preventDefault(); trigger.current.focus() }
+          if (trigger.current?.isConnected) { event.preventDefault(); trigger.current.focus({ preventScroll: true }) }
         }}
-        className="gap-0 rounded-t-[28px] border-0 bg-canvas p-0 text-ink data-[side=bottom]:h-[94dvh] data-open:animate-none data-closed:animate-none transition-none">
+        className="gap-0 overscroll-none rounded-t-[28px] border-0 bg-canvas p-0 text-ink data-[side=bottom]:h-[94dvh]">
         <motion.div ref={panel} style={{ y: dragY }}
-          initial={still ? { y: 0 } : { y: '100%' }} animate={{ y: 0 }}
-          transition={still ? { duration: 0 } : { type: 'spring', stiffness: 320, damping: 34 }}
           drag="y" dragListener={false} dragControls={dragControls}
           dragConstraints={{ top: 0 }} dragElastic={0.04} dragMomentum={false}
           onDragEnd={(_event, info) => {
             const threshold = Math.min(150, (panel.current?.offsetHeight ?? 600) * 0.2)
             if (info.offset.y > threshold || (info.offset.y > 30 && info.velocity.y > 600)) closeDrawer()
-            else void animate(dragY, 0, still ? { duration: 0 } : { type: 'spring', stiffness: 420, damping: 32 })
+            else {
+              activeAnim.current?.stop()
+              activeAnim.current = animate(dragY, 0, still ? { duration: 0 } : { type: 'spring', stiffness: 420, damping: 32 })
+            }
           }}>
         <div className="relative flex h-16 shrink-0 touch-none items-center justify-center px-5 cursor-grab active:cursor-grabbing"
           onPointerDown={event => {
@@ -302,7 +327,7 @@ function ProjectDrawer({ selected: project, setSelected, trigger }: ReturnType<t
               <p className="type-meta mb-4">{project.category} · Sample case study</p>
               <SheetTitle className="text-[clamp(2rem,5vw,3.5rem)] leading-[1.05] font-bold tracking-[-0.04em] text-ink">{project.name}</SheetTitle>
               <SheetDescription className="type-body mt-4 max-w-[60ch]">{project.description}</SheetDescription>
-              <p className="mt-5 inline-block rounded-full bg-studio px-3 py-1.5 text-[12px] text-ink-2">Sample narrative · final project details to follow</p>
+              <p className="mt-5 inline-block rounded-full bg-studio px-3 py-1.5 text-[13px] text-ink-2">Sample narrative · final project details to follow</p>
 
               <dl className="my-8 grid grid-cols-2 gap-6 border-y border-hairline py-6 sm:grid-cols-4">
                 {[
@@ -313,7 +338,7 @@ function ProjectDrawer({ selected: project, setSelected, trigger }: ReturnType<t
                 ].map(([label, value]) => <div key={label}><dt className="type-meta">{label}</dt><dd className="mt-1 text-[14px] font-semibold">{value}</dd></div>)}
               </dl>
 
-              <figure className="rounded-[24px] p-5 sm:p-10" style={{ background: `var(--pastel-${TINTS[index % TINTS.length]})` }}>
+              <figure className="rounded-[24px] p-5 sm:p-10" style={{ background: project.id === 'm3ta' ? '#e4ecea' : `var(--pastel-${TINTS[index % TINTS.length]})` }}>
                 <div className={`mx-auto overflow-hidden rounded-[12px] shadow-lg ${project.previewMode === 'mobile' ? 'aspect-[430/932] w-full max-w-[260px]' : 'aspect-[16/10] w-full'}`}>
                   {project.video ? (
                     <video key={project.id} controls playsInline muted autoPlay loop preload="metadata" poster={project.video.poster ?? project.preview} aria-label={`${project.name} promo video`} className="size-full bg-black object-cover object-top">
@@ -321,10 +346,10 @@ function ProjectDrawer({ selected: project, setSelected, trigger }: ReturnType<t
                       <source src={project.video.src} type="video/mp4" />
                     </video>
                   ) : (
-                    <img src={project.preview} alt={`${project.name} design preview`} className="size-full object-cover object-top" />
+                    <img src={project.preview} width={project.previewWidth} height={project.previewHeight} alt={`${project.name} design preview`} className="size-full object-cover object-top" />
                   )}
                 </div>
-                <figcaption className="mt-5 text-center text-[12px] text-ink-2">{project.previewCaption ?? `${project.name} · Interface design`}</figcaption>
+                <figcaption className="mt-5 text-center text-[13px] text-ink-2">{project.previewCaption ?? `${project.name} · Interface design`}</figcaption>
               </figure>
 
               <div className="mt-12 grid gap-10 sm:grid-cols-2">

@@ -1,116 +1,368 @@
-import { useRef } from 'react'
-import { motion, useReducedMotion, useScroll, useTransform } from 'framer-motion'
+import { useRef, useState } from 'react'
+import {
+  AnimatePresence,
+  motion,
+  useMotionValueEvent,
+  useReducedMotion,
+  useScroll,
+  useSpring,
+  useTransform,
+} from 'framer-motion'
+import {
+  ArrowRight,
+  Code2,
+  Cpu,
+  GraduationCap,
+  Layers,
+  PenTool,
+  Wifi,
+  type LucideIcon,
+} from 'lucide-react'
 import SectionHead from './SectionHead'
-import { useScrub } from '@/lib/useScrub'
 
-/*
- * Experience, v4 (Kshitiz 2026-12-11: "revamp this", "things Apple would give"). A calm list, no giant year, no guide cursor.
- * One row per role: dates, then role and company, then one line. Rows sit between hairlines and ink in (60% → 100%)
- * as they reach the middle of the screen. The page ground still blends to parchment while this section is on screen.
- * Company names are ink, not blue: blue is only for things you can click.
- */
+const EASE_OUT = [0.23, 1, 0.32, 1] as const
 
-type Stop = { label: string; dates: string | null; title: string; org: string | null; body: string; tags: string[] }
+type StorySegment =
+  | { type: 'text'; text: string }
+  | {
+      type: 'pill'
+      text: string
+      pillClass: string
+      icon: LucideIcon
+      tint: string
+      dir?: 1 | -1
+    }
 
-// Newest first. Dates only where LinkedIn confirms them. Tags restate the body; no invented claims.
-const stops: Stop[] = [
-  { label: 'Jun ’24', dates: 'Jun 2024 – Nov 2025', title: 'Senior UI/UX Designer', org: 'Code Himalaya · Lalitpur', body: 'The senior chapter: product UI from the first flow to the shipped screen.', tags: ['Product UI', 'Design systems', 'Handoff'] },
-  { label: 'Nov ’24', dates: 'Nov 2024 – Jul 2025', title: 'UI/UX Designer', org: 'M3TACARD · Lalitpur', body: 'Digital identity: a physical tap that turns into a shared, verified profile.', tags: ['Digital identity', 'Mobile', 'Tap to share'] },
-  // UNCONFIRMED org: is this the Dry Ice Solution (Kathmandu) role?
-  { label: 'Jun ’22', dates: 'Jun 2022 – Jun 2024', title: 'UI/UX Designer', org: null, body: 'Two years of product screens, flows and the systems that hold them together.', tags: ['Product screens', 'User flows', 'Systems'] },
-  { label: 'Sep ’21', dates: 'Sep 2021 – Jun 2022', title: 'Junior UX/UI Developer', org: null, body: 'Where it started: writing the HTML, CSS and JS behind the interfaces.', tags: ['HTML', 'CSS', 'JavaScript'] },
-  { label: 'Teach', dates: null, title: 'UI/UX Lecturer', org: 'PCPS College · Techspire College', body: 'Teaching the next designers the same craft I use every day.', tags: ['UI/UX courses', 'Critiques'] },
-  { label: 'Study', dates: null, title: 'Computing', org: 'London Metropolitan University', body: 'The computing foundation under every interface I build.', tags: ['Computing'] },
-]
-
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-
-/** "Jun 2024 – Nov 2025" → "1 yr 6 mos", counting both end months the way LinkedIn does. */
-function tenure(dates: string | null) {
-  const m = dates?.match(/(\w{3}) (\d{4}) – (\w{3}) (\d{4})/)
-  if (!m) return null
-  const months = (Number(m[4]) - Number(m[2])) * 12 + MONTHS.indexOf(m[3]) - MONTHS.indexOf(m[1]) + 1
-  const y = Math.floor(months / 12)
-  const mo = months % 12
-  return [y && `${y} yr${y > 1 ? 's' : ''}`, mo && `${mo} mo${mo > 1 ? 's' : ''}`].filter(Boolean).join(' ')
+type CareerChapter = {
+  id: string
+  tabLabel: string
+  meta: string
+  segments: StorySegment[]
+  cta?: boolean
 }
 
-export default function Path() {
-  const section = useRef<HTMLElement>(null)
-  const list = useRef<HTMLOListElement>(null)
-  const still = useReducedMotion() ?? false
-  // The page ground blends white → parchment while this section arrives and back as it leaves (no sudden change).
-  const { scrollYProgress: onScreen } = useScroll({ target: section, offset: ['start end', 'end start'] })
-  const tint = useTransform(onScreen, [0, 0.12, 0.88, 1], [0, 1, 1, 0])
-  // The rail fills as the list passes the reading line (60% down the screen), in step with the dots.
-  const { scrollYProgress: read } = useScroll({ target: list, offset: ['start 60%', 'end 60%'] })
+const CHAPTERS: readonly CareerChapter[] = [
+  {
+    id: '2021-22',
+    tabLabel: '2021–22',
+    meta: 'Junior UX/UI Developer · Sep 2021 – Jun 2022 · 10 mos · Kathmandu',
+    segments: [
+      { type: 'text', text: 'In ' },
+      {
+        type: 'pill',
+        text: '2021–22',
+        pillClass: 'bg-pill-lime text-ink',
+        icon: Code2,
+        tint: 'var(--pill-lime-ink)',
+        dir: 1,
+      },
+      { type: 'text', text: ' I started as a Junior UX/UI Developer writing real HTML, CSS & JS.' },
+    ],
+  },
+  {
+    id: '2022-24',
+    tabLabel: '2022–24',
+    meta: 'UI/UX Designer · Jun 2022 – Jun 2024 · 2 yrs 1 mo · Lalitpur',
+    segments: [
+      { type: 'text', text: 'Then for ' },
+      {
+        type: 'pill',
+        text: '2 years',
+        pillClass: 'bg-pill-pink text-white',
+        icon: PenTool,
+        tint: 'var(--pill-pink)',
+        dir: -1,
+      },
+      { type: 'text', text: ' I designed end-to-end UI/UX flows for fintech, HR & loyalty.' },
+    ],
+  },
+  {
+    id: '2024-25',
+    tabLabel: '2024–25',
+    meta: 'Code Himalaya (Jun 2024 – Nov 2025) · M3TACARD Freelance (Nov 2024 – Jul 2025)',
+    segments: [
+      { type: 'text', text: 'At ' },
+      {
+        type: 'pill',
+        text: 'Code Himalaya',
+        pillClass: 'bg-brand text-white',
+        icon: Layers,
+        tint: 'var(--brand)',
+        dir: 1,
+      },
+      { type: 'text', text: ' I led senior product systems, and at ' },
+      {
+        type: 'pill',
+        text: 'M3TACARD',
+        pillClass: 'border-2 border-ink bg-canvas text-ink',
+        icon: Wifi,
+        tint: 'var(--ink)',
+        dir: -1,
+      },
+      { type: 'text', text: ' shaped NFC identity.' },
+    ],
+  },
+  {
+    id: 'teaching',
+    tabLabel: 'Teaching',
+    meta: 'PCPS College (May – Aug 2025) · Techspire College (Nov 2024 – Mar 2025)',
+    segments: [
+      { type: 'text', text: 'Alongside shipping products, I ' },
+      {
+        type: 'pill',
+        text: 'teach UI/UX',
+        pillClass: 'border-2 border-ink bg-canvas text-ink',
+        icon: GraduationCap,
+        tint: 'var(--ink)',
+        dir: 1,
+      },
+      { type: 'text', text: ' at PCPS & Techspire College.' },
+    ],
+  },
+  {
+    id: 'foundation',
+    tabLabel: 'Foundation',
+    meta: 'Computing · HTML · CSS · JS · React',
+    cta: true,
+    segments: [
+      { type: 'text', text: 'All grounded in ' },
+      {
+        type: 'pill',
+        text: 'Computing',
+        pillClass: 'bg-brand text-white',
+        icon: Cpu,
+        tint: 'var(--brand)',
+        dir: -1,
+      },
+      { type: 'text', text: ' from London Metropolitan University.' },
+    ],
+  },
+]
 
+function ClayPill({
+  text,
+  pillClass,
+  icon: Icon,
+  tint,
+  dir = 1,
+  still,
+}: {
+  text: string
+  pillClass: string
+  icon: LucideIcon
+  tint: string
+  dir?: 1 | -1
+  still: boolean
+}) {
   return (
-    <section ref={section} id="experience" aria-labelledby="path-title" className="relative section-y text-ink">
-      <motion.div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10 bg-studio" style={{ opacity: tint }} />
-      <div className="wrap">
-        <SectionHead id="path-title" title="The path so far" lead="Newest first. Four-plus years of designing, building and teaching." />
-        <ol ref={list} className="relative mt-12 lg:mt-16">
-          {/* Rail: a hairline track with an ink fill that grows with scroll. */}
-          <span aria-hidden="true" className="absolute top-0 bottom-0 left-[7px] w-px bg-hairline md:left-[9px]" />
-          <motion.span
-            aria-hidden="true"
-            className="absolute top-0 bottom-0 left-[7px] w-px origin-top bg-ink md:left-[9px]"
-            style={{ scaleY: still ? 1 : read }}
-          />
-          {stops.map((stop, i) => <Role key={stop.title + stop.label} stop={stop} last={i === stops.length - 1} />)}
-        </ol>
-      </div>
-    </section>
+    <motion.span
+      initial={still ? false : { rotate: -8 * dir, scale: 0.92 }}
+      animate={still ? undefined : { rotate: 0, scale: [0.92, 1.04, 1] }}
+      transition={{ duration: 0.42, ease: EASE_OUT }}
+      whileHover={still ? undefined : 'wobble'}
+      whileTap={still ? undefined : 'wobble'}
+      className={`mx-[0.06em] inline-flex items-center rounded-full py-[0.06em] pr-[0.42em] pl-[0.22em] leading-[1.08] align-[0.04em] whitespace-nowrap ${pillClass}`}
+    >
+      <motion.span
+        aria-hidden="true"
+        variants={{
+          wobble: {
+            rotate: [0, -5 * dir, 4 * dir, -2 * dir, 0],
+            scale: [1, 1.04, 1],
+            transition: { duration: 0.28, ease: 'easeOut' },
+          },
+        }}
+        className="mr-[0.22em] grid size-[0.78em] shrink-0 place-items-center rounded-[0.24em] bg-[radial-gradient(circle_at_32%_28%,#fff,#eeeef2_70%)] shadow-[inset_-0.05em_-0.07em_0.1em_rgba(0,0,0,0.16),inset_0.05em_0.06em_0.08em_rgba(255,255,255,0.9),0_0.06em_0.14em_rgba(0,0,0,0.22)]"
+      >
+        <Icon className="size-[0.56em]" strokeWidth={1.75} style={{ color: tint }} />
+      </motion.span>
+      <span>{text}</span>
+    </motion.span>
   )
 }
 
-function Role({ stop, last }: { stop: Stop; last: boolean }) {
+function ChapterStatement({ chapter, still }: { chapter: CareerChapter; still: boolean }) {
+  return (
+    <div className="text-center">
+      <p className="mx-auto max-w-[1060px] text-[clamp(1.75rem,4.4vw,3.75rem)] leading-[1.34] font-semibold tracking-[-0.036em] text-balance text-ink">
+        {chapter.segments.map((seg, i) =>
+          seg.type === 'text' ? (
+            <span key={i}>{seg.text}</span>
+          ) : (
+            <ClayPill
+              key={seg.text}
+              text={seg.text}
+              pillClass={seg.pillClass}
+              icon={seg.icon}
+              tint={seg.tint}
+              dir={seg.dir}
+              still={still}
+            />
+          ),
+        )}
+      </p>
+
+      <p className="mx-auto mt-6 max-w-[54ch] text-[14px] leading-relaxed font-medium tabular-nums text-ink-3 sm:mt-8 sm:text-[15px]">
+        {chapter.meta}
+      </p>
+
+      {chapter.cta && (
+        <div className="mt-5">
+          <a
+            href="#work"
+            className="inline-flex min-h-11 items-center gap-2 rounded-full bg-brand px-5 text-[14px] font-semibold text-white transition-transform duration-150 hover:bg-brand/90 active:scale-[0.97]"
+          >
+            View selected work
+            <ArrowRight size={15} strokeWidth={1.75} aria-hidden="true" />
+          </a>
+        </div>
+      )}
+    </div>
+  )
+}
+
+export default function Path() {
   const still = useReducedMotion() ?? false
-  const row = useRef<HTMLLIElement>(null)
-  // Arrival: the row rises and inks in from 85% → 55% of the screen.
-  const { scrollYProgress: arrive } = useScroll({ target: row, offset: ['start 92%', 'start 55%'] })
-  const opacity = useScrub(arrive, [0, 1], [0.25, 1])
-  const y = useScrub(arrive, [0, 1], [36, 0])
-  // The dot lights as the row's top crosses the reading line the rail fill uses.
-  const { scrollYProgress: cross } = useScroll({ target: row, offset: ['start 64%', 'start 56%'] })
-  const dotFill = useScrub(cross, [0, 1], [0, 1])
-  const dotScale = useScrub(cross, [0, 0.6, 1], [0.6, 1.25, 1])
-  const alongside = !stop.dates
-  const length = tenure(stop.dates)
+  const runwayRef = useRef<HTMLElement>(null)
+  const [activeIndex, setActiveIndex] = useState(0)
+
+  const { scrollYProgress: passRaw } = useScroll({
+    target: runwayRef,
+    offset: ['start end', 'end start'],
+  })
+  const roomTint = useTransform(passRaw, [0.06, 0.2, 0.82, 0.96], [0, 1, 1, 0])
+  const roomScale = useTransform(passRaw, [0.06, 0.22], [0.9, 1])
+
+  const { scrollYProgress: rawProgress } = useScroll({
+    target: runwayRef,
+    offset: ['start start', 'end end'],
+  })
+  const smoothProgress = useSpring(rawProgress, {
+    stiffness: 110,
+    damping: 24,
+    mass: 0.5,
+  })
+
+  useMotionValueEvent(smoothProgress, 'change', (latest) => {
+    const idx = Math.min(
+      CHAPTERS.length - 1,
+      Math.max(0, Math.floor(latest * CHAPTERS.length)),
+    )
+    setActiveIndex(idx)
+  })
+
+  const jumpToChapter = (idx: number) => {
+    const el = runwayRef.current
+    if (!el) return
+    const rect = el.getBoundingClientRect()
+    const startY = window.scrollY + rect.top
+    const travel = Math.max(0, el.offsetHeight - window.innerHeight)
+    const ratio = idx === 0 ? 0.05 : (idx + 0.5) / CHAPTERS.length
+    window.scrollTo({ top: startY + travel * ratio, behavior: 'smooth' })
+  }
+
+  if (still) {
+    return (
+      <section
+        id="experience"
+        aria-labelledby="path-title"
+        className="section-y scroll-mt-20 bg-canvas text-ink"
+      >
+        <div className="wrap space-y-12">
+          <SectionHead
+            id="path-title"
+            title="The path so far"
+            lead="Four-plus years designing interfaces, shipping code, and teaching UI/UX."
+          />
+          <ol aria-label="Career chapters" className="space-y-12 border-t border-hairline pt-10">
+            {CHAPTERS.map((chapter) => (
+              <li key={chapter.id}>
+                <ChapterStatement chapter={chapter} still />
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
+    )
+  }
+
+  const activeChapter = CHAPTERS[activeIndex]
 
   return (
-    <motion.li
-      ref={row}
-      className={`group relative grid gap-x-8 gap-y-3 pt-7 pl-9 md:pl-12 lg:grid-cols-[minmax(0,3fr)_minmax(0,5fr)_minmax(0,4fr)] lg:pt-0 ${last ? '' : 'border-b border-hairline'}`}
-      style={still ? undefined : { opacity, y }}
+    <section
+      ref={runwayRef}
+      id="experience"
+      aria-labelledby="path-title"
+      className="relative h-[380svh] scroll-mt-20 overflow-x-clip bg-canvas text-ink"
     >
-      {/* Timeline dot: ring for side roles (teaching, study), solid for jobs. */}
-      <span aria-hidden="true" className="absolute top-[32px] left-0 grid size-[15px] place-items-center rounded-full border border-ink/25 bg-canvas md:left-[2px] lg:top-[46px]">
-        <motion.span
-          className={`size-[9px] rounded-full ${alongside ? 'border-2 border-ink bg-canvas' : 'bg-ink'}`}
-          style={still ? undefined : { opacity: dotFill, scale: dotScale }}
+      <div className="sticky top-0 flex h-[100svh] flex-col justify-between overflow-x-clip px-5 pt-[calc(4.5rem+env(safe-area-inset-top))] pb-[calc(1.75rem+env(safe-area-inset-bottom))] sm:px-8">
+        {/* Soft studio radial backdrop matching Companies statement */}
+        <motion.div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 mx-auto max-w-[104rem] [background-image:radial-gradient(ellipse_closest-side,var(--studio)_12%,color-mix(in_srgb,var(--studio)_60%,transparent)_54%,transparent_96%)]"
+          style={{ opacity: roomTint, scaleY: roomScale }}
         />
-      </span>
 
-      <div className="py-1 lg:py-0 lg:pt-[42px]">
-        <p className="type-meta tabular-nums">{stop.dates ?? (stop.label === 'Teach' ? 'Alongside' : 'Education')}</p>
-        {length && <p className="mt-1 text-[12px] text-ink-3 tabular-nums">{length}</p>}
+        {/* Quiet top editorial header */}
+        <div className="wrap relative z-10 flex w-full items-baseline justify-between gap-4">
+          <h2 id="path-title" className="type-meta">
+            The path so far
+          </h2>
+          <span className="text-[13px] font-semibold tabular-nums text-ink-3">
+            0{activeIndex + 1} / 0{CHAPTERS.length}
+          </span>
+        </div>
+
+        {/* Center kinetic story beat */}
+        <div className="relative z-10 flex flex-1 items-center justify-center py-6">
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={activeChapter.id}
+              initial={{ opacity: 0, y: 26, scale: 0.97 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -24, scale: 0.98 }}
+              transition={{ duration: 0.36, ease: EASE_OUT }}
+              className="w-full"
+            >
+              <ChapterStatement chapter={activeChapter} still={false} />
+            </motion.div>
+          </AnimatePresence>
+        </div>
+
+        {/* Bottom interactive chapter rail + hairline scroll progress */}
+        <div className="wrap relative z-10 w-full space-y-3">
+          <nav aria-label="Career chapters" className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2">
+            {CHAPTERS.map((chapter, idx) => {
+              const isCurrent = idx === activeIndex
+              return (
+                <button
+                  key={chapter.id}
+                  type="button"
+                  aria-current={isCurrent ? 'step' : undefined}
+                  onClick={() => jumpToChapter(idx)}
+                  className={`min-h-10 rounded-full px-3.5 text-[12px] font-semibold tabular-nums transition-colors duration-150 active:scale-[0.97] sm:text-[13px] ${
+                    isCurrent
+                      ? 'bg-ink text-white shadow-xs'
+                      : 'border border-hairline bg-canvas/85 text-ink-2 hover:border-ink/25 hover:text-ink'
+                  }`}
+                >
+                  {chapter.tabLabel}
+                </button>
+              )
+            })}
+          </nav>
+
+          <div
+            aria-hidden="true"
+            className="mx-auto h-[2px] w-full max-w-md overflow-hidden rounded-full bg-black/[0.08]"
+          >
+            <motion.div
+              className="h-full w-full origin-left bg-brand"
+              style={{ scaleX: smoothProgress }}
+            />
+          </div>
+        </div>
       </div>
-      <div className="lg:py-10">
-        <h3 className="type-h3 transition-transform duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:translate-x-1 motion-reduce:transition-none">{stop.title}</h3>
-        {stop.org && <p className="mt-1 type-body font-medium text-ink">{stop.org}</p>}
-      </div>
-      <div className="pb-8 lg:py-10 lg:pt-[42px]">
-        <p className="type-body">{stop.body}</p>
-        {stop.tags.length > 0 && (
-          <ul aria-label="Focus" className="mt-4 flex flex-wrap gap-1.5">
-            {stop.tags.map(tag => (
-              <li key={tag} className="rounded-full border border-hairline bg-canvas/70 px-2.5 py-1 text-[12px] font-medium text-ink-2">{tag}</li>
-            ))}
-          </ul>
-        )}
-      </div>
-    </motion.li>
+    </section>
   )
 }

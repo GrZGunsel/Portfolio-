@@ -4,7 +4,10 @@ import { MotionConfig } from 'framer-motion'
 import { ArrowLeft } from 'lucide-react'
 import ContactSheet from './components/ContactSheet'
 import { ProjectArchive } from './components/SelectedWork'
+import { installPressFeel } from './lib/pressFeel'
 import './index.css'
+
+installPressFeel()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

@@ -51,13 +51,25 @@ function onDown(e: PointerEvent) {
   active.anim = el.animate({ scale: ['1', String(1 - sink)] }, { duration: 110, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)', fill: 'forwards' })
 }
 
-/** Glass sheen follows the pointer across any .liquid-glass surface. */
+let sheenFrame = 0
+let pendingSheen: { glass: HTMLElement; x: number; y: number } | null = null
+
+/** Glass sheen follows the pointer across any .liquid-glass surface (rAF-throttled to avoid layout thrashing). */
 function sheen(e: PointerEvent) {
   const glass = (e.target as Element | null)?.closest?.('.liquid-glass') as HTMLElement | null
   if (!glass) return
-  const r = glass.getBoundingClientRect()
-  glass.style.setProperty('--gx', `${((e.clientX - r.left) / r.width) * 100}%`)
-  glass.style.setProperty('--gy', `${((e.clientY - r.top) / r.height) * 100}%`)
+  pendingSheen = { glass, x: e.clientX, y: e.clientY }
+  if (sheenFrame) return
+  sheenFrame = requestAnimationFrame(() => {
+    sheenFrame = 0
+    const next = pendingSheen
+    pendingSheen = null
+    if (!next || !next.glass.isConnected) return
+    const r = next.glass.getBoundingClientRect()
+    if (!r.width || !r.height) return
+    next.glass.style.setProperty('--gx', `${((next.x - r.left) / r.width) * 100}%`)
+    next.glass.style.setProperty('--gy', `${((next.y - r.top) / r.height) * 100}%`)
+  })
 }
 
 function onMove(e: PointerEvent) {

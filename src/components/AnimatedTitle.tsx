@@ -14,7 +14,7 @@ export default function AnimatedTitle({ title, id, className, as = 'h2' }: {
   return (
     <Heading id={id} aria-label={title} className={className}
       initial={still ? false : 'hidden'} whileInView="shown"
-      viewport={{ once: false, amount: 0.35, margin: '0px 0px -24px 0px' }}
+      viewport={{ once: true, amount: 0.35, margin: '0px 0px -24px 0px' }}
       variants={{ hidden: {}, shown: { transition: { staggerChildren: still ? 0 : 0.065 } } }}>
       {title.split(/\s+/).map((word, index, words) => (
         <span key={`${word}-${index}`} aria-hidden="true">

@@ -1,5 +1,3 @@
-// Cloudflare Worker that serves the built Vite site (static assets only, no server code).
-// Without this file `wrangler deploy` guesses the framework and fails.
 {
   "name": "portfolio",
   "compatibility_date": "2025-09-01",

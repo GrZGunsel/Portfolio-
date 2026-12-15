@@ -1,0 +1,821 @@
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
+import { useReducedMotion } from 'framer-motion'
+import {
+  ArrowUp,
+  ArrowUpRight,
+  Check,
+  ChevronDown,
+  Copy,
+  LoaderCircle,
+  PanelLeft,
+  Plus,
+  RotateCcw,
+  Square,
+  SquarePen,
+  ThumbsDown,
+  ThumbsUp,
+  Trash2,
+  X,
+} from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { DialogClose, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { Kbd } from '@/components/ui/kbd'
+import { contact, person } from '@/data/site'
+import {
+  generatePortfolioReply,
+  QUICK_TOPICS,
+  STARTER_PROMPTS,
+  type ChatAction,
+  type PortfolioReply,
+  type ResponseStyle,
+} from '@/lib/portfolioChatEngine'
+import { useScrollLock } from '@/lib/useScrollLock'
+
+type ChatMessage = {
+  id: string
+  role: 'user' | 'assistant'
+  query?: string
+  text: string
+  bullets?: string[]
+  actions?: ChatAction[]
+  followUps?: string[]
+  feedback?: 'up' | 'down'
+  thinking?: boolean
+  thinkingLabel?: string
+  streaming?: boolean
+}
+
+type ChatThread = {
+  id: string
+  title: string
+  updatedAt: number
+  messages: ChatMessage[]
+}
+
+const makeId = () => Math.random().toString(36).slice(2, 10)
+
+const createEmptyThread = (): ChatThread => ({
+  id: makeId(),
+  title: 'New conversation',
+  updatedAt: Date.now(),
+  messages: [],
+})
+
+export default function PortfolioChat({ open, setOpen }: { open: boolean; setOpen: (open: boolean) => void }) {
+  const still = useReducedMotion() ?? false
+  const [sidebarOpen, setSidebarOpen] = useState(false)
+  const [style, setStyle] = useState<ResponseStyle>('concise')
+  const [threads, setThreads] = useState<ChatThread[]>(() => [createEmptyThread()])
+  const [activeId, setActiveId] = useState<string>(() => threads[0].id)
+  const [draft, setDraft] = useState('')
+  const [streamingMsgId, setStreamingMsgId] = useState<string | null>(null)
+  const [copiedId, setCopiedId] = useState<string | null>(null)
+
+  const thinkTimer = useRef<number | null>(null)
+  const streamTimer = useRef<number | null>(null)
+  const messagesRef = useRef<HTMLDivElement>(null)
+  const inputRef = useRef<HTMLTextAreaElement>(null)
+  const closeRef = useRef<HTMLButtonElement>(null)
+  const hintId = useId()
+
+  useScrollLock(open)
+
+  const activeThread = threads.find(t => t.id === activeId) ?? threads[0]
+
+  function stopStreaming() {
+    if (thinkTimer.current !== null) {
+      window.clearTimeout(thinkTimer.current)
+      thinkTimer.current = null
+    }
+    if (streamTimer.current !== null) {
+      window.clearInterval(streamTimer.current)
+      streamTimer.current = null
+    }
+    setThreads(prev =>
+      prev.map(thread => ({
+        ...thread,
+        messages: thread.messages.flatMap(m => {
+          if (m.thinking && !m.text) return []
+          return [m.streaming || m.thinking ? { ...m, thinking: false, streaming: false } : m]
+        }),
+      })),
+    )
+    setStreamingMsgId(null)
+  }
+
+  useEffect(() => {
+    return () => {
+      if (thinkTimer.current !== null) window.clearTimeout(thinkTimer.current)
+      if (streamTimer.current !== null) window.clearInterval(streamTimer.current)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (open) return
+    stopStreaming()
+    setSidebarOpen(false)
+  }, [open])
+
+  useEffect(() => {
+    const el = messagesRef.current
+    if (!el) return
+    el.scrollTo({ top: el.scrollHeight, behavior: still ? 'auto' : 'smooth' })
+  }, [activeThread?.messages.length, streamingMsgId, still])
+
+  function resizeInput(el: HTMLTextAreaElement | null) {
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = `${Math.min(el.scrollHeight, 144)}px`
+  }
+
+  function startNewChat() {
+    stopStreaming()
+    const current = threads.find(t => t.id === activeId)
+    if (current && current.messages.length === 0) {
+      setSidebarOpen(false)
+      inputRef.current?.focus({ preventScroll: true })
+      return
+    }
+    const next = createEmptyThread()
+    setThreads(prev => [next, ...prev])
+    setActiveId(next.id)
+    setSidebarOpen(false)
+    setDraft('')
+    resizeInput(inputRef.current)
+    window.setTimeout(() => inputRef.current?.focus({ preventScroll: true }), 20)
+  }
+
+  function deleteThread(threadId: string) {
+    if (threadId === activeId) stopStreaming()
+    setThreads(prev => {
+      const remaining = prev.filter(t => t.id !== threadId)
+      if (remaining.length === 0) {
+        const fresh = createEmptyThread()
+        setActiveId(fresh.id)
+        return [fresh]
+      }
+      if (threadId === activeId) setActiveId(remaining[0].id)
+      return remaining
+    })
+  }
+
+  function streamAssistantReply(threadId: string, msgId: string, reply: PortfolioReply, query: string) {
+    if (still) {
+      setThreads(prev =>
+        prev.map(t =>
+          t.id === threadId
+            ? {
+                ...t,
+                updatedAt: Date.now(),
+                messages: [
+                  ...t.messages,
+                  {
+                    id: msgId,
+                    role: 'assistant',
+                    query,
+                    text: reply.text,
+                    bullets: reply.bullets,
+                    actions: reply.actions,
+                    followUps: reply.followUps,
+                    streaming: false,
+                  },
+                ],
+              }
+            : t,
+        ),
+      )
+      return
+    }
+
+    const tokens = reply.text.split(/(\s+)/)
+    let cursor = 0
+    setStreamingMsgId(msgId)
+
+    setThreads(prev =>
+      prev.map(t =>
+        t.id === threadId
+          ? {
+              ...t,
+              updatedAt: Date.now(),
+              messages: [
+                ...t.messages,
+                {
+                  id: msgId,
+                  role: 'assistant',
+                  query,
+                  text: '',
+                  thinking: true,
+                  thinkingLabel: reply.thinkingLabel ?? 'Checking portfolio notes…',
+                  streaming: true,
+                },
+              ],
+            }
+          : t,
+      ),
+    )
+
+    thinkTimer.current = window.setTimeout(() => {
+      thinkTimer.current = null
+      setThreads(prev =>
+        prev.map(t =>
+          t.id === threadId
+            ? {
+                ...t,
+                messages: t.messages.map(m => (m.id === msgId ? { ...m, thinking: false } : m)),
+              }
+            : t,
+        ),
+      )
+
+      streamTimer.current = window.setInterval(() => {
+        cursor = Math.min(tokens.length, cursor + 3)
+        const partial = tokens.slice(0, cursor).join('')
+        const finished = cursor >= tokens.length
+
+        setThreads(prev =>
+          prev.map(t =>
+            t.id === threadId
+              ? {
+                  ...t,
+                  messages: t.messages.map(m =>
+                    m.id === msgId
+                      ? {
+                          ...m,
+                          text: partial,
+                          bullets: finished ? reply.bullets : undefined,
+                          actions: finished ? reply.actions : undefined,
+                          followUps: finished ? reply.followUps : undefined,
+                          streaming: !finished,
+                        }
+                      : m,
+                  ),
+                }
+              : t,
+          ),
+        )
+
+        if (finished) {
+          if (streamTimer.current !== null) {
+            window.clearInterval(streamTimer.current)
+            streamTimer.current = null
+          }
+          setStreamingMsgId(null)
+        }
+      }, 22)
+    }, 550)
+  }
+
+  function sendPrompt(rawText: string, forceNewThread = false) {
+    const query = rawText.trim()
+    if (!query || streamingMsgId) return
+
+    let targetId = activeThread.id
+    const reply = generatePortfolioReply(query, style)
+    const userMsg: ChatMessage = { id: makeId(), role: 'user', text: query }
+
+    if (forceNewThread && activeThread.messages.length > 0) {
+      const fresh = createEmptyThread()
+      targetId = fresh.id
+      fresh.title = query.length > 36 ? `${query.slice(0, 36).trim()}…` : query
+      fresh.messages = [userMsg]
+      setThreads(prev => [fresh, ...prev])
+      setActiveId(fresh.id)
+    } else {
+      setThreads(prev =>
+        prev.map(t =>
+          t.id === targetId
+            ? {
+                ...t,
+                title: t.messages.length === 0 ? (query.length > 36 ? `${query.slice(0, 36).trim()}…` : query) : t.title,
+                updatedAt: Date.now(),
+                messages: [...t.messages, userMsg],
+              }
+            : t,
+        ),
+      )
+    }
+
+    setDraft('')
+    setSidebarOpen(false)
+    if (inputRef.current) inputRef.current.style.height = 'auto'
+
+    streamAssistantReply(targetId, makeId(), reply, query)
+  }
+
+  function regenerateMessage(msg: ChatMessage) {
+    if (!msg.query || streamingMsgId) return
+    const nextStyle: ResponseStyle = style === 'concise' ? 'detailed' : 'concise'
+    setStyle(nextStyle)
+    const reply = generatePortfolioReply(msg.query, nextStyle)
+
+    setThreads(prev =>
+      prev.map(t =>
+        t.id === activeThread.id
+          ? { ...t, messages: t.messages.filter(m => m.id !== msg.id) }
+          : t,
+      ),
+    )
+    streamAssistantReply(activeThread.id, makeId(), reply, msg.query)
+  }
+
+  function setFeedback(msgId: string, vote: 'up' | 'down') {
+    setThreads(prev =>
+      prev.map(t =>
+        t.id === activeThread.id
+          ? {
+              ...t,
+              messages: t.messages.map(m =>
+                m.id === msgId ? { ...m, feedback: m.feedback === vote ? undefined : vote } : m,
+              ),
+            }
+          : t,
+      ),
+    )
+  }
+
+  async function copyMessage(msg: ChatMessage) {
+    const body = [msg.text, ...(msg.bullets ?? []).map(b => `• ${b}`)].join('\n')
+    try {
+      await navigator.clipboard.writeText(body)
+      setCopiedId(msg.id)
+      window.setTimeout(() => setCopiedId(prev => (prev === msg.id ? null : prev)), 1500)
+    } catch {
+      /* Clipboard unavailable in this context. */
+    }
+  }
+
+  function handleActionClick(action: ChatAction) {
+    if (action.kind === 'section') {
+      setOpen(false)
+      const targetId = action.href.replace(/^#/, '')
+      window.setTimeout(() => {
+        const el = document.getElementById(targetId)
+        el?.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' })
+      }, 220)
+    }
+  }
+
+  function onComposerKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault()
+      sendPrompt(draft)
+    }
+  }
+
+  return (
+      <DialogContent
+        showCloseButton={false}
+        aria-describedby={hintId}
+        overlayClassName="supports-backdrop-filter:backdrop-blur-none data-open:animate-none data-closed:animate-none"
+        onOpenAutoFocus={event => {
+          const target = window.matchMedia('(min-width: 48rem)').matches ? inputRef.current : closeRef.current
+          if (!target) return
+          event.preventDefault()
+          target.focus({ preventScroll: true })
+        }}
+        className="inset-0 top-0 left-0 grid h-[100dvh] w-full max-w-none translate-x-0 translate-y-0 grid-rows-[minmax(0,1fr)] gap-0 overflow-hidden overscroll-none rounded-none border-0 bg-canvas p-0 text-ink data-open:animate-none data-closed:animate-none sm:top-3 sm:left-3 sm:h-[calc(100dvh-1.5rem)] sm:w-[calc(100vw-1.5rem)] sm:translate-x-0 sm:translate-y-0 sm:rounded-[20px] sm:border sm:border-hairline lg:top-4 lg:left-4 lg:h-[calc(100dvh-2rem)] lg:w-[calc(100vw-2rem)]"
+      >
+        <div className="relative grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[280px_minmax(0,1fr)]">
+          {/* Mobile sidebar backdrop */}
+          {sidebarOpen && (
+            <button
+              type="button"
+              aria-label="Close chat history"
+              onClick={() => setSidebarOpen(false)}
+              className="fixed inset-0 z-20 bg-black/25 md:hidden"
+            />
+          )}
+
+          {/* ChatGPT-style thread & quick-topic sidebar */}
+          <aside
+            aria-label="Chat history and quick topics"
+            className={`absolute inset-y-0 left-0 z-30 flex w-[280px] flex-col border-r border-hairline bg-studio transition-transform duration-200 ease-(--ease-out) motion-reduce:transition-none md:static md:translate-x-0 ${
+              sidebarOpen ? 'translate-x-0 shadow-float' : '-translate-x-full md:translate-x-0'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2 border-b border-hairline px-3 py-2.5">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={startNewChat}
+                className="min-h-11 flex-1 justify-start gap-2 rounded-[12px] bg-white px-3 text-[14px] font-semibold text-ink hover:bg-white/90"
+              >
+                <Plus size={16} strokeWidth={1.75} aria-hidden="true" />
+                New chat
+              </Button>
+              <button
+                type="button"
+                aria-label="Close sidebar"
+                onClick={() => setSidebarOpen(false)}
+                className="grid size-11 place-items-center rounded-[12px] text-ink-2 hover:bg-black/5 md:hidden"
+              >
+                <X size={18} strokeWidth={1.75} aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto overscroll-contain p-3">
+              <p className="px-2 text-[13px] font-semibold text-ink-3">Conversations</p>
+              <ul className="mt-1.5 space-y-1">
+                {threads.map(thread => {
+                  const isActive = thread.id === activeThread.id
+                  return (
+                    <li key={thread.id} className="group flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          stopStreaming()
+                          setActiveId(thread.id)
+                          setSidebarOpen(false)
+                        }}
+                        aria-current={isActive ? 'true' : undefined}
+                        className={`flex min-h-11 min-w-0 flex-1 items-center rounded-[11px] px-2.5 text-left text-[13px] transition-colors ${
+                          isActive
+                            ? 'bg-white font-semibold text-ink shadow-[0_1px_2px_rgb(0_0_0/0.06)]'
+                            : 'text-ink-2 hover:bg-black/[0.04]'
+                        }`}
+                      >
+                        <span className="truncate">{thread.title}</span>
+                      </button>
+                      {threads.length > 1 && (
+                        <button
+                          type="button"
+                          aria-label={`Delete ${thread.title}`}
+                          onClick={() => deleteThread(thread.id)}
+                          className="grid size-11 shrink-0 place-items-center rounded-[11px] text-ink-3 hover:bg-black/[0.06] hover:text-ink"
+                        >
+                          <Trash2 size={14} strokeWidth={1.75} aria-hidden="true" />
+                        </button>
+                      )}
+                    </li>
+                  )
+                })}
+              </ul>
+
+              <p className="mt-6 px-2 text-[13px] font-semibold text-ink-3">Quick topics</p>
+              <ul className="mt-1.5 space-y-1">
+                {QUICK_TOPICS.map(topic => (
+                  <li key={topic.label}>
+                    <button
+                      type="button"
+                      disabled={Boolean(streamingMsgId)}
+                      onClick={() => sendPrompt(topic.prompt, true)}
+                      className="flex min-h-11 w-full items-center justify-between gap-2 rounded-[11px] px-2.5 text-left text-[13px] text-ink-2 hover:bg-black/[0.04] hover:text-ink disabled:opacity-50"
+                    >
+                      <span className="truncate">{topic.label}</span>
+                      <ArrowUpRight size={14} strokeWidth={1.75} className="shrink-0 text-ink-3" aria-hidden="true" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="border-t border-hairline p-3">
+              <div className="flex items-center gap-2.5 rounded-[14px] bg-white p-2.5 shadow-[0_1px_2px_rgb(0_0_0/0.05)]">
+                <img
+                  src={person.avatar.src}
+                  width={36}
+                  height={36}
+                  alt=""
+                  className="size-9 shrink-0 rounded-full object-cover ring-1 ring-black/10"
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[13px] font-semibold text-ink">{person.shortName}</p>
+                  <p className="truncate text-[13px] text-ink-3">{person.location}</p>
+                </div>
+                <a
+                  href={`mailto:${contact.email}`}
+                  aria-label="Email Kshitiz"
+                  title={`Email ${contact.email}`}
+                  className="grid size-10 shrink-0 place-items-center rounded-full text-brand hover:bg-brand/10"
+                >
+                  <ArrowUpRight size={16} strokeWidth={1.75} aria-hidden="true" />
+                </a>
+              </div>
+            </div>
+          </aside>
+
+          {/* Main conversation column */}
+          <div className="flex min-h-0 min-w-0 flex-col bg-canvas">
+            <header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-hairline px-3 sm:px-4">
+              <div className="flex min-w-0 items-center gap-1.5">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-lg"
+                  onClick={() => setSidebarOpen(v => !v)}
+                  aria-label="Toggle chat sidebar"
+                  aria-expanded={sidebarOpen}
+                  className="size-11 rounded-full md:hidden"
+                >
+                  <PanelLeft size={18} strokeWidth={1.75} aria-hidden="true" />
+                </Button>
+
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      className="min-h-11 gap-2 rounded-[12px] px-2.5 text-[14px] font-semibold text-ink hover:bg-studio"
+                    >
+                      <span>Kshitiz Assistant</span>
+                      <Badge variant="secondary" className="h-6 rounded-full px-2 text-[13px] font-medium text-ink-2">
+                        {style === 'concise' ? 'Concise' : 'Detailed'}
+                      </Badge>
+                      <ChevronDown size={14} strokeWidth={1.75} className="text-ink-3" aria-hidden="true" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="start" className="w-64 rounded-[16px] p-1.5 shadow-float">
+                    <DropdownMenuItem
+                      onClick={() => setStyle('concise')}
+                      className="flex min-h-11 items-start justify-between gap-2 rounded-[11px] px-3 py-2"
+                    >
+                      <div>
+                        <p className="text-[13px] font-semibold text-ink">Concise mode</p>
+                        <p className="text-[13px] text-ink-3">Quick highlights & direct links</p>
+                      </div>
+                      {style === 'concise' && <Check size={15} strokeWidth={2} className="mt-0.5 text-brand" aria-hidden="true" />}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onClick={() => setStyle('detailed')}
+                      className="flex min-h-11 items-start justify-between gap-2 rounded-[11px] px-3 py-2"
+                    >
+                      <div>
+                        <p className="text-[13px] font-semibold text-ink">Detailed mode</p>
+                        <p className="text-[13px] text-ink-3">Full project, timeline & stack notes</p>
+                      </div>
+                      {style === 'detailed' && <Check size={15} strokeWidth={2} className="mt-0.5 text-brand" aria-hidden="true" />}
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
+
+              <div className="flex items-center gap-1">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-lg"
+                  onClick={startNewChat}
+                  aria-label="New chat"
+                  title="New chat"
+                  className="size-11 rounded-full md:hidden"
+                >
+                  <SquarePen size={17} strokeWidth={1.75} aria-hidden="true" />
+                </Button>
+                <DialogClose asChild>
+                  <Button
+                    ref={closeRef}
+                    type="button"
+                    variant="ghost"
+                    className="min-h-11 gap-2 rounded-full px-3 text-[13px] font-medium text-ink-2 hover:bg-studio hover:text-ink"
+                    aria-label="Close assistant dialog"
+                  >
+                    <Kbd className="hidden bg-studio text-[13px] text-ink-2 sm:inline-flex">Esc</Kbd>
+                    <X size={18} strokeWidth={1.75} aria-hidden="true" />
+                  </Button>
+                </DialogClose>
+              </div>
+            </header>
+
+            <div ref={messagesRef} className="flex-1 overflow-y-auto overscroll-contain px-4 py-6 sm:px-8">
+              <div className="mx-auto flex w-full max-w-[780px] flex-col">
+                {activeThread.messages.length === 0 ? (
+                  <div className="my-auto py-4 sm:py-8">
+                    <div className="flex flex-col items-center text-center">
+                      <img
+                        src={person.avatar.src}
+                        width={56}
+                        height={56}
+                        alt="Clay portrait of Kshitiz"
+                        className="size-14 rounded-full object-cover ring-1 ring-black/10"
+                      />
+                      <DialogTitle className="mt-4 text-[clamp(1.375rem,2.4vw,1.75rem)] font-semibold tracking-[-0.03em] text-ink">
+                        Ask anything about Kshitiz
+                      </DialogTitle>
+                      <DialogDescription className="mt-2 max-w-[46ch] text-[15px] leading-relaxed text-ink-2">
+                        Explore verified work, 4+ years of UI/UX &amp; React engineering experience, lecturing at PCPS &amp; Techspire, or how to get in touch.
+                      </DialogDescription>
+                    </div>
+
+                    <div className="mt-8 grid gap-2.5 sm:grid-cols-2">
+                      {STARTER_PROMPTS.map(item => (
+                        <button
+                          key={item.title}
+                          type="button"
+                          onClick={() => sendPrompt(item.prompt)}
+                          className="press flex min-h-11 flex-col items-start rounded-[16px] border border-hairline bg-studio/70 p-4 text-left transition-colors hover:border-black/15 hover:bg-studio focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                        >
+                          <span className="text-[14px] font-semibold text-ink">{item.title}</span>
+                          <span className="mt-1 text-[13px] leading-snug text-ink-2">{item.description}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="space-y-6 pb-2" role="log" aria-live="polite" aria-relevant="additions">
+                    {activeThread.messages.map((msg, idx) => {
+                      const isLast = idx === activeThread.messages.length - 1
+                      if (msg.role === 'user') {
+                        return (
+                          <div key={msg.id} className="flex justify-end">
+                            <div className="max-w-[85%] rounded-[20px] bg-ink px-4 py-2.5 text-[15px] leading-relaxed text-white">
+                              {msg.text}
+                            </div>
+                          </div>
+                        )
+                      }
+
+                      return (
+                        <div key={msg.id} className="flex items-start gap-3">
+                          <img
+                            src={person.avatar.src}
+                            width={32}
+                            height={32}
+                            alt=""
+                            aria-hidden="true"
+                            className="mt-0.5 size-8 shrink-0 rounded-full object-cover ring-1 ring-black/10"
+                          />
+                          <div className="min-w-0 flex-1 space-y-3">
+                            {msg.thinking ? (
+                              <div className="space-y-3">
+                                <div
+                                  role="status"
+                                  aria-live="polite"
+                                  className="inline-flex items-center gap-2.5 rounded-full border border-hairline bg-studio px-3.5 py-2 text-[13px] font-medium text-ink-2"
+                                >
+                                  <LoaderCircle size={15} strokeWidth={1.75} className="shrink-0 animate-spin text-brand motion-reduce:animate-none" aria-hidden="true" />
+                                  <span>{msg.thinkingLabel ?? 'Checking portfolio notes…'}</span>
+                                  <span aria-hidden="true" className="inline-flex items-center gap-1 pl-0.5">
+                                    <span className="chat-dot size-1.5 rounded-full bg-brand/75" />
+                                    <span className="chat-dot size-1.5 rounded-full bg-brand/75" />
+                                    <span className="chat-dot size-1.5 rounded-full bg-brand/75" />
+                                  </span>
+                                </div>
+                                <div aria-hidden="true" className="space-y-2 pt-0.5">
+                                  <div className="h-3 w-3/4 rounded-full bg-studio" />
+                                  <div className="h-3 w-1/2 rounded-full bg-studio/70" />
+                                </div>
+                              </div>
+                            ) : (
+                              <p className="text-[15px] leading-[1.6] text-ink">
+                                {msg.text}
+                                {msg.streaming && (
+                                  <span aria-hidden="true" className="ml-1 inline-block h-4 w-1.5 translate-y-0.5 bg-brand animate-pulse motion-reduce:hidden" />
+                                )}
+                              </p>
+                            )}
+
+                            {msg.bullets && msg.bullets.length > 0 && (
+                              <ul className="space-y-1.5 rounded-[16px] bg-studio/80 p-3.5 text-[14px] leading-relaxed text-ink-2">
+                                {msg.bullets.map(bullet => (
+                                  <li key={bullet} className="flex gap-2">
+                                    <span aria-hidden="true" className="mt-2 size-1.5 shrink-0 rounded-full bg-brand" />
+                                    <span>{bullet}</span>
+                                  </li>
+                                ))}
+                              </ul>
+                            )}
+
+                            {msg.actions && msg.actions.length > 0 && (
+                              <div className="flex flex-wrap gap-2">
+                                {msg.actions.map(action => (
+                                  <a
+                                    key={action.label}
+                                    href={action.href}
+                                    target={action.external ? '_blank' : undefined}
+                                    rel={action.external ? 'noreferrer' : undefined}
+                                    onClick={() => handleActionClick(action)}
+                                    className="press inline-flex min-h-11 items-center gap-1.5 rounded-full border border-hairline bg-white px-3.5 text-[13px] font-semibold text-brand hover:border-brand/40 hover:bg-brand/[0.04]"
+                                  >
+                                    {action.label}
+                                    <ArrowUpRight size={14} strokeWidth={1.75} aria-hidden="true" />
+                                  </a>
+                                ))}
+                              </div>
+                            )}
+
+                            {!msg.streaming && (
+                              <div className="flex flex-wrap items-center gap-1 pt-0.5">
+                                <button
+                                  type="button"
+                                  onClick={() => void copyMessage(msg)}
+                                  aria-live="polite"
+                                  className="inline-flex min-h-11 w-[86px] items-center justify-center gap-1.5 rounded-full text-[13px] font-medium text-ink-2 hover:bg-studio hover:text-ink"
+                                >
+                                  {copiedId === msg.id ? <Check size={14} strokeWidth={1.75} aria-hidden="true" /> : <Copy size={14} strokeWidth={1.75} aria-hidden="true" />}
+                                  {copiedId === msg.id ? 'Copied' : 'Copy'}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => regenerateMessage(msg)}
+                                  disabled={Boolean(streamingMsgId)}
+                                  aria-label={`Regenerate in ${style === 'concise' ? 'detailed' : 'concise'} style`}
+                                  className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium text-ink-2 hover:bg-studio hover:text-ink disabled:opacity-40"
+                                >
+                                  <RotateCcw size={14} strokeWidth={1.75} aria-hidden="true" />
+                                  <span>{style === 'concise' ? 'More detail' : 'Shorter'}</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  aria-label="Helpful response"
+                                  aria-pressed={msg.feedback === 'up'}
+                                  onClick={() => setFeedback(msg.id, 'up')}
+                                  className={`grid size-11 place-items-center rounded-full ${
+                                    msg.feedback === 'up' ? 'bg-brand/10 text-brand' : 'text-ink-3 hover:bg-studio hover:text-ink'
+                                  }`}
+                                >
+                                  <ThumbsUp size={15} strokeWidth={1.75} aria-hidden="true" />
+                                </button>
+                                <button
+                                  type="button"
+                                  aria-label="Unhelpful response"
+                                  aria-pressed={msg.feedback === 'down'}
+                                  onClick={() => setFeedback(msg.id, 'down')}
+                                  className={`grid size-11 place-items-center rounded-full ${
+                                    msg.feedback === 'down' ? 'bg-ink/10 text-ink' : 'text-ink-3 hover:bg-studio hover:text-ink'
+                                  }`}
+                                >
+                                  <ThumbsDown size={15} strokeWidth={1.75} aria-hidden="true" />
+                                </button>
+                              </div>
+                            )}
+
+                            {isLast && !msg.streaming && msg.followUps && msg.followUps.length > 0 && (
+                              <div className="flex flex-wrap gap-2 pt-2">
+                                {msg.followUps.map(follow => (
+                                  <button
+                                    key={follow}
+                                    type="button"
+                                    disabled={Boolean(streamingMsgId)}
+                                    onClick={() => sendPrompt(follow)}
+                                    className="press min-h-11 rounded-full bg-studio px-3.5 text-left text-[13px] font-medium text-ink-2 hover:bg-black/[0.06] hover:text-ink disabled:opacity-40"
+                                  >
+                                    {follow}
+                                  </button>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="shrink-0 border-t border-hairline bg-canvas px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:px-8">
+              <form
+                className="mx-auto max-w-[780px]"
+                onSubmit={event => {
+                  event.preventDefault()
+                  sendPrompt(draft)
+                }}
+              >
+                <div className="flex items-end gap-2 rounded-[22px] border border-hairline bg-studio/70 p-2 pl-4 transition-colors duration-150 focus-within:border-brand focus-within:bg-canvas">
+                  <textarea
+                    ref={inputRef}
+                    rows={1}
+                    value={draft}
+                    onChange={event => {
+                      setDraft(event.target.value)
+                      resizeInput(event.currentTarget)
+                    }}
+                    onKeyDown={onComposerKeyDown}
+                    placeholder="Ask about projects, experience, stack, or contact…"
+                    aria-label="Message Kshitiz’s portfolio assistant"
+                    className="max-h-36 min-h-11 flex-1 resize-none bg-transparent py-2.5 text-[16px] leading-snug text-ink placeholder:text-ink-3 focus:outline-none"
+                  />
+                  {streamingMsgId ? (
+                    <Button
+                      type="button"
+                      size="icon-lg"
+                      onClick={stopStreaming}
+                      aria-label="Stop generating"
+                      className="size-11 shrink-0 rounded-full bg-ink text-white hover:bg-ink/90"
+                    >
+                      <Square size={14} fill="currentColor" aria-hidden="true" />
+                    </Button>
+                  ) : (
+                    <Button
+                      type="submit"
+                      size="icon-lg"
+                      disabled={!draft.trim()}
+                      aria-label="Send message"
+                      className="size-11 shrink-0 rounded-full bg-brand text-white hover:bg-brand/90 disabled:bg-ink/15 disabled:text-ink-3 disabled:opacity-100"
+                    >
+                      <ArrowUp size={18} strokeWidth={2} aria-hidden="true" />
+                    </Button>
+                  )}
+                </div>
+                <p id={hintId} className="mt-2 text-center text-[13px] text-ink-3">
+                  Replies are generated locally from Kshitiz’s verified portfolio &amp; LinkedIn facts.
+                </p>
+              </form>
+            </div>
+          </div>
+        </div>
+      </DialogContent>
+  )
+}

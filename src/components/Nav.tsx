@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
-import { ArrowDown2, ArrowRight2, HambergerMenu } from 'iconsax-react'
+import { ChevronDown, ChevronRight, Menu, Play } from 'lucide-react'
+import { useContainWheel } from '@/lib/useContainWheel'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -20,7 +21,7 @@ const sections = [
 ]
 const secondary = nav.more.flatMap(({ label, href }) => (href ? [{ label, href }] : []))
 const planned = nav.more.filter(({ href }) => !href)
-const icon = { color: 'currentColor', variant: 'Linear' } as const
+const iconProps = { strokeWidth: 1.75, 'aria-hidden': true } as const
 
 /** The section on screen when the menu opens (the hash alone goes stale as the visitor scrolls). */
 function useSectionInView(active: boolean, hrefs: string[], fallback: string) {
@@ -39,8 +40,10 @@ function useSectionInView(active: boolean, hrefs: string[], fallback: string) {
   return href
 }
 
-function MobileMenu({ available, current }: { available: ReadonlySet<string>; current: string }) {
+function MobileMenu({ available, current, onReplayIntro }: { available: ReadonlySet<string>; current: string; onReplayIntro?: () => void }) {
   const [open, setOpen] = useState(false)
+  const contentRef = useRef<HTMLDivElement>(null)
+  useContainWheel(contentRef, open)
   const links = [...sections.filter(({ href }) => available.has(href)), ...secondary]
   const here = useSectionInView(open, links.map(({ href }) => href), current)
   const upcoming = [...sections.filter(({ href }) => !available.has(href)), ...planned]
@@ -50,10 +53,11 @@ function MobileMenu({ available, current }: { available: ReadonlySet<string>; cu
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button variant="ghost" size="icon-lg" className="size-11 rounded-full text-ink hover:bg-accent data-[state=open]:bg-accent md:hidden" aria-label="Open menu">
-          <HambergerMenu size={20} {...icon} />
+          <Menu size={20} {...iconProps} />
         </Button>
       </PopoverTrigger>
       <PopoverContent
+        ref={contentRef}
         align="end"
         sideOffset={10}
         collisionPadding={12}
@@ -72,25 +76,39 @@ function MobileMenu({ available, current }: { available: ReadonlySet<string>; cu
                   aria-current={isHere ? 'location' : undefined}
                   className="group flex min-h-[54px] items-center gap-3.5 rounded-[16px] px-3.5 text-[17px] tracking-[-0.01em] text-ink transition-colors duration-150 select-none active:bg-ink/[0.06] data-pressed:bg-ink/[0.06] aria-[current=location]:bg-brand/[0.07] aria-[current=location]:font-medium aria-[current=location]:text-brand focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus [@media(hover:hover)]:hover:bg-ink/[0.035]"
                 >
-                  <span aria-hidden="true" className="w-5 text-[12px] font-medium text-ink-3 tabular-nums group-aria-[current=location]:text-brand/70">
+                  <span aria-hidden="true" className="w-5 text-[13px] font-medium text-ink-3 tabular-nums group-aria-[current=location]:text-brand/70">
                     {String(i + 1).padStart(2, '0')}
                   </span>
                   <span className="flex-1">{label}</span>
                   {isHere ? (
                     <span aria-hidden="true" className="mr-1 size-1.5 rounded-full bg-brand shadow-[0_0_0_4px_rgb(0_102_204/0.12)]" />
                   ) : (
-                    <ArrowRight2 size={15} {...icon} className="text-ink-3/70 transition-transform duration-150 group-data-pressed:translate-x-1 [@media(hover:hover)]:group-hover:translate-x-0.5" />
+                    <ChevronRight size={15} {...iconProps} className="text-ink-3/70 transition-transform duration-150 group-data-pressed:translate-x-1 [@media(hover:hover)]:group-hover:translate-x-0.5" />
                   )}
                 </a>
               </PopoverPrimitive.Close>
             )
           })}
         </nav>
+        {onReplayIntro && (
+          <div className="glass-stagger mx-1.5 mt-2 border-t border-hairline pt-2">
+            <PopoverPrimitive.Close asChild>
+              <button
+                type="button"
+                onClick={onReplayIntro}
+                className="flex min-h-[48px] w-full items-center gap-3 rounded-[14px] px-3 text-[15px] font-medium text-brand hover:bg-brand/[0.06]"
+              >
+                <Play size={15} {...iconProps} />
+                <span>Replay 3D intro</span>
+              </button>
+            </PopoverPrimitive.Close>
+          </div>
+        )}
         {upcoming.length > 0 && (
           <div className="glass-stagger mx-1.5 mt-2 border-t border-hairline px-2 pt-3.5 pb-2">
             <div className="flex items-center justify-between">
               <p className="text-[13px] font-semibold text-ink">Upcoming</p>
-              <span className="text-[12px] text-ink-3 tabular-nums">{upcoming.length} soon</span>
+              <span className="text-[13px] text-ink-3 tabular-nums">{upcoming.length} soon</span>
             </div>
             <ul className="mt-2.5 flex flex-wrap gap-1.5">
               {upcoming.map(({ label }) => (
@@ -108,22 +126,76 @@ function MobileMenu({ available, current }: { available: ReadonlySet<string>; cu
 
 /** The intro avatar docks into the portfolio's floating navigation. */
 /** tucked: slid up out of view while the visitor reads downward; keyboard focus brings it back (see .nav-tuck). */
-export default function Nav({ docked, introActive, tucked = false, onContactOpenChange }: {
+export default function Nav({ docked, introActive, tucked = false, onContactOpenChange, onReplayIntro }: {
   docked: boolean
   introActive: boolean
   tucked?: boolean
   onContactOpenChange?: (open: boolean) => void
+  onReplayIntro?: () => void
 }) {
   const [available, setAvailable] = useState<ReadonlySet<string>>(() => new Set(['#top']))
   const [current, setCurrent] = useState('#top')
 
   useEffect(() => {
-    const mounted = new Set([...sections, ...secondary].filter(({ href }) => document.getElementById(href.slice(1))).map(({ href }) => href))
-    const updateLocation = () => setCurrent(mounted.has(window.location.hash) ? window.location.hash : '#top')
+    const destinations = [...sections, ...secondary].flatMap(({ href }) => {
+      const element = document.getElementById(href.slice(1))
+      return element ? [{ href, element, top: 0 }] : []
+    })
+    const mounted = new Set(destinations.map(({ href }) => href))
+    let raf = 0
+    let currentHref = '#top'
+    let viewportLine = 0
+
+    const mark = (href: string) => {
+      if (href === currentHref) return
+      currentHref = href
+      setCurrent(href)
+    }
+
+    const updateOnScroll = () => {
+      raf = 0
+      const line = window.scrollY + viewportLine
+      let found = '#top'
+      for (const { href, top } of destinations) {
+        if (top > line) break
+        found = href
+      }
+      mark(found)
+    }
+
+    const scheduleUpdate = () => {
+      if (!raf) raf = requestAnimationFrame(updateOnScroll)
+    }
+
+    const measureSections = () => {
+      const y = window.scrollY
+      viewportLine = window.innerHeight * 0.4
+      destinations.forEach(item => { item.top = item.element.getBoundingClientRect().top + y })
+      destinations.sort((a, b) => a.top - b.top)
+      scheduleUpdate()
+    }
+
+    const updateLocation = () => {
+      if (mounted.has(window.location.hash)) mark(window.location.hash)
+      else updateOnScroll()
+    }
+
     setAvailable(mounted)
+    measureSections()
     updateLocation()
+    const resize = new ResizeObserver(measureSections)
+    for (const { element } of destinations) resize.observe(element)
+    resize.observe(document.body)
+    window.addEventListener('resize', measureSections)
     window.addEventListener('hashchange', updateLocation)
-    return () => window.removeEventListener('hashchange', updateLocation)
+    window.addEventListener('scroll', scheduleUpdate, { passive: true })
+    return () => {
+      resize.disconnect()
+      window.removeEventListener('resize', measureSections)
+      window.removeEventListener('hashchange', updateLocation)
+      window.removeEventListener('scroll', scheduleUpdate)
+      if (raf) cancelAnimationFrame(raf)
+    }
   }, [])
 
   const fade = (delay: number) => ({
@@ -170,14 +242,20 @@ export default function Nav({ docked, introActive, tucked = false, onContactOpen
             <DropdownMenuTrigger asChild>
               <button type="button" className={`press group gap-1.5 data-[state=open]:bg-accent data-[state=open]:text-ink ${linkClass}`}>
                 More
-                <ArrowDown2
-                  size={12}
-                  {...icon}
+                <ChevronDown
+                  size={13}
+                  {...iconProps}
                   className="transition-transform duration-200 ease-(--ease-out) group-data-[state=open]:rotate-180 motion-reduce:transition-none"
                 />
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="center" sideOffset={6} className="w-56 rounded-[18px] p-1.5 shadow-float motion-reduce:animate-none">
+              {onReplayIntro && (
+                <DropdownMenuItem onSelect={onReplayIntro} className="min-h-10 gap-2 rounded-[11px] px-2.5 font-medium text-brand focus:text-brand">
+                  <Play size={14} {...iconProps} />
+                  Replay 3D intro
+                </DropdownMenuItem>
+              )}
               {secondary.map(({ label, href }) => (
                 <DropdownMenuItem key={href} asChild className="min-h-10 rounded-[11px] px-2.5">
                   <a href={href} aria-current={current === href ? 'location' : undefined}>{label}</a>
@@ -186,7 +264,7 @@ export default function Nav({ docked, introActive, tucked = false, onContactOpen
               {upcoming.map(({ label }) => (
                 <DropdownMenuItem key={label} disabled className="min-h-10 justify-between gap-4 rounded-[11px] px-2.5 data-disabled:opacity-100">
                   <span className="text-ink-3">{label}</span>
-                  <span className="text-[11px] text-ink-3">Soon</span>
+                  <span className="text-[13px] text-ink-3">Soon</span>
                 </DropdownMenuItem>
               ))}
             </DropdownMenuContent>
@@ -195,7 +273,7 @@ export default function Nav({ docked, introActive, tucked = false, onContactOpen
 
         <motion.div className="flex shrink-0 items-center gap-0.5 sm:gap-1" {...fade(0.2)}>
           <ContactSheet variant="nav" onOpenChange={onContactOpenChange} />
-          <MobileMenu available={available} current={current} />
+          <MobileMenu available={available} current={current} onReplayIntro={onReplayIntro} />
         </motion.div>
       </div>
     </header>

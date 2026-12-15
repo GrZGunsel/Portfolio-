@@ -1,0 +1,191 @@
+/* The introduction and the WebGL camera share the same two focal points. */
+.intro-layout {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  color: var(--color-ink);
+}
+
+.intro-copy {
+  position: absolute;
+  left: 9%;
+  top: 49%;
+  translate: 0 -50%;
+}
+
+.intro-display {
+  font-size: min(8.6vw, 15svh);
+  line-height: .97;
+  letter-spacing: -.068em;
+  font-weight: 700;
+}
+
+.intro-role {
+  margin-top: min(3svh, 2rem);
+  font-size: clamp(1rem, 1.8vw, 2rem);
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -.035em;
+}
+
+.intro-hobby-title {
+  font-size: min(8vw, 14svh);
+  white-space: nowrap;
+}
+
+.intro-art.intro-hobbies {
+  display: grid;
+  place-items: center;
+  width: min(43vw, 72svh);
+  perspective: 900px;
+}
+
+.intro-print {
+  grid-area: 1 / 1;
+  width: 43%;
+  aspect-ratio: 4 / 5;
+  padding: 1.6% 1.6% 5%;
+  background: white;
+  border-radius: 2%;
+  box-shadow: 0 2px 5px #14295118, 0 22px 42px -12px #15254e4d;
+}
+
+.intro-clay-fallback {
+  width: 65%;
+  aspect-ratio: 1;
+  background-image: url('/assets/intro-clay-interests.jpg');
+  background-size: 200%;
+  border-radius: 20%;
+}
+
+.intro-art {
+  position: absolute;
+  top: 49%;
+  left: 71%;
+  translate: -50% -50%;
+  width: min(33vw, 50svh);
+  aspect-ratio: 1;
+}
+
+.intro-art .intro-figma-pointer {
+  left: auto;
+  right: 94%;
+  flex-direction: row-reverse;
+}
+
+.intro-figma-pointer svg {
+  transform: scaleX(-1);
+}
+
+.intro-disciplines {
+  position: absolute;
+  bottom: max(2rem, 5svh);
+  left: 50%;
+  translate: -50% 0;
+  display: flex;
+  gap: 1.6em;
+  white-space: nowrap;
+  font-size: clamp(.8rem, 1.08vw, 1.125rem);
+  font-weight: 500;
+}
+
+.intro-disciplines li + li::before {
+  content: '·';
+  position: absolute;
+  margin-left: -.95em;
+}
+
+@media (orientation: portrait) {
+  .intro-art.intro-hobbies {
+    width: min(88vw, 49svh);
+  }
+
+  .intro-display.intro-hobby-title {
+    font-size: min(15vw, 8svh);
+  }
+  .intro-copy {
+    top: 21%;
+    left: 0;
+    width: 100%;
+    text-align: center;
+  }
+
+  .intro-display {
+    font-size: min(15vw, 8.4svh);
+  }
+
+  .intro-role {
+    margin-top: 1.8svh;
+    font-size: clamp(1rem, 4.6vw, 1.625rem);
+  }
+
+  .intro-art {
+    left: 50%;
+    top: 58%;
+    width: min(59vw, 33svh);
+  }
+
+  .intro-art .intro-react-pointer {
+    left: 78%;
+  }
+
+  .intro-art .intro-figma-pointer {
+    top: 67%;
+    left: -24%;
+    right: auto;
+  }
+
+  .intro-art .intro-figma-pointer span {
+    font-size: .75rem;
+    padding-inline: .6rem;
+  }
+
+  .intro-disciplines {
+    bottom: 14%;
+    display: grid;
+    grid-template-columns: repeat(2, auto);
+    gap: .2em 1.6em;
+    text-align: center;
+  }
+
+  .intro-disciplines li + li::before {
+    content: none;
+  }
+}
+
+@media (max-width: 767px) and (max-height: 730px) {
+  .intro-pipeline > div:first-child,
+  .intro-pipeline > div:last-child {
+    padding-block: 0;
+  }
+
+  .intro-pipeline > div:last-child {
+    padding-bottom: 2.5rem;
+  }
+
+  .intro-pipeline h2 {
+    font-size: 1.875rem;
+    margin-bottom: .6rem;
+  }
+
+  .intro-step-detail {
+    display: none;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 500px) {
+  .intro-task-secondary,
+  .intro-step-detail {
+    display: none;
+  }
+
+  .intro-pipeline > div:first-child > div > div:nth-child(3) p + p {
+    display: block;
+  }
+}
+
+@media (max-height: 500px) and (orientation: landscape) {
+  .intro-disciplines { bottom: 2rem; font-size: .75rem; }
+  .intro-role { font-size: min(2.4vw, 1rem); }
+  .intro-art { width: 42svh; }
+}

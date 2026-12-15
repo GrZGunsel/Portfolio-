@@ -1,9 +1,10 @@
-import { useId, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { ArrowUpRight, Check, Copy, Hand, MessageCircle, X } from 'lucide-react'
 import { Popover as PopoverPrimitive } from 'radix-ui'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { contact } from '@/data/site'
+import { useContainWheel } from '@/lib/useContainWheel'
 
 function CopyEmail() {
   const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle')
@@ -73,6 +74,8 @@ export default function ContactSheet({ variant = 'primary', onOpenChange }: {
   onOpenChange?: (open: boolean) => void
 }) {
   const [open, setOpen] = useState(false)
+  const contentRef = useRef<HTMLDivElement>(null)
+  useContainWheel(contentRef, open)
   const titleId = useId()
   function changeOpen(next: boolean) {
     setOpen(next)
@@ -100,6 +103,7 @@ export default function ContactSheet({ variant = 'primary', onOpenChange }: {
       <Popover open={open} onOpenChange={changeOpen}>
         <PopoverTrigger asChild>{trigger}</PopoverTrigger>
         <PopoverContent
+          ref={contentRef}
           aria-labelledby={titleId}
           align={variant === 'secondary' ? 'start' : 'end'}
           sideOffset={10}

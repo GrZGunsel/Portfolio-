@@ -28,6 +28,7 @@ export const nav = {
   ],
   // Secondary destinations and planned pages in the More menu.
   more: [
+    { label: 'Experience', href: '#experience' },
     { label: 'Design Tokens', href: null },
     { label: 'Teaching Notes', href: null },
     { label: 'Case Archive', href: null },

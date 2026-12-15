@@ -28,11 +28,24 @@ function searchMetadata(siteUrl: string | undefined): Plugin {
         { tag: 'meta', attrs: { name: 'twitter:image:alt', content: cardAlt } },
       ]
       if (path === '/projects/index.html' && archive) {
-        return [
-          { tag: 'link', attrs: { rel: 'canonical', href: archive.href } },
-          { tag: 'meta', attrs: { property: 'og:url', content: archive.href } },
-          ...image,
-        ]
+        const ldPattern = /(<script type="application\/ld\+json">)([\s\S]*?)(<\/script>)/
+        const match = html.match(ldPattern)
+        const updatedHtml = match
+          ? html.replace(ldPattern, (_m, open: string, body: string, close: string) => {
+              const ld = JSON.parse(body)
+              ld.url = archive.href
+              ld.author = { '@type': 'Person', '@id': `${home.href}#kshitiz-moktan-tamang`, name: 'Kshitiz Moktan Tamang' }
+              return `${open}${JSON.stringify(ld)}${close}`
+            })
+          : html
+        return {
+          html: updatedHtml,
+          tags: [
+            { tag: 'link', attrs: { rel: 'canonical', href: archive.href } },
+            { tag: 'meta', attrs: { property: 'og:url', content: archive.href } },
+            ...image,
+          ],
+        }
       }
 
       // Give the homepage's JSON-LD absolute URLs so the Person entity resolves to this site.

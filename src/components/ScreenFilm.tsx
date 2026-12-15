@@ -44,23 +44,33 @@ export default function ScreenFilm() {
   const { h: smallH } = useSize(small)
   const still = useReducedMotion() ?? false
   const { scrollYProgress: raw } = useScroll({ target: track, offset: ['start start', 'end end'] })
-  const eased = useSpring(raw, { stiffness: 260, damping: 34, mass: 0.8 })
+  const eased = useSpring(raw, { stiffness: 120, damping: 26, mass: 1 })
   // First and last scenes extend past 0–1. Keep their offsets out of native scroll keyframes.
   const nativeProgress = useTransform(raw, value => value)
   const p = still ? nativeProgress : eased
   const [scene, setScene] = useState(0)
   const [request, setRequest] = useState(0)
+  const sceneRef = useRef(0)
+  const requestRef = useRef(0)
   const [comparison, setComparison] = useState(50)
   useMotionValueEvent(p, 'change', value => {
-    setScene(Math.max(0, Math.min(4, Math.floor(value * 5))))
-    setRequest(Math.max(0, Math.min(3, Math.floor((value - 0.22) / 0.04))))
+    const nextScene = Math.max(0, Math.min(4, Math.floor(value * 5)))
+    const nextRequest = Math.max(0, Math.min(3, Math.floor((value - 0.22) / 0.04)))
+    if (nextScene !== sceneRef.current) {
+      sceneRef.current = nextScene
+      setScene(nextScene)
+    }
+    if (nextRequest !== requestRef.current) {
+      requestRef.current = nextRequest
+      setRequest(nextRequest)
+    }
   })
   const fitH = smallH ? Math.min(h, smallH) : h
   // Reserve actual space for the heading, progress, feedback and caption on small screens.
   const fit = w && fitH ? Math.max(0, Math.min(1, (fitH - 400) / PHONE_H, (w - 48) / PHONE_W)) : 0
 
   return (
-    <section ref={track} id="craft" aria-labelledby="film-title" className="relative h-[500svh] bg-canvas text-ink">
+    <section ref={track} id="craft" aria-labelledby="film-title" className="relative h-[650svh] bg-canvas text-ink md:h-[750svh]">
       <div ref={box} className="h-stage sticky top-0 overflow-hidden">
         <div ref={small} aria-hidden="true" className="pointer-events-none invisible absolute inset-x-0 top-0 h-svh" />
         <Mosaic p={p} w={w} h={h} still={still} />
@@ -121,9 +131,10 @@ function Show({ p, i, to = i, still, dy = 16, seq = false, as = 'div', className
   const pad = seq ? -0.018 : 0.015
   const a = S[i] - pad, b = S[to + 1] + pad
   const opacity = useTransform(p, [a, a + 0.03, b - 0.03, b], [0, 1, 1, 0])
+  const visibility = useTransform(opacity, value => value > 0 ? 'visible' : 'hidden')
   const y = useTransform(p, [a, a + 0.03, b - 0.03, b], [dy, 0, 0, -dy])
   const M = as === 'li' ? motion.li : motion.div
-  return <M className={className} style={{ opacity, y: still ? 0 : y }}>{children}</M>
+  return <M className={className} style={{ opacity, visibility, y: still ? 0 : y }}>{children}</M>
 }
 
 /* ---------- The backdrop: a canvas of tiles that flip to the next colour in a random order. ---------- */
@@ -142,8 +153,7 @@ function Mosaic({ p, w, h, still }: { p: MotionValue<number>; w: number; h: numb
   // What is on the canvas now; scroll ticks that land on the same picture skip the redraw (most of them).
   const shown = useRef('')
   const draw = (v: number) => {
-    const c = ref.current, ctx = c?.getContext('2d')
-    if (!c || !ctx || !w) return
+    if (!cols || !rows) return
     let from = COLORS[COLORS.length - 1], to = from, t = 0
     for (let k = 0; k < CUTS.length; k++) {
       if (v < CUTS[k] - HALF) { from = COLORS[k]; break }
@@ -153,29 +163,31 @@ function Mosaic({ p, w, h, still }: { p: MotionValue<number>; w: number; h: numb
     t = still ? (t >= 0.5 ? 1 : 0) : Math.round(t * 14) / 14
     const key = `${from}${to}${t}`
     if (key === shown.current) return
+    const ctx = ref.current?.getContext('2d', { alpha: false })
+    if (!ctx) return
     shown.current = key
     ctx.fillStyle = from
-    ctx.fillRect(0, 0, w, h)
+    ctx.fillRect(0, 0, cols, rows)
     ctx.fillStyle = to
     for (let k = 0, n = Math.floor(t * order.length); k < n; k++) {
       const idx = order[k]
-      ctx.fillRect((idx % cols) * TILE, Math.floor(idx / cols) * TILE, TILE, TILE)
+      ctx.fillRect(idx % cols, Math.floor(idx / cols), 1, 1)
     }
   }
 
   useEffect(() => {
-    const c = ref.current, ctx = c?.getContext('2d')
-    if (!c || !ctx || !w) return
-    const dpr = Math.min(2, window.devicePixelRatio || 1)
-    c.width = w * dpr; c.height = h * dpr
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+    const canvas = ref.current
+    if (!canvas || !cols || !rows) return
+    // One canvas pixel per mosaic tile. The browser scales the solid tiles as a single layer.
+    canvas.width = cols
+    canvas.height = rows
     shown.current = '' // resizing clears the canvas
     draw(p.get())
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [w, h, order])
+  }, [cols, rows, order])
   useMotionValueEvent(p, 'change', draw)
 
-  return <canvas ref={ref} aria-hidden="true" className="absolute inset-0 size-full" />
+  return <canvas ref={ref} aria-hidden="true" className="absolute inset-0 size-full [image-rendering:pixelated]" />
 }
 
 /* ---------- The phone and its screens ---------- */
@@ -192,11 +204,11 @@ function Phone({ p, still, comparison, onCompare, comparing, highlightCritical }
       className="absolute inset-0 rounded-[50px] bg-[#1d1d1f] p-[10px] shadow-[0_50px_100px_-40px_rgba(0,0,0,0.45),inset_0_0_0_1.5px_#3a3a3d]"
     >
       <div className="relative grid size-full overflow-hidden rounded-[40px] bg-white">
-        <Show p={p} i={0} still={still} dy={0} className="col-start-1 row-start-1 will-change-[opacity]"><HomeScreen scroll={still ? undefined : homeScroll} /></Show>
-        <Show p={p} i={1} still={still} dy={0} className="col-start-1 row-start-1 will-change-[opacity]"><MessScreen highlightCritical={highlightCritical} /></Show>
-        <Show p={p} i={2} still={still} dy={0} className="col-start-1 row-start-1 will-change-[opacity]"><SortScreen /></Show>
-        <Show p={p} i={3} still={still} dy={0} className="col-start-1 row-start-1 will-change-[opacity]"><SketchScreen /></Show>
-        <Show p={p} i={4} still={still} dy={0} className="col-start-1 row-start-1 will-change-[opacity]">
+        <Show p={p} i={0} still={still} dy={0} className="col-start-1 row-start-1"><HomeScreen scroll={still ? undefined : homeScroll} /></Show>
+        <Show p={p} i={1} still={still} dy={0} className="col-start-1 row-start-1"><MessScreen highlightCritical={highlightCritical} /></Show>
+        <Show p={p} i={2} still={still} dy={0} className="col-start-1 row-start-1"><SortScreen /></Show>
+        <Show p={p} i={3} still={still} dy={0} className="col-start-1 row-start-1"><SketchScreen /></Show>
+        <Show p={p} i={4} still={still} dy={0} className="col-start-1 row-start-1">
           <ScreenComparison value={comparison} onChange={onCompare} active={comparing} />
         </Show>
         <span className="absolute top-2 left-1/2 h-[24px] w-[82px] -translate-x-1/2 rounded-full bg-black" />

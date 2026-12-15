@@ -66,8 +66,7 @@ These come from his own feedback, in his words where possible. They outrank gene
 Intro (TV) → Hero → Companies (logos + statement) → Selected work → Film ("How I make a screen better") → About → Experience
 ("The path so far") → Services ("Ways we can work together.", dark) → Contact (dark).
 
-Frozen: **Hero, IntroCurtain, ScreenFilm.** Kshitiz chose to keep these exactly as they are. Don't propose redesigns for them;
-bug fixes only.
+The homepage hero and design-process film remain outside this brief. The December 15 intro review below covers the intro separately.
 
 ## Where we think it can still get better (check these first, then add your own)
 
@@ -99,3 +98,45 @@ bug fixes only.
 
 End every review or build reply with what you did **not** check. When you propose a change, name the file, its owner and the
 one idea it serves.
+
+## December 15 intro direction
+
+Kshitiz asked for a keynote-style introduction that feels more polished. Review `src/components/IntroCurtain.tsx` and
+`src/components/IntroScene3D.tsx` with whoever is editing the intro before implementing this pass. The sequence should introduce
+Kshitiz, show one specific design decision, then carry the same portrait into the homepage.
+
+### What the current intro does in Chrome
+
+- At 390 × 844, the sequence took about 11 seconds including the handoff. The opener types a generic line, the next card says
+  “Meet Kshitiz,” and the full name and verified role only appear on the final portrait.
+- The project window was cropped on both sides on mobile. The caption in the bottom-right overlapped Skip. The pipeline
+  stacked its two columns vertically while the shader kept its left/right seam through the copy.
+- In the dark bracket beat, the phrase had already collapsed by the 8.1-second capture. The final portrait was the clearest
+  frame and is the starting point for the next version.
+- In a desktop retry, the portrait appeared on the right before the centered hero took over. Give the portrait a dedicated
+  centered layer so an exiting act cannot change its horizontal position or the rectangle measured for the handoff.
+- The current Vite build emits about 536 kB minified for the lazy 3D scene, about 135 kB gzipped. Chrome's software-rendered
+  desktop run stalled while capturing frames. Treat actual hardware frame pacing as a separate check.
+
+### Make three beats on one light studio canvas
+
+1. **0–1.6 seconds · Introduce Kshitiz.** Lead with the existing clay portrait, full name, and “Senior UI/UX Designer &
+   Lecturer” above the fold. Let the portrait settle once. Keep the name and role readable from the opening frame.
+2. **1.6–4.4 seconds · Demonstrate one decision.** Reuse the illustrative `DesignSample` in
+   `git show HEAD:src/components/IntroCurtain.tsx`, which matches `PLAN.md`. Show income evidence and risk checks moving
+   into a clear “Ready for review” state. Label it “Illustrative loan review.” Fit the entire specimen in the 390px frame
+   and keep it above the controls. One clear change is the proof.
+3. **4.4–6 seconds · Hand off to the homepage.** Carry the same clay portrait into `#hero-portrait` and fade the editorial
+   layer into the existing hero canvas. Keep the avatar's shared transition if it lands cleanly. The home page should be
+   usable by about six seconds.
+
+Remove the generic typed opener, collaborator cursors, orbiting gallery, split pipeline, and bracket collapse from the timed
+sequence. Keep the title steady and use transform and opacity on the active visual. Give Skip and sound fixed, safe-area
+positions and preserve Escape, reduced-motion bypass, and the current session behavior. Keep sound off by default.
+The complete story should render in DOM/CSS with the existing portrait and project asset. Any optional WebGL accent should
+stay off the critical path, and the intro should retain readable contrast and finish on time if WebGL is unavailable.
+
+Before handing it back, record fresh playthroughs at 1440 × 900 and 390 × 844. Check that the full name is visible at the
+start, that the specimen and captions sit clear of the controls, and that the portrait lands without a flash or jump.
+Check Skip during each beat, Escape, reduced motion, and Chrome with WebGL unavailable. Run `npx.cmd tsc -b` and
+`npx.cmd vite build`. Use the existing dependencies.
