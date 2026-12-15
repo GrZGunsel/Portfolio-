@@ -33,7 +33,7 @@ export default function SelectedWork() {
             <a href="/projects/">View all projects<ArrowRight aria-hidden="true" strokeWidth={1.75} /></a>
           </Button>
         </div>
-        <ul aria-label="Featured projects" className="mt-12 grid grid-cols-1 gap-8 md:grid-cols-2 lg:mt-20 lg:grid-cols-12 lg:gap-x-8 lg:gap-y-10">
+        <ul aria-label="Featured projects" className="mt-12 grid grid-cols-1 gap-8 md:grid-cols-2 lg:mt-16 lg:grid-cols-12 lg:gap-x-8 lg:gap-y-10">
           {bentoOrder().map(project => <BentoTile key={project.id} project={project} index={portfolioProjects.indexOf(project)} onOpen={drawer.open} />)}
         </ul>
       </div>
@@ -66,7 +66,7 @@ const TILE_COPY: Record<string, string> = {
   'gym-app': 'Your next workout. Your progress. A little momentum.',
   'retailer-app': 'A clearer view of products, points and rewards.',
   'task-management': 'From backlog to done, with the whole team in view.',
-  m3ta: 'Accounts, wallets and everyday money in one place.',
+  m3ta: 'A clearer home for your crypto wallet.',
   'sasto-loan': 'Compare the options. Understand the numbers.',
   lumbini: 'Turning sector data into a clearer picture of progress.',
 }
@@ -99,14 +99,14 @@ function BentoTile({ project, index, onOpen }: { project: PortfolioProject; inde
         className={`group relative flex h-[440px] w-full flex-col overflow-hidden rounded-[28px] text-left ring-1 ring-black/[0.04] transition-shadow duration-300 hover:shadow-[0_24px_48px_-28px_rgb(0_0_0/0.35)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus motion-reduce:transition-none sm:h-[480px] ${slot.height}`}
       >
         {/* Copy */}
-        <div className="relative z-10 flex items-start justify-between gap-4 p-7 pb-8 sm:p-8 sm:pb-9 lg:p-10 lg:pb-10">
+        <div className="relative z-10 flex items-start justify-between gap-4 p-8 pb-8 sm:p-8 sm:pb-8 lg:p-10 lg:pb-10">
           <div className="min-w-0">
             <span className={`flex flex-wrap items-center gap-2 text-[13px] font-medium tracking-[0.02em] ${dark ? 'text-white/75' : 'text-ink-2'}`}>
               {project.category}
               <span aria-hidden="true" className={`size-1 rounded-full ${dark ? 'bg-white/25' : 'bg-ink/25'}`} />{mobile ? 'Mobile app' : project.platform ? 'Desktop app' : 'Web design'}
               {project.video && <span className="inline-flex items-center gap-1 rounded-full bg-white/85 px-2.5 py-0.5 text-[13px] font-semibold text-ink"><Play size={11} fill="currentColor" aria-hidden="true" />Promo</span>}
             </span>
-            <h3 className={`mt-3 font-semibold tracking-[-0.035em] ${dark ? 'text-white' : 'text-ink'} ${slot.feature ? 'text-[clamp(1.5rem,2.4vw,2.125rem)] leading-[1.1]' : 'text-[25px] leading-tight'}`}>{project.name}</h3>
+            <h3 className={`mt-3 font-semibold tracking-[-0.035em] ${dark ? 'text-white' : 'text-ink'} ${slot.feature ? 'text-[clamp(1.5rem,2.4vw,2.125rem)] leading-[1.1]' : 'type-title'}`}>{project.name}</h3>
             <p className={`mt-3 max-w-[42ch] text-[14px] leading-[1.65] ${dark ? 'text-white/65' : 'text-ink-2'}`}>{TILE_COPY[project.id] ?? project.description}</p>
           </div>
           <span aria-hidden="true" className={`grid size-10 shrink-0 place-items-center rounded-full border transition-colors duration-300 motion-reduce:transition-none ${dark ? 'border-white/15 bg-white/5 text-white group-hover:bg-white group-hover:text-ink' : 'border-black/5 bg-white/65 text-ink group-hover:bg-ink group-hover:text-white'}`}>
@@ -237,12 +237,16 @@ function ProjectDrawer({ selected: project, setSelected, trigger }: ReturnType<t
   useScrollLock(Boolean(project))
   const dragY = useMotionValue(0)
   const dragControls = useDragControls()
+  useEffect(() => {
+    if (still) scroller.current?.querySelectorAll('video').forEach(video => video.pause())
+  }, [still, project])
   const overlayOpacity = useTransform(dragY, v => {
     const h = panel.current?.offsetHeight || (typeof window !== 'undefined' ? window.innerHeight : 700)
     return Math.max(0, Math.min(1, 1 - v / Math.max(320, h)))
   })
   const index = project ? portfolioProjects.indexOf(project) : -1
   const story = project ? sampleCaseStudies[project.id] : null
+  const shipped = project?.id === 'harmonia' || project?.id === 'layacut'
 
   useLayoutEffect(() => {
     if (project && !wasOpen.current) {
@@ -324,24 +328,24 @@ function ProjectDrawer({ selected: project, setSelected, trigger }: ReturnType<t
         {project && story && (
           <div ref={scroller} tabIndex={-1} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-8 pb-[calc(3rem+env(safe-area-inset-bottom))] outline-none sm:px-8">
             <article className="mx-auto max-w-[960px]">
-              <p className="type-meta mb-4">{project.category} · Sample case study</p>
+              <p className="type-meta mb-4">{project.category} · {shipped ? 'Product overview' : 'Sample case study'}</p>
               <SheetTitle className="text-[clamp(2rem,5vw,3.5rem)] leading-[1.05] font-bold tracking-[-0.04em] text-ink">{project.name}</SheetTitle>
               <SheetDescription className="type-body mt-4 max-w-[60ch]">{project.description}</SheetDescription>
-              <p className="mt-5 inline-block rounded-full bg-studio px-3 py-1.5 text-[13px] text-ink-2">Sample narrative · final project details to follow</p>
+              {!shipped && <p className="mt-5 inline-block rounded-full bg-studio px-3 py-1.5 text-[13px] text-ink-2">Sample narrative · final project details to follow</p>}
 
-              <dl className="my-8 grid grid-cols-2 gap-6 border-y border-hairline py-6 sm:grid-cols-4">
+              <dl className={`my-8 grid grid-cols-2 gap-6 border-y border-hairline py-6 ${shipped ? 'sm:grid-cols-3' : 'sm:grid-cols-4'}`}>
                 {[
-                  ['Role', 'UI/UX designer'],
-                  ['Timeline', '6 weeks (sample)'],
+                  ['Role', shipped ? 'Design & development' : 'UI/UX designer'],
+                  ...(!shipped ? [['Timeline', '6 weeks (sample)']] : []),
                   ['Platform', project.platform ?? (project.previewMode === 'mobile' ? 'Mobile app' : 'Web')],
-                  ['Deliverables', 'Flows, UI & prototype'],
+                  ['Deliverables', shipped ? 'Desktop application' : 'Flows, UI & prototype'],
                 ].map(([label, value]) => <div key={label}><dt className="type-meta">{label}</dt><dd className="mt-1 text-[14px] font-semibold">{value}</dd></div>)}
               </dl>
 
-              <figure className="rounded-[24px] p-5 sm:p-10" style={{ background: project.id === 'm3ta' ? '#e4ecea' : `var(--pastel-${TINTS[index % TINTS.length]})` }}>
+              <figure className="rounded-[24px] p-6 sm:p-10" style={{ background: project.id === 'm3ta' ? 'var(--pastel-sage)' : `var(--pastel-${TINTS[index % TINTS.length]})` }}>
                 <div className={`mx-auto overflow-hidden rounded-[12px] shadow-lg ${project.previewMode === 'mobile' ? 'aspect-[430/932] w-full max-w-[260px]' : 'aspect-[16/10] w-full'}`}>
                   {project.video ? (
-                    <video key={project.id} controls playsInline muted autoPlay loop preload="metadata" poster={project.video.poster ?? project.preview} aria-label={`${project.name} promo video`} className="size-full bg-black object-cover object-top">
+                    <video key={project.id} controls playsInline muted autoPlay={!still} loop={!still} preload="metadata" poster={project.video.poster ?? project.preview} aria-label={`${project.name} promo video`} className="size-full bg-black object-cover object-top">
                       {project.video.webm && <source src={project.video.webm} type="video/webm" />}
                       <source src={project.video.src} type="video/mp4" />
                     </video>
@@ -352,6 +356,7 @@ function ProjectDrawer({ selected: project, setSelected, trigger }: ReturnType<t
                 <figcaption className="mt-5 text-center text-[13px] text-ink-2">{project.previewCaption ?? `${project.name} · Interface design`}</figcaption>
               </figure>
 
+              {!shipped && <>
               <div className="mt-12 grid gap-10 sm:grid-cols-2">
                 <section><h3 className="type-h3">The challenge</h3><p className="type-body mt-4">{story.challenge}</p></section>
                 <section><h3 className="type-h3">The goal</h3><p className="type-body mt-4">{story.goal}</p></section>
@@ -361,6 +366,8 @@ function ProjectDrawer({ selected: project, setSelected, trigger }: ReturnType<t
                 <ol className="mt-5 grid gap-4 sm:grid-cols-3">{story.decisions.map((decision, i) => <li key={decision} className="rounded-[20px] bg-studio p-6"><span className="type-meta">0{i + 1}</span><p className="mt-4 text-[15px] leading-relaxed">{decision}</p></li>)}</ol>
               </section>
               <section className="mt-10 rounded-[24px] bg-studio p-6 sm:p-8"><h3 className="type-h3">Proposed outcome</h3><p className="type-body mt-4 max-w-[65ch]">{story.outcome}</p></section>
+
+              </>}
 
               {project.gallery && (
                 <section className="mt-12" aria-label={`${project.name} detail screenshots`}>

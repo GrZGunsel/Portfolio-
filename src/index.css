@@ -36,7 +36,6 @@
   --tile: #272729;
 
   /* Clay world ground: lavender sampled from the browser block he sits on */
-  --mist: #efebf8;
   /* Statement pills only (Kshitiz picked these, 2026-12-10); the -ink shades colour each clay icon. */
   --pill-pink: #e5358a;
   --pill-lime: #b6e35c;
@@ -82,7 +81,6 @@
   --color-focus: var(--focus);
   --color-brand-on-dark: var(--brand-on-dark);
   --color-tile: var(--tile);
-  --color-mist: var(--mist);
   --color-pill-pink: var(--pill-pink);
   --color-pill-lime: var(--pill-lime);
   --color-pill-lime-ink: var(--pill-lime-ink);
@@ -122,8 +120,8 @@
   --radius-3xl: 9999px;
   --radius-4xl: 9999px;
 
-  /* Apple type uses 300/400/600/700 only; 500 is deliberately absent */
-  --font-weight-medium: 400;
+  /* Shared medium weight for metadata and controls. */
+  --font-weight-medium: 500;
 
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
@@ -445,20 +443,6 @@
   height: 100dvh;
 }
 
-/* Music player: a springy entrance, drifting bubbles and a record that pauses with the track. */
-@media (prefers-reduced-motion: no-preference) {
-  .music-player-enter { animation: music-player-pop 550ms cubic-bezier(0.22, 1, 0.36, 1) both; transform-origin: bottom right; }
-  .music-record { animation: music-record-spin 12s linear infinite; }
-  .music-bubble { animation: music-bubble-rise 3.5s ease-in-out both; }
-  .music-bubble-loop { animation-iteration-count: infinite; }
-}
-@keyframes music-player-pop {
-  0% { transform: translateY(12px) scale(0.88); opacity: 0; }
-  60% { transform: translateY(-3px) scale(1.025); opacity: 1; }
-  100% { transform: translateY(0) scale(1); opacity: 1; }
-}
-@keyframes music-record-spin { to { transform: rotate(360deg); } }
-
 /* Clay statement icons keep moving while their section is visible. */
 @media (prefers-reduced-motion: no-preference) {
   .clay-icon-idle {
@@ -471,12 +455,6 @@
   50% { transform: translateY(-0.025em) rotate(3deg); }
   75% { transform: translateY(0.04em) rotate(-1deg); }
 }
-@keyframes music-bubble-rise {
-  0% { transform: translateY(18px) scale(0.6); opacity: 0; }
-  30% { opacity: 0.8; }
-  100% { transform: translateY(-36px) scale(1.15); opacity: 0; }
-}
-
 /* ───────────── Liquid glass (nav bar, menu and contact popovers) ─────────────
    A translucent, saturated blur with light caught on the rim: a bright top edge, a soft inner glow, and a specular
    sheen that follows the pointer (--gx/--gy, set in lib/pressFeel). Unlayered so it beats the popover's defaults. */
@@ -502,6 +480,45 @@
 .nav-tuck > div > .liquid-glass {
   -webkit-backdrop-filter: blur(10px) saturate(135%);
   backdrop-filter: blur(10px) saturate(135%);
+}
+
+/* Contact glass reuses the event-driven pointer highlight; no idle animation loop. */
+.contact-glass-ground::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 28px;
+  background: radial-gradient(ellipse at 85% 15%, var(--pastel-sky), transparent 65%),
+    radial-gradient(ellipse at 10% 90%, var(--pastel-sage), var(--studio) 75%);
+}
+.liquid-glass.contact-glass {
+  --glass-tint: rgb(255 255 255 / 0.54);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  backdrop-filter: blur(16px) saturate(140%);
+  box-shadow: inset 0 1px 0 #fff, inset 0 0 0 1px rgb(255 255 255 / 0.7),
+    0 0 0 1px rgb(29 29 31 / 0.06), 0 16px 40px -24px rgb(30 60 80 / 0.28);
+}
+.contact-glass-action {
+  transition: background-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
+}
+.contact-glass-action:focus-visible,
+.contact-glass-action[data-pressed] {
+  background-color: rgb(255 255 255 / 0.75);
+  box-shadow: inset 0 1px 0 #fff, 0 2px 8px rgb(29 29 31 / 0.06);
+}
+@media (hover: hover) and (pointer: fine) {
+  .contact-glass-action:hover { background-color: rgb(255 255 255 / 0.6); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .contact-glass-action { transition: none; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .liquid-glass.contact-glass {
+    --glass-tint: var(--canvas);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 }
 /* Specular sheen: a soft light that sits where the pointer is (top-left until it moves). */
 .liquid-glass::before {
@@ -580,4 +597,20 @@
     0%, 60%, 100% { transform: translateY(0); opacity: 0.4; }
     30% { transform: translateY(-3px); opacity: 1; }
   }
+}
+
+/* Persistent Spotify iframe: animate the shell without unmounting playback. */
+.persistent-music-panel[data-state] {
+  animation: none;
+  transition: opacity 150ms var(--ease-out), transform 150ms var(--ease-out), visibility 0s;
+}
+.persistent-music-panel[data-state="open"] { opacity: 1; visibility: visible; transform: none; }
+.persistent-music-panel[data-state="closed"] {
+  opacity: 0;
+  visibility: hidden;
+  transform: translate3d(0, 6px, 0) scale(.98);
+  transition: opacity 150ms var(--ease-out), transform 150ms var(--ease-out), visibility 0s linear 150ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  .persistent-music-panel[data-state] { transition: none; transform: none; }
 }

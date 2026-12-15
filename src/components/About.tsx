@@ -111,7 +111,7 @@ const LIFE_NOTES: readonly StudioNoteItem[] = [
     icon: GraduationCap,
     title: 'Pass it on.',
     meta: 'PCPS & Techspire College',
-    body: 'Teaching UI/UX, from the first wireframe to a thoughtful interface.',
+    body: 'Taught UI/UX at PCPS and Techspire, from the first wireframe to a thoughtful interface.',
     color: 'orange',
     tilt: 1.2,
     stamp: 'star',
@@ -130,7 +130,7 @@ const LIFE_NOTES: readonly StudioNoteItem[] = [
     icon: MapPin,
     title: 'Home base',
     meta: person.handle,
-    body: `${person.location}. Designing since 2021, with a camera never too far away.`,
+    body: `${person.location}. Designing since 2020, with a camera never too far away.`,
     color: 'yellow',
     tilt: 0.9,
     stamp: 'smile',
@@ -183,18 +183,17 @@ export default function About() {
       <StudioBoard />
 
       <div className="wrap">
-        <dl className="mt-20 grid gap-y-8 border-t border-hairline pt-8 sm:grid-cols-2 lg:mt-24 lg:grid-cols-4 lg:gap-x-8">
+        <dl className="mt-12 grid grid-cols-2 overflow-hidden rounded-[22px] border border-black/[0.06] bg-studio/60 lg:mt-16 lg:grid-cols-4">
           {[
-            ['Designing since', '2021'],
-            ['Based in', person.location],
-            ['Foundation', teaching.computing],
-            ['Handle', person.handle],
-          ].map(([k, v]) => (
-            <div key={k}>
-              <dt className="type-meta">{k}</dt>
-              <dd className="type-body mt-1 font-semibold text-ink tabular-nums">
-                {v}
-              </dd>
+            { label: 'Designing since', value: '2020', detail: 'Design meets development', icon: Layers },
+            { label: 'Home base', value: person.location, detail: 'Nepal · UTC+5:45', icon: MapPin },
+            { label: 'Foundation', value: 'Computing', detail: 'London Metropolitan University', icon: GraduationCap },
+            { label: 'Off the clock', value: person.handle, detail: 'Camera out. Game on.', icon: Gamepad2 },
+          ].map(({ label, value, detail, icon: Icon }, index) => (
+            <div key={label} className={`min-w-0 px-5 py-5 sm:px-6 sm:py-6 ${index > 1 ? 'border-t border-black/[0.06] lg:border-t-0' : ''} ${index % 2 ? 'border-l border-black/[0.06]' : ''} ${index === 2 ? 'lg:border-l lg:border-black/[0.06]' : ''}`}>
+              <dt className="flex items-center gap-2 text-[13px] font-medium text-ink-3"><Icon size={13} strokeWidth={1.6} aria-hidden="true" />{label}</dt>
+              <dd className="mt-3 text-[clamp(1rem,1.7vw,1.375rem)] font-semibold leading-tight tracking-[-0.03em] text-ink">{value}</dd>
+              <dd className="mt-1.5 text-[13px] leading-relaxed text-ink-3">{detail}</dd>
             </div>
           ))}
         </dl>
@@ -324,7 +323,7 @@ function StudioBoard() {
           </Land>
 
           {/* Centre: portrait, intro, prints */}
-          <div className="order-1 flex flex-col items-center text-center lg:order-2">
+          <div id="photography" tabIndex={-1} aria-label="Photography and life outside work" className="order-1 flex scroll-mt-24 flex-col items-center text-center outline-none lg:order-2">
             <div className="relative w-full max-w-[230px]">
               <Land from={{ y: 70, rotate: -7, scale: 0.9 }}>
               <div className="relative rotate-[-1deg] rounded-[4px] bg-white p-2.5 pb-6 shadow-[0_1px_3px_rgb(0_0_0/0.1),0_14px_32px_-16px_rgb(0_0_0/0.3)]">
@@ -456,7 +455,7 @@ function StudioBoard() {
                     aria-label={`${STAMPS[kind].label} stamp`}
                     aria-pressed={stampKind === kind}
                     onClick={() => setStampKind(kind)}
-                    className={`grid size-10 place-items-center rounded-[10px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus ${stampKind === kind ? 'bg-black/[0.06]' : 'hover:bg-black/[0.04]'}`}
+                    className={`grid size-11 place-items-center rounded-[10px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus ${stampKind === kind ? 'bg-black/[0.06]' : 'hover:bg-black/[0.04]'}`}
                   >
                     <StampBadge kind={kind} still size="sm" />
                   </button>
@@ -489,7 +488,7 @@ function ToolButton({ label, active, onClick, children }: { label: string; activ
       title={label}
       aria-pressed={active}
       onClick={onClick}
-      className={`grid size-10 place-items-center rounded-[10px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus ${
+      className={`grid size-11 place-items-center rounded-[10px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus ${
         active ? 'bg-[#0d99ff] text-white' : 'text-ink/75 hover:bg-black/[0.05]'
       }`}
     >
@@ -641,6 +640,8 @@ function StickyNote({
 
   return (
     <div
+      role={isDesktop ? 'group' : undefined}
+      aria-roledescription={isDesktop ? 'movable note' : undefined}
       tabIndex={isDesktop ? 0 : undefined}
       aria-label={isDesktop ? `${label}. Drag or use arrow keys to move; press 0 to reset.` : undefined}
       onPointerDown={onPointerDown}
@@ -667,7 +668,7 @@ function StickyNote({
           ? 'none'
           : 'transform 220ms cubic-bezier(0.23, 1, 0.32, 1), box-shadow 220ms cubic-bezier(0.23, 1, 0.32, 1)',
       }}
-      className={`relative rounded-[4px] p-4 text-left outline-none ${
+      className={`relative rounded-[4px] p-4 text-left outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus ${
         draggable ? (dragging ? 'cursor-grabbing select-none' : 'cursor-grab select-none') : ''
       }`}
     >

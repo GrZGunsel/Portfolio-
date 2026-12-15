@@ -11,6 +11,7 @@ import Contact from './components/Contact'
 import PageScrollbar from './components/PageScrollbar'
 import PortfolioMusic from './components/PortfolioMusic'
 import Nav from './components/Nav'
+import { usePortfolioAudio } from './lib/usePortfolioAudio'
 import PortfolioChatLauncher from './components/PortfolioChatLauncher'
 
 type Phase = 'intro' | 'docking' | 'done'
@@ -64,6 +65,7 @@ const NAV_TUCK_DELTA = 8 // ignore tiny jitters
 
 export default function App() {
   const [phase, setPhase] = useState<Phase>(startPhase)
+  const music = usePortfolioAudio(phase)
   const [scrolled, setScrolled] = useState(() => window.scrollY > NAV_REVEAL_Y)
   const [tucked, setTucked] = useState(false)
   const [contactOpen, setContactOpen] = useState(false)
@@ -135,6 +137,7 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion="user">
+      <audio ref={music.audio} src="/assets/opening-momentum.m4a" preload="none" {...music.audioEvents} />
       <LayoutGroup>
         {phase === 'done' && (
           <a
@@ -169,11 +172,11 @@ export default function App() {
         <PageScrollbar />
         {phase === 'done' && (
           <div className="fixed right-[max(1.25rem,env(safe-area-inset-right))] bottom-[max(1.25rem,env(safe-area-inset-bottom))] z-40 flex items-center gap-2 md:flex-col">
-            <PortfolioMusic />
+            <PortfolioMusic music={music} />
             <PortfolioChatLauncher />
           </div>
         )}
-        {phase !== 'done' && <IntroCurtain docked={docked} onDock={() => setPhase('docking')} onDone={() => setPhase('done')} />}
+        {phase !== 'done' && <IntroCurtain soundOn={music.playing && !music.muted && music.volume > 0} onToggleSound={() => { if (music.muted) music.toggleMute(); else music.toggle(true) }} docked={docked} onDock={() => setPhase('docking')} onDone={() => setPhase('done')} />}
       </LayoutGroup>
     </MotionConfig>
   )

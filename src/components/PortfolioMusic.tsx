@@ -1,126 +1,110 @@
-import { useRef, useState } from 'react'
-import { Pause, Play, RotateCcw, Square, Volume2, VolumeX, X } from 'lucide-react'
+import { useEffect, useId, useMemo, useRef, type FormEvent } from 'react'
+import { ArrowLeft, ArrowUpRight, LoaderCircle, Music2, Play, Search, X } from 'lucide-react'
 import { useContainWheel } from '@/lib/useContainWheel'
+import { parseSpotifyContent } from '@/lib/spotify'
+import { useMusicStore } from '@/stores/musicStore'
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover'
+import type { PortfolioAudio } from '@/lib/usePortfolioAudio'
 
-const time = (value: number) => `${Math.floor(value / 60)}:${String(Math.floor(value % 60)).padStart(2, '0')}`
+function VinylRecord() {
+  return (
+    <div aria-hidden="true" className="relative mx-auto grid h-[178px] w-[240px] place-items-center">
+      <span className="absolute size-[170px] rounded-full bg-[#e2e8d8]" />
+      <div className="relative grid size-[150px] -rotate-12 place-items-center rounded-full shadow-[0_14px_24px_-8px_#28312260,inset_0_0_0_1px_#ffffff20]" style={{ background: 'repeating-radial-gradient(circle at center,#282c29 0px,#282c29 1px,#181c19 2px,#252a26 3px)' }}>
+        <div className="absolute inset-0 rounded-full bg-[conic-gradient(from_30deg,transparent,#ffffff16,transparent_35%,#ffffff08,transparent_70%)]" />
+        <div className="relative grid size-[64px] place-items-center rounded-full bg-[#c7d2b4] ring-[4px] ring-[#181c19]">
+          <span className="absolute top-3 text-[6px] font-semibold tracking-[0.18em] text-[#526145]">SLOW DOWN</span>
+          <span className="size-2 rounded-full bg-[#242c20] ring-2 ring-white/40" />
+          <span className="absolute bottom-3 text-[6px] tracking-[0.15em] text-[#526145]">SIDE A / 01</span>
+        </div>
+      </div>
+      <div className="absolute top-1 right-7 h-[109px] w-[5px] origin-top rotate-[22deg] rounded-full bg-[#929b86] shadow-sm"><span className="absolute -top-1 -left-1.5 size-[17px] rounded-full border-[5px] border-[#aeb79e] bg-[#748166]" /><span className="absolute -bottom-1 -left-1 h-6 w-3 rounded-[3px] bg-[#56634b]" /></div>
+    </div>
+  )
+}
 
-export default function PortfolioMusic() {
-  const audio = useRef<HTMLAudioElement>(null)
+export default function PortfolioMusic({ music }: { music: PortfolioAudio }) {
+  const id = useId()
   const contentRef = useRef<HTMLDivElement>(null)
-  const [open, setOpen] = useState(false)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const searchInput = useRef<HTMLInputElement>(null)
+  const { open, hasOpened, view, query, selectionUrl, selectedTrack, results, status, error, frameReady, setOpen, setView, setQuery, select, search, frameLoaded } = useMusicStore()
+  const selected = useMemo(() => parseSpotifyContent(selectionUrl ?? ''), [selectionUrl])
   useContainWheel(contentRef, open)
-  const [playing, setPlaying] = useState(false)
-  const [failed, setFailed] = useState(false)
-  const [volume, setVolume] = useState(0.25)
-  const [muted, setMuted] = useState(false)
-  const [position, setPosition] = useState(0)
-  const [duration, setDuration] = useState(64)
 
-  async function toggleMusic() {
-    const track = audio.current
-    if (!track) return
-    if (!track.paused) { track.pause(); return }
-    setFailed(false)
-    if (track.error) track.load()
-    track.volume = volume
-    track.muted = muted
-    try { await track.play() } catch (error) {
-      if (!(error instanceof DOMException && error.name === 'AbortError')) setFailed(true)
-    }
+  useEffect(() => {
+    if (!open) return
+    const frame = requestAnimationFrame(() => (view === 'search' ? searchInput.current : contentRef.current)?.focus({ preventScroll: true }))
+    return () => cancelAnimationFrame(frame)
+  }, [open, view])
+
+  function changeOpen(next: boolean) {
+    if (next && music.playing) music.stop()
+    setOpen(next)
   }
-
-  function stopMusic() {
-    const track = audio.current
-    if (!track) return
-    track.pause()
-    track.currentTime = 0
-    setPosition(0)
+  function close() {
+    setOpen(false)
+    triggerRef.current?.focus()
+  }
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    void search()
   }
 
   return (
-    <>
-      <audio ref={audio} src="/assets/still-hours.m4a" preload="none" loop
-        onPlay={() => { setPlaying(true); setFailed(false) }}
-        onPause={() => setPlaying(false)}
-        onTimeUpdate={event => setPosition(event.currentTarget.currentTime)}
-        onLoadedMetadata={event => {
-          const length = event.currentTarget.duration
-          if (Number.isFinite(length)) setDuration(length)
-        }}
-        onError={() => { setPlaying(false); setFailed(true) }} />
-      <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger asChild>
-          <button type="button" aria-label="Open music player" title="Music player" className="portfolio-launcher">
-            <img src="/assets/music-clay-icon.png" width={32} height={32} alt="" draggable={false} />
-            {playing && <span aria-hidden="true" className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-[#66917b] ring-1 ring-white" />}
-          </button>
-        </PopoverTrigger>
-        <PopoverContent ref={contentRef} side="top" align="end" sideOffset={14} collisionPadding={16} aria-label="Music player"
-          className="max-h-[var(--radix-popover-content-available-height)] w-[min(320px,calc(100vw-32px))] gap-0 overflow-y-auto overscroll-contain rounded-[28px] bg-[#faf9f5] p-0 text-[#292b28] shadow-[0_24px_80px_-20px_#20251d35] ring-1 ring-black/[0.06] [scrollbar-width:thin] motion-reduce:animate-none">
-          <div className="music-player-enter relative overflow-hidden rounded-[28px] p-6">
-            <div className="relative z-10 flex items-center justify-between">
-              <span className="text-[13px] font-semibold tracking-[0.04em] text-[#5a6054] uppercase">Background calm</span>
-              <button type="button" onClick={() => setOpen(false)} aria-label="Close music player" className="-mr-2 grid size-11 place-items-center rounded-full text-[#5a6054] hover:bg-black/5"><X size={18} aria-hidden="true" /></button>
-            </div>
-
-            <div aria-hidden="true" className="relative mx-auto mt-5 mb-6 grid h-[186px] place-items-center">
-              {[0, 1, 2, 3, 4].map(i => <span key={i} className={`music-bubble pointer-events-none absolute rounded-full border border-[#b6c8b1]/40 bg-[#dce7d6]/35 ${playing ? 'music-bubble-loop' : ''}`}
-                style={{ width: [34, 18, 46, 24, 13][i], height: [34, 18, 46, 24, 13][i], left: `${[4, 88, 76, 10, 52][i]}%`, bottom: `${[10, 18, 68, 80, 90][i]}%`, animationDelay: `${i * 0.3}s` }} />)}
-              <div className="absolute size-[186px] rounded-full bg-[#e6eadd]/70" />
-              <div className="music-record relative grid size-[164px] place-items-center rounded-full shadow-[0_12px_25px_-8px_#171d1a60,inset_0_0_0_1px_#ffffff15]"
-                style={{ animationPlayState: playing ? 'running' : 'paused', background: 'repeating-radial-gradient(circle at center,#272b29 0px,#272b29 1px,#191d1b 2px,#242826 3px)' }}>
-                <div className="absolute inset-0 rounded-full bg-[conic-gradient(from_30deg,transparent,#ffffff12,transparent_35%,#ffffff0a,transparent_70%)]" />
-                <div className="relative grid size-[62px] place-items-center rounded-full bg-[#c5d0ae] ring-[5px] ring-[#111512]">
-                  <span className="absolute top-2.5 text-[6px] font-semibold tracking-[0.2em] text-[#4e5b40]">STILL HOURS</span>
-                  <span className="size-2 rounded-full bg-[#161d16] ring-2 ring-white/50" />
-                  <span className="absolute bottom-2 text-[6px] tracking-[0.15em] text-[#4e5b40]">SIDE A · 01</span>
-                </div>
-              </div>
-              <div className="absolute top-1 right-7 h-[105px] w-1.5 origin-top rounded-full bg-[#929b85] shadow-sm transition-transform duration-700 motion-reduce:transition-none"
-                style={{ transform: `rotate(${playing ? 24 : -12}deg)` }}>
-                <span className="absolute -top-1 -left-1.5 size-[18px] rounded-full border-[5px] border-[#aeb79e] bg-[#748166]" />
-                <span className="absolute -bottom-1 -left-1 h-6 w-3.5 rounded-[3px] bg-[#56634b]" />
-              </div>
-            </div>
-
-            <div className="relative text-center">
-              <h2 className="text-[21px] font-semibold tracking-[-0.035em]">Still Hours</h2>
-              <p className="mt-1 text-[13px] text-[#5a6054]">Warm ambient · an original studio loop</p>
-            </div>
-            <div className="relative mt-5">
-              <input type="range" min={0} max={duration} step={0.1} value={position} aria-label="Track position"
-                onChange={event => {
-                  const next = Number(event.target.value)
-                  if (audio.current?.readyState) { audio.current.currentTime = next; setPosition(next) }
-                }} className="h-10 w-full cursor-pointer accent-[#667653]" />
-              <div className="flex justify-between text-[13px] text-[#5a6054] tabular-nums"><span>{time(position)}</span><span>{time(duration)} · loop</span></div>
-            </div>
-            <div className="relative mt-4 flex items-center justify-center gap-5">
-              <button type="button" aria-label="Restart track" onClick={() => { if (audio.current) audio.current.currentTime = 0; setPosition(0) }} className="grid size-11 place-items-center rounded-full text-[#5a6054] hover:bg-black/5"><RotateCcw size={17} aria-hidden="true" /></button>
-              <button type="button" onClick={() => void toggleMusic()} aria-label={failed ? 'Retry music' : playing ? 'Pause music' : 'Play music'}
-                className="grid size-14 place-items-center rounded-full bg-[#394632] text-white shadow-[0_5px_14px_-5px_#39463270] transition-transform hover:scale-105 active:scale-95 motion-reduce:transform-none">
-                {playing ? <Pause size={21} fill="currentColor" aria-hidden="true" /> : <Play size={21} fill="currentColor" className="ml-0.5" aria-hidden="true" />}
-              </button>
-              <button type="button" aria-label="Stop music" onClick={stopMusic} className="grid size-11 place-items-center rounded-full text-[#5a6054] hover:bg-black/5"><Square size={15} fill="currentColor" aria-hidden="true" /></button>
-            </div>
-            <div className="relative mt-5 flex items-center gap-2 border-t border-black/[0.06] pt-3">
-              <button type="button" aria-label={muted ? 'Unmute music' : 'Mute music'} aria-pressed={muted}
-                onClick={() => { const next = !muted; setMuted(next); if (audio.current) audio.current.muted = next }} className="grid size-11 shrink-0 place-items-center rounded-full text-[#5a6054] hover:bg-black/5">
-                {muted || volume === 0 ? <VolumeX size={17} aria-hidden="true" /> : <Volume2 size={17} aria-hidden="true" />}
-              </button>
-              <input type="range" min={0} max={1} step={0.01} value={volume} aria-label="Music volume" onChange={event => {
-                const next = Number(event.target.value); setVolume(next); setMuted(false)
-                if (audio.current) { audio.current.volume = next; audio.current.muted = false }
-              }} className="h-10 min-w-0 flex-1 cursor-pointer accent-[#667653]" />
-              <span className="w-10 text-right text-[13px] text-[#5a6054] tabular-nums">{muted ? 0 : Math.round(volume * 100)}%</span>
-            </div>
-            <p role="status" aria-live="polite" className="relative mt-2 min-h-5 text-center text-[13px] text-[#5a6054]">
-              {failed ? 'Couldn’t play the track. Tap play to retry.' : playing ? 'Take your time. Stay a while.' : 'Press play, settle in.'}
-            </p>
+    <Popover open={open} onOpenChange={changeOpen}>
+      <PopoverTrigger asChild>
+        <button ref={triggerRef} data-music-control type="button" aria-label="Open music player" title="Music player" className="portfolio-launcher">
+          <img src="/assets/music-clay-icon.png" width={32} height={32} alt="" draggable={false} />
+        </button>
+      </PopoverTrigger>
+      {/* The portal AND content stay mounted after the first opening. Hiding the
+          panel never destroys or reloads the Spotify iframe. */}
+      <PopoverContent forceMount={hasOpened ? true : undefined} ref={contentRef} side="top" align="end" sideOffset={14} collisionPadding={8} aria-label="Music player" aria-hidden={!open} inert={!open} data-music-control
+        tabIndex={-1} onOpenAutoFocus={event => { event.preventDefault(); (view === 'search' ? searchInput.current : contentRef.current)?.focus({ preventScroll: true }) }} onEscapeKeyDown={() => triggerRef.current?.focus()}
+        className="persistent-music-panel max-h-[var(--radix-popover-content-available-height)] w-[min(360px,calc(100vw-16px))] gap-0 overflow-y-auto overscroll-contain rounded-[28px] border border-[#e2e5db] bg-[#faf9f5] p-3 text-[#292f27] shadow-[0_20px_70px_-16px_#192a2350] ring-0 [scrollbar-width:thin] data-[state=closed]:pointer-events-none  sm:p-5">
+        <div className="flex items-center justify-between gap-3 px-1">
+          <div className="flex min-w-0 flex-1 items-center gap-2.5">
+            {view === 'search' && <button type="button" onClick={() => setView('player')} aria-label="Back to player" className="grid size-11 place-items-center rounded-full hover:bg-black/5"><ArrowLeft size={15} aria-hidden="true" /></button>}
+            <h2 className="type-title text-ink">{view === 'search' ? 'Find your soundtrack' : 'The listening room'}</h2>
           </div>
-        </PopoverContent>
-      </Popover>
-    </>
+          <div className="flex shrink-0 items-center gap-1">
+            {view === 'player' && <button type="button" onClick={() => setView('search')} aria-label="Search Spotify songs" className="grid size-11 place-items-center rounded-full text-[#697160] hover:bg-black/5"><Search size={16} aria-hidden="true" /></button>}
+            <button type="button" onClick={close} aria-label="Close player panel, keep music playing" className="grid size-11 place-items-center rounded-full text-[#697160] hover:bg-black/5"><X size={17} aria-hidden="true" /></button>
+          </div>
+        </div>
+
+        <div className={view === 'player' ? 'block' : 'hidden'}>
+          <VinylRecord />
+          <div className="px-2 text-center"><h3 className="text-[22px] leading-tight font-semibold tracking-[-0.04em]">{selectedTrack?.name ?? (selected ? 'Your Spotify pick.' : 'A little background calm.')}</h3><p className="mt-2 text-[13px] leading-relaxed text-[#697160]">{selectedTrack?.artists ?? 'Good music. A little room to explore.'}</p></div>
+          <button type="button" onClick={() => setView('search')} className="mx-auto mt-5 mb-2 flex min-h-11 items-center gap-2 rounded-full bg-[#394632] px-5 text-[13px] font-semibold text-white transition-colors hover:bg-[#293523] focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-focus"><Search size={14} aria-hidden="true" />{selected ? 'Find another song' : 'Find a song'}</button>
+        </div>
+
+        <div className={view === 'search' ? 'mt-4 block' : 'hidden'}>
+          <form onSubmit={submit} role="search" aria-label="Search Spotify">
+            <label htmlFor={`${id}-search`} className="sr-only">Song, artist, or Spotify link</label>
+            <div className="flex items-center gap-2 rounded-xl border border-[#dfe3d7] bg-white py-1 pr-1 pl-3 focus-within:border-[#7f9472] focus-within:ring-2 focus-within:ring-[#7f9472]/10"><Search size={14} className="shrink-0 text-[#697160]" aria-hidden="true" /><input ref={searchInput} id={`${id}-search`} value={query} onChange={event => setQuery(event.target.value)} type="search" maxLength={2048} placeholder="Song, artist, or Spotify link" autoComplete="off" className="h-11 min-w-0 flex-1 bg-transparent text-[16px] outline-none placeholder:text-ink-3" /><button type="submit" aria-label="Search or load Spotify link" disabled={status === 'searching'} className="grid size-11 shrink-0 place-items-center rounded-lg bg-[#394632] text-white disabled:opacity-50">{status === 'searching' ? <LoaderCircle size={15} className="animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <ArrowUpRight size={16} aria-hidden="true" />}</button></div>
+          </form>
+          <p role="status" aria-live="polite" className="mt-3 px-1 text-[13px] leading-relaxed text-[#697160]">{status === 'searching' ? 'Searching Spotify…' : status === 'error' ? error : status === 'results' && !results.length ? 'No songs found. Try another title or artist.' : 'Search by song or artist. Spotify links work here, too.'}</p>
+          {results.length > 0 && <ul aria-label="Spotify song results" className="mt-3 max-h-60 space-y-1 overflow-y-auto overscroll-contain">
+            {results.map(track => <li key={track.id}><button type="button" aria-label={`Load ${track.name} by ${track.artists} in Spotify`} onClick={() => select(track.url, track)} className={`flex min-h-14 w-full items-center gap-3 rounded-xl px-2 py-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-focus ${selected?.id === track.id ? 'bg-[#e8edde]' : 'hover:bg-[#eeefe8]'}`}>
+              {track.image ? <img src={track.image} alt="" width={38} height={38} className="size-[38px] shrink-0 rounded object-contain" loading="lazy" /> : <span className="grid size-[38px] shrink-0 place-items-center rounded bg-[#e5e9df]"><Music2 size={15} aria-hidden="true" /></span>}
+              <span className="min-w-0 flex-1"><span className="block truncate text-[13px] font-semibold">{track.name}</span><span className="mt-0.5 block truncate text-[13px] text-[#697160]">{track.artists}</span></span><Play size={13} className="shrink-0 text-[#697160]" aria-hidden="true" />
+            </button></li>)}
+          </ul>}
+        </div>
+
+        {/* Only changing the song changes this key. Open/close and search-view
+            transitions never remount the playback element. */}
+        {selected && <div className="relative mt-5 min-h-[152px] overflow-hidden rounded-xl bg-[#121212]">
+          {!frameReady && <div role="status" className="absolute inset-0 flex items-center justify-center gap-2 text-[13px] text-white/70"><LoaderCircle size={15} className="animate-spin motion-reduce:animate-none" aria-hidden="true" />Loading Spotify…</div>}
+          <iframe key={selected.embedUrl} src={selected.embedUrl} title="Spotify playback controls" width="100%" height="152" style={{ border: 0, position: 'relative', display: 'block' }} allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" allowFullScreen onLoad={frameLoaded} />
+        </div>}
+        <div className="mt-4 flex items-center justify-between gap-3 border-t border-[#e3e6dc] px-1 pt-3 text-[13px] text-ink-3">
+          <span className="flex items-center gap-1.5"><span aria-hidden="true" className="size-1.5 rounded-full bg-[#1db954]" />Spotify</span>
+          {selected ? <a href={selected.url} target="_blank" rel="noreferrer" className="flex min-h-11 items-center gap-1 hover:text-[#394632]">Open in Spotify <ArrowUpRight size={10} aria-hidden="true" /></a> : <span>Your music, your pace.</span>}
+        </div>
+      </PopoverContent>
+    </Popover>
   )
 }

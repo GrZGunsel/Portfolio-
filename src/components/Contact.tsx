@@ -1,11 +1,10 @@
-import { useRef, useState } from 'react'
-import { motion, useReducedMotion, useScroll } from 'framer-motion'
-import { useScrub } from '@/lib/useScrub'
-import { Check, Code2, Copy, Instagram, Linkedin, Phone } from 'lucide-react'
+import { useState } from 'react'
+import { ArrowUpRight, Check, Code2, Copy, Instagram, Linkedin, Mail, MapPin, Phone } from 'lucide-react'
 import { contact, person } from '@/data/site'
+import ContactForm from './ContactForm'
 import SectionHead from './SectionHead'
 
-const icon = { size: 18, strokeWidth: 1.75, 'aria-hidden': true } as const
+const icon = { size: 16, strokeWidth: 1.6, 'aria-hidden': true } as const
 
 function CopyEmail() {
   const [copied, setCopied] = useState(false)
@@ -14,106 +13,48 @@ function CopyEmail() {
       await navigator.clipboard.writeText(contact.email)
       setCopied(true)
       window.setTimeout(() => setCopied(false), 1600)
-    } catch {
-      /* clipboard blocked: the mailto link beside it still works */
-    }
+    } catch { setCopied(false) }
   }
-  return (
-    <button
-      type="button"
-      onClick={copy}
-      aria-live="polite"
-      className="press flex h-11 w-[104px] items-center justify-center gap-1.5 rounded-full border border-white/25 text-[14px] text-white hover:border-white/60"
-    >
-      {copied ? <Check {...icon} size={16} /> : <Copy {...icon} size={16} />}
-      {copied ? 'Copied' : 'Copy'}
-    </button>
-  )
+  return <button type="button" onClick={copy} aria-label={copied ? 'Email address copied' : 'Copy email address'} title={copied ? 'Copied' : 'Copy email'} className="contact-glass-action grid size-11 shrink-0 place-items-center rounded-full border border-black/10 bg-white/40 text-ink-2 hover:text-brand focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-focus">{copied ? <Check {...icon} /> : <Copy {...icon} />}</button>
 }
 
 export default function Contact() {
-  const reduce = useReducedMotion() ?? false
-  const footer = useRef<HTMLElement>(null)
-  // The figure rises as the footer comes into view. Contact information stays readable throughout.
-  const { scrollYProgress: p } = useScroll({ target: footer, offset: ['start end', 'end end'] })
-  const figY = useScrub(p, [0.1, 1], [70, 0])
   const year = new Date().getFullYear()
-  const link = 'type-body flex min-h-11 items-center gap-2.5 text-white hover:underline underline-offset-4'
-
   return (
-    <footer ref={footer} id="contact" aria-labelledby="contact-title" className="overflow-hidden bg-black text-white">
-      <div className="wrap section-y grid items-center gap-10 border-t border-white/10 lg:grid-cols-12">
-        <div className="lg:col-span-7">
-          <SectionHead
-            dark
-            id="contact-title"
-            title="Let’s build something calm."
-            lead={`Senior roles, product builds, or a talk for your design students. ${person.location}, UTC+5:45.`}
-          />
-
-          <div className="mt-12 flex flex-wrap items-center gap-3 lg:mt-16">
-            <a
-              href={`mailto:${contact.email}`}
-              className="type-title inline-flex min-h-11 min-w-0 items-center text-white underline decoration-white/30 underline-offset-[6px] [overflow-wrap:anywhere] hover:decoration-white"
-            >
-              {contact.email}
-            </a>
-            <CopyEmail />
+    <footer id="contact" aria-labelledby="contact-title" className="scroll-mt-20 border-t border-black/[0.06] bg-studio text-ink">
+      <div className="wrap section-y">
+        <div className="grid items-center gap-10 lg:grid-cols-[0.9fr_1.1fr] lg:gap-16">
+          <div className="min-w-0">
+            <SectionHead id="contact-title" title="Let’s make something good." lead="A product to design, an idea to build, or a class to inspire. Tell me what you have in mind." />
+            <div className="mt-6 flex flex-wrap gap-2 text-[13px] font-medium text-ink-2">{['Product design', 'Front-end builds', 'UI/UX teaching'].map(item => <span key={item} className="rounded-full border border-black/[0.08] px-3 py-2">{item}</span>)}</div>
+            <div className="contact-glass-ground relative isolate mt-9">
+            <div className="liquid-glass contact-glass space-y-6 rounded-[28px] p-5 sm:p-6">
+              <div>
+                <div className="flex items-center justify-between gap-3">
+                  <p className="text-[16px] text-ink-3">Prefer to write directly?</p>
+                  <CopyEmail />
+                </div>
+                <a href={`mailto:${contact.email}`} className="contact-glass-action mt-2 flex min-h-11 items-center gap-3 rounded-xl text-[20px] leading-snug font-semibold tracking-[-0.025em] text-ink hover:text-brand focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus sm:text-[24px] lg:text-[22px] xl:text-[26px]">
+                  <Mail {...icon} size={24} className="shrink-0 text-brand" />
+                  <span className="min-w-0 [overflow-wrap:anywhere]">{contact.email}</span>
+                </a>
+              </div>
+              <a href={contact.phoneHref} className="contact-glass-action flex min-h-11 max-w-full items-center gap-3 rounded-xl text-[20px] leading-snug font-medium tabular-nums text-ink-2 hover:text-brand focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus sm:text-[22px]">
+                <Phone {...icon} size={24} className="shrink-0" />{contact.phone}<ArrowUpRight size={18} className="shrink-0" aria-hidden="true" />
+              </a>
+              <p className="flex items-start gap-3 text-[17px] leading-relaxed text-ink-2 sm:text-[18px]">
+                <MapPin {...icon} size={24} className="mt-0.5 shrink-0 text-ink-3" /><span>{person.location} · <span className="whitespace-nowrap">UTC+5:45</span></span>
+              </p>
+            </div>
+            </div>
           </div>
-
-          <ul className="mt-8 flex flex-wrap gap-x-8 gap-y-1">
-            <li>
-              <a href={contact.phoneHref} className={`${link} tabular-nums`}>
-                <Phone {...icon} />
-                {contact.phone}
-              </a>
-            </li>
-            <li>
-              <a href={contact.github.href} target="_blank" rel="noreferrer" className={link}>
-                <Code2 {...icon} />
-                {contact.github.handle}
-              </a>
-            </li>
-            <li>
-              <a href={contact.instagram.href} target="_blank" rel="noreferrer" className={link}>
-                <Instagram {...icon} />
-                {contact.instagram.handle}
-              </a>
-            </li>
-            <li>
-              <a href={contact.linkedin.href} target="_blank" rel="noreferrer" className={link}>
-                <Linkedin {...icon} />
-                {contact.linkedin.label}
-              </a>
-            </li>
-          </ul>
+          <ContactForm />
         </div>
-
-        <motion.div
-          className="lg:col-span-5"
-          style={reduce ? undefined : { y: figY }}
-        >
-          <img
-            src="/assets/outro-wave-char.jpg"
-            width={1448}
-            height={1086}
-            alt="Clay figure of Kshitiz waving goodbye"
-            loading="lazy"
-            className="mx-auto block h-auto w-full max-w-[520px] select-none"
-            draggable={false}
-            // The render's near-black ground feathers into true black: a mask, not a blend
-            style={{
-              maskImage: 'radial-gradient(ellipse 58% 62% at 50% 50%, #000 60%, transparent 100%)',
-              WebkitMaskImage: 'radial-gradient(ellipse 58% 62% at 50% 50%, #000 60%, transparent 100%)',
-            }}
-          />
-        </motion.div>
       </div>
-
       <div className="wrap">
-        <div className="type-meta flex flex-wrap justify-between gap-2 border-t border-white/10 pt-6 pb-[calc(2rem+env(safe-area-inset-bottom))] text-white/65">
+        <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-3 border-t border-black/[0.08] pt-6 pb-[calc(6.5rem+env(safe-area-inset-bottom))] text-[13px] text-ink-3 sm:pb-8">
           <p>© {year} {person.name}</p>
-          <p>Built with React, Tailwind and Motion.</p>
+          <ul className="flex flex-wrap items-center gap-5">{[{ ...contact.linkedin, icon: Linkedin }, { ...contact.github, icon: Code2 }, { ...contact.instagram, icon: Instagram }].map(({ label, href, icon: Icon }) => <li key={label}><a href={href} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-1.5 font-medium transition-colors hover:text-brand"><Icon size={13} aria-hidden="true" />{label}<ArrowUpRight size={11} aria-hidden="true" /></a></li>)}</ul>
         </div>
       </div>
     </footer>

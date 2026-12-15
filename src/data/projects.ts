@@ -146,7 +146,7 @@ export const portfolioProjects: PortfolioProject[] = [
     previewMode: 'mobile',
     name: 'M3TA',
     category: 'Fintech',
-    description: 'Accounts, cards, wallets and transfers in a mobile finance interface.',
+    description: 'A mobile crypto wallet interface.',
     fileKey: 'nu65wMiKdUi0FKDwlTZPjJ',
     nodeId: '1:15',
   },
@@ -209,9 +209,9 @@ export const sampleCaseStudies: Record<string, SampleCaseStudy> = {
     outcome: 'A proposed monitoring workspace that connects summary indicators with sector-level reporting.',
   },
   m3ta: {
-    challenge: 'Accounts, wallets, cards and transfers need to feel connected without crowding the mobile home screen.',
-    goal: 'Give users a clear overview of their finances and quick access to common actions.',
-    decisions: ['Make the portfolio balance the main point of orientation.', 'Group send, receive and account details into quick links.', 'Use separate cards for account summaries, membership and tokens.'],
-    outcome: 'A proposed finance dashboard with a clear balance overview and predictable access to everyday actions.',
+    challenge: 'A crypto wallet needs to present balances and common actions without crowding the mobile screen.',
+    goal: 'Give users a clear wallet overview and quick access to common actions.',
+    decisions: ['Make the portfolio balance the main point of orientation.', 'Group send, receive and account details into quick links.', 'Give token balances a clear place in the wallet overview.'],
+    outcome: 'A proposed crypto wallet interface with a clear balance overview and predictable access to common actions.',
   },
 }

@@ -251,18 +251,18 @@ export default function Nav({ docked, introActive, tucked = false, onContactOpen
             </DropdownMenuTrigger>
             <DropdownMenuContent align="center" sideOffset={6} className="w-56 rounded-[18px] p-1.5 shadow-float motion-reduce:animate-none">
               {onReplayIntro && (
-                <DropdownMenuItem onSelect={onReplayIntro} className="min-h-10 gap-2 rounded-[11px] px-2.5 font-medium text-brand focus:text-brand">
+                <DropdownMenuItem onSelect={onReplayIntro} className="min-h-11 gap-2 rounded-[11px] px-2.5 font-medium text-brand focus:text-brand">
                   <Play size={14} {...iconProps} />
                   Replay 3D intro
                 </DropdownMenuItem>
               )}
               {secondary.map(({ label, href }) => (
-                <DropdownMenuItem key={href} asChild className="min-h-10 rounded-[11px] px-2.5">
+                <DropdownMenuItem key={href} asChild className="min-h-11 rounded-[11px] px-2.5">
                   <a href={href} aria-current={current === href ? 'location' : undefined}>{label}</a>
                 </DropdownMenuItem>
               ))}
               {upcoming.map(({ label }) => (
-                <DropdownMenuItem key={label} disabled className="min-h-10 justify-between gap-4 rounded-[11px] px-2.5 data-disabled:opacity-100">
+                <DropdownMenuItem key={label} disabled className="min-h-11 justify-between gap-4 rounded-[11px] px-2.5 data-disabled:opacity-100">
                   <span className="text-ink-3">{label}</span>
                   <span className="text-[13px] text-ink-3">Soon</span>
                 </DropdownMenuItem>

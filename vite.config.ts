@@ -1,6 +1,35 @@
 import { defineConfig, loadEnv, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
+import { readFileSync } from 'node:fs'
+import { searchSpotify, type SpotifyEnv } from './src/server/spotify'
+
+function spotifySearchApi(): Plugin {
+  return {
+    name: 'portfolio-spotify-search',
+    configureServer(server) {
+      server.middlewares.use(async (req, res, next) => {
+        const url = new URL(req.url ?? '/', 'http://localhost')
+        if (url.pathname !== '/api/spotify/search') return next()
+        const env: SpotifyEnv = { ...loadEnv(server.config.mode, server.config.envDir, 'SPOTIFY_') }
+        try {
+          for (const line of readFileSync(`${server.config.envDir}/.dev.vars`, 'utf8').split(/\r?\n/)) {
+            const match = /^\s*(SPOTIFY_CLIENT_ID|SPOTIFY_CLIENT_SECRET)\s*=\s*(.*?)\s*$/.exec(line)
+            if (match) env[match[1] as keyof SpotifyEnv] = match[2].replace(/^(['"])(.*)\1$/, '$2')
+          }
+        } catch { /* Credentials can also come from .env.local or the shell. */ }
+        env.SPOTIFY_CLIENT_ID ||= process.env.SPOTIFY_CLIENT_ID
+        env.SPOTIFY_CLIENT_SECRET ||= process.env.SPOTIFY_CLIENT_SECRET
+        try {
+          const response = await searchSpotify(new Request(url, { method: req.method ?? 'GET' }), env)
+          res.statusCode = response.status
+          response.headers.forEach((value, key) => res.setHeader(key, value))
+          res.end(await response.text())
+        } catch { res.statusCode = 500; res.end('{"error":"Spotify search is unavailable."}') }
+      })
+    },
+  }
+}
 
 function searchMetadata(siteUrl: string | undefined): Plugin {
   // Set SITE_URL to the public production origin. Preview builds can omit it.
@@ -80,7 +109,7 @@ function searchMetadata(siteUrl: string | undefined): Plugin {
 }
 
 export default defineConfig(({ command, mode }) => ({
-  plugins: [react(), tailwindcss(), searchMetadata(command === 'build' ? loadEnv(mode, '.', 'SITE_URL').SITE_URL : undefined)],
+  plugins: [react(), tailwindcss(), spotifySearchApi(), searchMetadata(command === 'build' ? loadEnv(mode, '.', 'SITE_URL').SITE_URL : undefined)],
   build: {
     rollupOptions: {
       input: { portfolio: 'index.html', projects: 'projects/index.html' },

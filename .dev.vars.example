@@ -1,0 +1,9 @@
+# Spotify application credentials. Copy these lines into .dev.vars for local use.
+# Get them from https://developer.spotify.com/dashboard
+# Keep .dev.vars local. Never prefix the secret with VITE_.
+SPOTIFY_CLIENT_ID=""
+SPOTIFY_CLIENT_SECRET=""
+
+# Production: add both names as Cloudflare Worker secrets using:
+# npx wrangler secret put SPOTIFY_CLIENT_ID
+# npx wrangler secret put SPOTIFY_CLIENT_SECRET

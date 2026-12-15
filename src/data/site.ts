@@ -29,6 +29,7 @@ export const nav = {
   // Secondary destinations and planned pages in the More menu.
   more: [
     { label: 'Experience', href: '#experience' },
+    { label: 'Education', href: '#education' },
     { label: 'Design Tokens', href: null },
     { label: 'Teaching Notes', href: null },
     { label: 'Case Archive', href: null },
@@ -43,12 +44,17 @@ export const teaching = {
 }
 
 export const timeline = [
-  { org: 'Code Himalaya, Lalitpur', role: 'Senior UI/UX Designer', dates: 'Jun 2024 – Nov 2025' },
-  { org: 'M3TACARD, Lalitpur', role: 'UI/UX Designer', dates: 'Nov 2024 – Jul 2025' },
-  { org: 'PCPS College', role: 'UI/UX Lecturer', dates: null }, // UNCONFIRMED dates
-  { org: 'Techspire College', role: 'UI/UX Lecturer', dates: null }, // UNCONFIRMED dates
-  { org: null, role: 'UI/UX Designer', dates: 'Jun 2022 – Jun 2024' },
-  { org: null, role: 'Junior UX/UI Developer', dates: 'Sep 2021 – Jun 2022' },
-  { org: 'Dry Ice Solution, Kathmandu', role: 'UI/UX Designer', dates: null }, // UNCONFIRMED dates; may be the Jun 2022 – Jun 2024 role
-  { org: 'London Metropolitan University', role: 'Computing', dates: null }, // UNCONFIRMED dates
-]
+  { id: 'code-senior', org: 'Code Himalaya', role: 'Senior UI/UX Designer', dates: 'Jun 2024 – Nov 2025', duration: '1 yr 6 mos', employment: 'Full-time', location: 'Lalitpur District, Nepal', mode: 'On-site' },
+  { id: 'pcps', org: 'PCPS College', role: 'UI/UX Lecturer', dates: 'May 2025 – Aug 2025', duration: '4 mos', employment: 'Contract', location: 'Lalitpur District, Nepal', mode: 'On-site' },
+  { id: 'm3tacard', org: 'M3TACARD', role: 'UI/UX Designer', dates: 'Nov 2024 – Jul 2025', duration: '9 mos', employment: 'Freelance', location: 'Lalitpur District, Nepal', mode: 'Remote' },
+  { id: 'techspire', org: 'Techspire College', role: 'UI/UX Lecturer', dates: 'Nov 2024 – Mar 2025', duration: '5 mos', employment: 'Part-time', location: 'Nepal', mode: null },
+  { id: 'code-designer', org: 'Code Himalaya', role: 'UI/UX Designer', dates: 'Jun 2022 – Jun 2024', duration: '2 yrs 1 mo', employment: 'Full-time', location: 'Lalitpur District, Nepal', mode: 'On-site' },
+  { id: 'code-junior', org: 'Code Himalaya', role: 'Junior UX/UI Developer', dates: 'Sep 2021 – Jun 2022', duration: '10 mos', employment: 'Full-time', location: 'Kathmandu, Bagmati, Nepal', mode: null },
+  { id: 'dry-ice-intern', org: 'Dry Ice Solution', role: 'UI/UX Design Intern', dates: 'Dec 2020 – Mar 2021', duration: '4 mos', employment: 'Internship', location: 'Kathmandu, Nepal', mode: null },
+] as const
+
+export const education = [
+  { org: 'London Metropolitan University', qualification: 'Bachelor’s degree in Computing', dates: '2018 – 2021', grade: 'First Class Honour' },
+  { org: 'Day College', qualification: 'High school · Science', dates: '2016 – 2018', grade: '2.90' },
+  { org: 'Aster Academy', qualification: 'School Leaving Certificate', dates: '2003 – 2016', grade: '3.40' },
+] as const

@@ -13,6 +13,7 @@ const PRESSABLE = 'a[href], button, [role="button"], [role="menuitem"], [role="t
 const MOVE_SLOP = 10
 
 let active: { el: HTMLElement; x: number; y: number; anim?: Animation } | null = null
+let installed = false
 let lastPointer = 'mouse'
 
 const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -32,7 +33,7 @@ function release() {
   if (!anim) return
   const from = getComputedStyle(el).scale
   anim.cancel()
-  const back = el.animate({ scale: [from === 'none' ? '1' : from, '1'] }, { duration: 320, easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)' })
+  const back = el.animate({ scale: [from === 'none' ? '1' : from, '1'] }, { duration: 150, easing: 'cubic-bezier(0.2, 0, 0.38, 0.9)' })
   back.onfinish = () => back.cancel()
 }
 
@@ -56,6 +57,7 @@ let pendingSheen: { glass: HTMLElement; x: number; y: number } | null = null
 
 /** Glass sheen follows the pointer across any .liquid-glass surface (rAF-throttled to avoid layout thrashing). */
 function sheen(e: PointerEvent) {
+  if (reduced()) return
   const glass = (e.target as Element | null)?.closest?.('.liquid-glass') as HTMLElement | null
   if (!glass) return
   pendingSheen = { glass, x: e.clientX, y: e.clientY }
@@ -64,7 +66,7 @@ function sheen(e: PointerEvent) {
     sheenFrame = 0
     const next = pendingSheen
     pendingSheen = null
-    if (!next || !next.glass.isConnected) return
+    if (reduced() || !next || !next.glass.isConnected) return
     const r = next.glass.getBoundingClientRect()
     if (!r.width || !r.height) return
     next.glass.style.setProperty('--gx', `${((next.x - r.left) / r.width) * 100}%`)
@@ -85,6 +87,8 @@ function onClick(e: MouseEvent) {
 }
 
 export function installPressFeel() {
+  if (installed) return
+  installed = true
   const opts = { passive: true, capture: true } as const
   document.addEventListener('pointerdown', onDown, opts)
   document.addEventListener('pointermove', onMove, opts)

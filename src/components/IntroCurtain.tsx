@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { preload } from 'react-dom'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
-import { ArrowRight, Check, MousePointer2, Volume2, VolumeX } from 'lucide-react'
+import { ArrowRight, MousePointer2, Volume2, VolumeX } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Kbd } from '@/components/ui/kbd'
 import { person } from '@/data/site'
@@ -10,6 +10,7 @@ import { postcards } from '@/data/about-media'
 import { hobbyCuts } from './introTiming'
 import './intro.css'
 import ClayAvatar from './ClayAvatar'
+import IntroWorkspaces from './IntroWorkspaces'
 
 const IntroScene3D = lazy(() => import('./IntroScene3D'))
 
@@ -35,16 +36,12 @@ const lensTransition = {
   transition: { duration: 0.44, ease: EASE_OUT },
 }
 
-type Props = { docked: boolean; onDock: () => void; onDone: () => void }
+type Props = { docked: boolean; onDock: () => void; onDone: () => void; soundOn: boolean; onToggleSound: () => void }
 type Flight = { x: number; y: number; scale: number }
 
 const IDENTITIES = ['Product Systems', 'Vibe Coding', 'Photography', '@Gunsel'] as const
 
-const STEPS = [
-  { label: 'Connected to design system', sub: 'Tokens mapped' },
-  { label: 'Scanning flows & edge cases', sub: 'WCAG AA · 60fps', scanning: true },
-  { label: 'Shipped in React & TypeScript', sub: 'Ready for production' },
-]
+
 
 function ActIntro() {
   for (const photo of PRINTS) {
@@ -207,70 +204,14 @@ function ActSplitPipeline() {
       {...lensTransition}
       className="intro-pipeline relative grid size-full grid-cols-1 grid-rows-2 items-center md:grid-cols-2 md:grid-rows-1"
     >
-      {/* Light half (top on mobile, left on md+) */}
-      <div className="flex flex-col items-center justify-center px-6 pt-8 pb-6 md:px-12 md:py-8">
-        <div className="w-full max-w-[400px] space-y-2.5 sm:space-y-3">
-          <h2 className="mb-[3svh] text-[min(10vw,8svh)] leading-none font-bold tracking-[-0.06em]">Figma</h2>
-          <div className="intro-task-secondary rounded-[16px] border border-black/8 bg-white/80 px-4 py-2.5 text-[13px] text-ink-2 sm:py-3 sm:text-[14px]">
-            User flows &amp; edge cases
-          </div>
-          <div className="rounded-[18px] border border-brand/35 bg-white px-5 py-3.5 shadow-[0_18px_40px_-14px_rgb(0_102_204/0.28)] sm:py-4">
-            <p className="text-[13px] font-semibold text-brand">Active sprint</p>
-            <p className="mt-1 text-[15px] font-semibold tracking-[-0.02em] text-ink sm:text-[16px]">
-              Unified design system &amp; UI
-            </p>
-          </div>
-          <div className="intro-task-secondary rounded-[16px] border border-black/8 bg-white/80 px-4 py-2.5 text-[13px] text-ink-2 sm:py-3 sm:text-[14px]">
-            Interactive prototype checks
-          </div>
-        </div>
+      <div className="intro-workspace-half">
+        <div className="intro-workspace-heading"><span className="intro-workspace-kicker">01 / DESIGN</span><h2>Made in Figma.</h2><p>From the first frame to the smallest detail.</p></div>
+        <IntroWorkspaces kind="design" step={step} />
       </div>
-
-      {/* Exact center seam bridge */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute top-1/2 left-1/2 z-20 grid size-11 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-brand text-white shadow-[0_0_28px_rgb(59_130_246/0.65)]"
-      >
-        <ArrowRight size={18} strokeWidth={2} className="rotate-90 md:rotate-0" />
-      </div>
-
-      {/* Obsidian dark half (bottom on mobile, right on md+) */}
-      <div className="flex flex-col items-center justify-center px-6 pt-6 pb-16 text-white md:px-14 md:py-8">
-        <div className="w-full max-w-[400px] space-y-4 sm:space-y-5">
-          <h2 className="mb-[3svh] text-[min(10vw,8svh)] leading-none font-bold tracking-[-0.06em]">React</h2>
-          {STEPS.map((item, idx) => {
-            const done = step > idx
-            return (
-              <div key={item.label} className="space-y-2">
-                <div className="flex items-center gap-3">
-                  <span
-                    className={`grid size-6 shrink-0 place-items-center rounded-[7px] transition-colors duration-200 ${
-                      done ? 'bg-brand text-white' : 'border border-white/25 bg-white/10 text-white/45'
-                    }`}
-                  >
-                    <Check size={13} strokeWidth={2.4} aria-hidden="true" />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className={`text-[14px] font-semibold transition-colors sm:text-[15px] ${done ? 'text-white' : 'text-white/65'}`}>
-                      {item.label}
-                    </p>
-                    <p className="intro-step-detail text-[12px] text-white/55 sm:text-[13px]">{item.sub}</p>
-                  </div>
-                </div>
-                {item.scanning && (
-                  <div className="ml-9 h-[3px] overflow-hidden rounded-full bg-white/15">
-                    <motion.div
-                      initial={{ scaleX: 0.15 }}
-                      animate={{ scaleX: step >= 2 ? 1 : 0.45 }}
-                      transition={{ duration: 0.65, ease: EASE_OUT }}
-                      className="h-full origin-left rounded-full bg-brand-on-dark"
-                    />
-                  </div>
-                )}
-              </div>
-            )
-          })}
-        </div>
+      <div aria-hidden="true" className="intro-workspace-bridge"><ArrowRight size={18} /></div>
+      <div className="intro-workspace-half intro-workspace-dark">
+        <div className="intro-workspace-heading"><span className="intro-workspace-kicker">02 / BUILD</span><h2>Brought to life.</h2><p>React &amp; TypeScript. Built in VS Code.</p></div>
+        <IntroWorkspaces kind="code" step={step} />
       </div>
     </motion.div>
   )
@@ -318,11 +259,10 @@ function ActBrackets() {
   )
 }
 
-export default function IntroCurtain({ docked, onDock, onDone }: Props) {
+export default function IntroCurtain({ docked, onDock, onDone, soundOn, onToggleSound }: Props) {
   const still = useReducedMotion()
   const portrait = useRef<HTMLDivElement>(null)
   const progressBarRef = useRef<HTMLDivElement>(null)
-  const audio = useRef<HTMLAudioElement>(null)
   const sound = useRef<HTMLButtonElement>(null)
   const skip = useRef<HTMLButtonElement>(null)
   const callbacks = useRef({ onDock, onDone })
@@ -333,24 +273,8 @@ export default function IntroCurtain({ docked, onDock, onDone }: Props) {
   const [act, setAct] = useState(0)
   const [sceneReady, setSceneReady] = useState(false)
   const [hobbyIndex, setHobbyIndex] = useState(0)
-  const [soundOn, setSoundOn] = useState(false)
 
   useScrollLock(true)
-
-  async function toggleSound() {
-    const track = audio.current
-    if (!track) return
-    if (!track.paused) {
-      track.pause()
-      return
-    }
-    try {
-      track.volume = 0.5
-      await track.play()
-    } catch {
-      setSoundOn(false)
-    }
-  }
 
   useEffect(() => {
     if (still) {
@@ -414,12 +338,10 @@ export default function IntroCurtain({ docked, onDock, onDone }: Props) {
       if (event.key === 'Escape') callbacks.current.onDone()
     }
     window.addEventListener('keydown', onKey)
-    const introTrack = audio.current
 
     return () => {
       cancelAnimationFrame(raf)
       window.removeEventListener('keydown', onKey)
-      introTrack?.pause()
     }
   }, [still])
 
@@ -466,15 +388,6 @@ export default function IntroCurtain({ docked, onDock, onDone }: Props) {
         if (docked) onDone()
       }}
     >
-      <audio
-        ref={audio}
-        src="/assets/intro-synth.m4a"
-        preload="none"
-        onPlaying={() => setSoundOn(true)}
-        onPause={() => setSoundOn(false)}
-        onEnded={() => setSoundOn(false)}
-      />
-
       <Suspense fallback={null}>
         <IntroScene3D onReady={setSceneReady} elapsedRef={elapsedRef} docked={docked} />
       </Suspense>
@@ -554,11 +467,12 @@ export default function IntroCurtain({ docked, onDock, onDone }: Props) {
         type="button"
         variant="outline"
         size="icon-lg"
-        onClick={toggleSound}
+        data-music-control
+        onClick={onToggleSound}
         aria-label={soundOn ? 'Mute intro music' : 'Play intro music'}
         aria-pressed={soundOn}
         title={soundOn ? 'Sound on' : 'Sound off'}
-        className={`absolute left-5 bottom-[calc(1.25rem+env(safe-area-inset-bottom))] z-30 size-11 rounded-full transition-colors duration-300 active:scale-[0.97] ${soundClass}`}
+        className={`absolute left-5 bottom-[calc(1.25rem+env(safe-area-inset-bottom))] z-30 size-11 rounded-full transition-colors duration-300  ${soundClass}`}
       >
         {soundOn ? <Volume2 size={17} strokeWidth={1.75} aria-hidden="true" /> : <VolumeX size={17} strokeWidth={1.75} aria-hidden="true" />}
       </Button>
@@ -568,7 +482,7 @@ export default function IntroCurtain({ docked, onDock, onDone }: Props) {
         type="button"
         variant="outline"
         onClick={onDone}
-        className={`absolute right-5 bottom-[calc(1.25rem+env(safe-area-inset-bottom))] z-30 min-h-11 rounded-full px-4 text-[13px] font-medium transition-colors duration-300 active:scale-[0.97] ${skipClass}`}
+        className={`absolute right-5 bottom-[calc(1.25rem+env(safe-area-inset-bottom))] z-30 min-h-11 rounded-full px-4 text-[13px] font-medium transition-colors duration-300  ${skipClass}`}
       >
         Skip <Kbd className="bg-studio text-[13px] text-ink-2">Esc</Kbd>
       </Button>

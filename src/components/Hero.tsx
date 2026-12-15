@@ -64,7 +64,7 @@ export default function Hero({ showAvatar, entered, actionsReady, onWorkClick }:
   }, [])
 
   return (
-    <section ref={section} id="top" aria-labelledby="hero-title" data-hero-entered={entered || undefined} className="relative isolate flex min-h-[100svh] flex-col items-center justify-center overflow-x-clip bg-canvas px-5 py-[calc(2.5rem+env(safe-area-inset-top))] text-center text-ink sm:px-8">
+    <section ref={section} id="top" aria-labelledby="hero-title" data-hero-entered={entered || undefined} className="relative isolate flex min-h-[100svh] flex-col items-center justify-center overflow-x-clip bg-canvas px-5 pt-[calc(2.5rem+env(safe-area-inset-top))] pb-[calc(2.5rem+env(safe-area-inset-bottom))] text-center text-ink sm:px-8">
       <motion.div className="relative z-10 flex flex-col items-center" style={still ? undefined : { y: textY, opacity: textOpacity }}>
         <div className="flex items-center gap-2.5">
           <span className="relative size-9 shrink-0">
@@ -96,7 +96,7 @@ export default function Hero({ showAvatar, entered, actionsReady, onWorkClick }:
           className="mt-5 text-sm leading-[1.6] text-ink-3 sm:text-base"
           initial={{ opacity: 0, y: still ? 0 : 10 }}
           animate={entered ? { opacity: 1, y: 0 } : undefined}
-          transition={{ duration: 0.6, delay: still ? 0 : 0.45, ease: EASE_OUT }}
+          transition={{ duration: still ? 0 : 0.6, delay: still ? 0 : 0.45, ease: EASE_OUT }}
         >
           <span className="block">{person.role} &amp; Lecturer in {person.location}.</span>
           <span className="block">I design product UI, build it in code, and teach the craft to new designers.</span>

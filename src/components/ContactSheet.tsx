@@ -25,10 +25,11 @@ function CopyEmail() {
   )
 }
 
-function ContactBody() {
+function ContactBody({ onCompose }: { onCompose: () => void }) {
   const social = 'inline-flex min-h-11 items-center gap-1 rounded-md text-sm font-medium text-ink-2 hover:text-brand'
   return (
     <div>
+      <a href="#contact" onClick={onCompose} className="mb-3 flex min-h-12 items-center justify-between rounded-xl bg-brand px-4 text-[13px] font-semibold text-white hover:bg-[#0055aa]">Write a message <ArrowUpRight size={16} aria-hidden="true" /></a>
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-xl bg-studio px-3 py-2">
         <div className="min-w-0">
           <p className="type-meta">Email</p>
@@ -92,7 +93,7 @@ export default function ContactSheet({ variant = 'primary', onOpenChange }: {
     ) : (
       <Button className={variant === 'nav'
         ? 'h-11 gap-1.5 rounded-full bg-ink px-3 text-[13px] font-semibold text-white hover:bg-[#38383A] sm:px-4'
-        : 'h-8 rounded-full px-3.5 text-[13px] font-normal'}>
+        : 'h-11 rounded-full px-3.5 text-[13px] font-normal'}>
         {variant === 'nav' ? 'Say hello' : 'Contact'}
         {variant === 'nav' && <Hand aria-hidden="true" strokeWidth={1.75} className="contact-wave-hand size-4" />}
       </Button>
@@ -123,7 +124,7 @@ export default function ContactSheet({ variant = 'primary', onOpenChange }: {
               </button>
             </PopoverPrimitive.Close>
           </div>
-          <ContactBody />
+          <ContactBody onCompose={() => changeOpen(false)} />
           </div>
         </PopoverContent>
       </Popover>

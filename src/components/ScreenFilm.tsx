@@ -1,270 +1,1481 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { AnimatePresence, motion, useMotionValueEvent, useReducedMotion, useScroll, useSpring, useTransform, type MotionValue } from 'framer-motion'
-import { Bell, ChevronDown, ChevronRight, ChevronsLeftRight, Database, FileText, Home, LayoutGrid, ShieldCheck, TriangleAlert, Wifi, Zap, type LucideIcon } from 'lucide-react'
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type PointerEvent as ReactPointerEvent,
+  type RefObject,
+} from 'react'
+import {
+  useInView,
+  useMotionValueEvent,
+  useReducedMotion,
+  useScroll,
+  useSpring,
+  useTransform,
+} from 'framer-motion'
+import {
+  ArrowRight,
+  Bell,
+  ChevronDown,
+  ChevronRight,
+  ChevronsLeftRight,
+  Database,
+  FileText,
+  Home,
+  LayoutGrid,
+  ShieldCheck,
+  TriangleAlert,
+  Wifi,
+  Zap,
+  type LucideIcon,
+} from 'lucide-react'
 import { useSize } from './canvas'
-import AnimatedTitle from './AnimatedTitle'
+import SectionHead from './SectionHead'
+
+const CraftScene3D = lazy(() => import('./CraftScene3D'))
 
 /*
- * How I make a screen better, v3 (Kshitiz 2026-12-11). Pinned stage, native scroll.
- * One phone stays in the middle. It opens on the finished home screen (Kshitiz's own Figma design, a security dashboard,
- * rebuilt in code with sample data), then flashes back: mess, sort, sketch, and the home screen again as it ships.
- * The backdrop changes colour per step with a pixel-mosaic dissolve, and a giant word sits behind the phone.
- * Earlier versions are in archive/how-i-work/.
+ * Scroll-driven After Effects UI Motion Graphics Reel for #craft ("How I make a screen better.")
+ * 6 continuous acts driven via speed-graph math curves, composited directional motion cues,
+ * physical 3D stacked card-deck peeling, horizontal phone whips, camera-tracking typewriter,
+ * and seamless pure-#ffffff entry & exit blending into SelectedWork and About.
  */
-
-// Backdrop colours: white page, five steps, white page again. A dissolve is centred on each cut.
-const COLORS = ['#ffffff', '#c2e2fc', '#ffd2b8', '#ffe993', '#dcd5fb', '#c6efd2', '#ffffff']
-const CUTS = [0.03, 0.2, 0.4, 0.6, 0.8, 0.95]
-const HALF = 0.03
-// Scene i runs from S[i] to S[i + 1].
-const S = [-1, 0.2, 0.4, 0.6, 0.8, 2]
-const TILE = 44
-
-const WORDS = ['CLEAR', 'MESS', 'SORT', 'SKETCH', 'SHIP']
-const CAPTIONS: [string, string][] = [
-  ['One screen, one answer.', 'A security dashboard that shows what needs you today.'],
-  ['It didn’t start like this.', 'A screen nobody designed, and a pile of requests.'],
-  ['Sort it.', 'Every request on a note, grouped by what matters.'],
-  ['Sketch it.', 'Wireframes first, so the layout is settled before the pixels.'],
-  ['Build it. Ship it.', 'Compare the cluttered screen with the finished design.'],
-]
 
 const PHONE_W = 300
 const PHONE_H = 620
-const SCREEN_W = 280 // phone screen inside the 10px bezel
+const SCREEN_W = 280
 const SCREEN_H = 600
+const DESIGN_W = 430
+
+const TYPEWRITER_TEXT = 'Designed in Figma. Built in real code.'
+
+
+const DECK_CARDS = [
+  { id: 'activity', label: 'Activity trend' },
+  { id: 'kpis', label: 'Priority KPIs' },
+  { id: 'firewall', label: 'Firewall decisions' },
+  { id: 'checks', label: 'Configuration checks' },
+  { id: 'coverage', label: 'Monitoring coverage' },
+] as const
+
+/* ---------- AE Speed-Graph Math Helpers ---------- */
+
+function clamp01(x: number) {
+  return x < 0 ? 0 : x > 1 ? 1 : x
+}
+
+function seg(v: number, start: number, end: number) {
+  return clamp01((v - start) / (end - start))
+}
+
+function easeOutExpo(t: number) {
+  const x = clamp01(t)
+  return x >= 1 ? 1 : 1 - Math.pow(2, -10 * x)
+}
+
+function easeInQuint(t: number) {
+  const x = clamp01(t)
+  return x * x * x * x * x
+}
+
+function easeInOutQuart(t: number) {
+  const x = clamp01(t)
+  return x < 0.5 ? 8 * x * x * x * x : 1 - Math.pow(-2 * x + 2, 4) / 2
+}
+
+function easeOutBack(t: number) {
+  const x = clamp01(t)
+  const c1 = 1.70158
+  const c3 = c1 + 1
+  return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2)
+}
+
+function animateWordWave(
+  words: Array<HTMLSpanElement | null>,
+  v: number,
+  enterStart: number,
+  enterEnd: number,
+  exitStart: number,
+  exitEnd: number,
+) {
+  const count = words.length
+  if (!count) return
+  const enterSpan = (enterEnd - enterStart) / Math.max(1, count)
+  const exitSpan = (exitEnd - exitStart) / Math.max(1, count)
+
+  for (let i = 0; i < count; i++) {
+    const el = words[i]
+    if (!el) continue
+
+    const wInStart = enterStart + i * enterSpan * 0.55
+    const wInEnd = wInStart + enterSpan * 1.15
+    const revIdx = count - 1 - i
+    const wOutStart = exitStart + revIdx * exitSpan * 0.55
+    const wOutEnd = wOutStart + exitSpan * 1.15
+
+    let op = 0
+    let y = 0
+    let scale = 1
+
+    if (v < wInStart) {
+      op = 0
+      y = 22
+      scale = 0.94
+    } else if (v <= wInEnd) {
+      const e = easeOutExpo(seg(v, wInStart, wInEnd))
+      op = e
+      y = (1 - e) * 22
+      scale = 0.94 + e * 0.06
+    } else if (v < wOutStart) {
+      op = 1
+      y = 0
+      scale = 1
+    } else if (v <= wOutEnd) {
+      const o = easeInQuint(seg(v, wOutStart, wOutEnd))
+      op = 1 - o
+      y = -o * 26
+      scale = 1 - o * 0.04
+    } else {
+      op = 0
+    }
+
+    el.style.opacity = op.toFixed(3)
+    el.style.transform = `translate3d(0, ${y.toFixed(1)}px, 0) scale(${scale.toFixed(3)})`
+  }
+}
 
 export default function ScreenFilm() {
+  const still = useReducedMotion() ?? false
   const track = useRef<HTMLElement>(null)
   const box = useRef<HTMLDivElement>(null)
+
   const { w, h } = useSize(box)
-  // The stage fills the dynamic viewport (it grows when iOS Safari's toolbar hides), but the phone is sized from the
-  // small viewport, so it doesn't jump in scale while the toolbar slides away. Only the backdrop fills the extra room.
-  const small = useRef<HTMLDivElement>(null)
-  const { h: smallH } = useSize(small)
-  const still = useReducedMotion() ?? false
+  const inView = useInView(track, { margin: '250px 0px' })
+
   const { scrollYProgress: raw } = useScroll({ target: track, offset: ['start start', 'end end'] })
-  const eased = useSpring(raw, { stiffness: 120, damping: 26, mass: 1 })
-  // First and last scenes extend past 0–1. Keep their offsets out of native scroll keyframes.
-  const nativeProgress = useTransform(raw, value => value)
+  const eased = useSpring(raw, { stiffness: 220, damping: 28, mass: 0.4 })
+  const nativeProgress = useTransform(raw, (v) => v)
   const p = still ? nativeProgress : eased
-  const [scene, setScene] = useState(0)
-  const [request, setRequest] = useState(0)
-  const sceneRef = useRef(0)
-  const requestRef = useRef(0)
-  const [comparison, setComparison] = useState(50)
-  useMotionValueEvent(p, 'change', value => {
-    const nextScene = Math.max(0, Math.min(4, Math.floor(value * 5)))
-    const nextRequest = Math.max(0, Math.min(3, Math.floor((value - 0.22) / 0.04)))
-    if (nextScene !== sceneRef.current) {
-      sceneRef.current = nextScene
-      setScene(nextScene)
+
+  const progressRef = useRef(0)
+  const sizeRef = useRef({ w: 0, h: 0 })
+  sizeRef.current = { w, h }
+
+  const surfaceToneRef = useRef<'light' | 'dark'>('light')
+  const finaleInteractiveRef = useRef(false)
+  const deckIdxRef = useRef(-1)
+
+  const [surfaceTone, setSurfaceTone] = useState<'light' | 'dark'>('light')
+  const [finaleInteractive, setFinaleInteractive] = useState(false)
+
+  /* ---------- Chrome Refs ---------- */
+  const progressBarWrapRef = useRef<HTMLDivElement>(null)
+  const progressBarRef = useRef<HTMLDivElement>(null)
+
+  /* ---------- Act 1 Refs ---------- */
+  const act1Ref = useRef<HTMLDivElement>(null)
+  const beat1SlamRef = useRef<HTMLParagraphElement>(null)
+  const beat2WrapRef = useRef<HTMLParagraphElement>(null)
+  const beat2WordRefs = useRef<Array<HTMLSpanElement | null>>([])
+  const noiseWrapRef = useRef<HTMLDivElement>(null)
+  const noiseLettersRef = useRef<HTMLParagraphElement>(null)
+  const noiseCharRefs = useRef<Array<HTMLSpanElement | null>>([])
+  const stripWrapRef = useRef<HTMLDivElement>(null)
+  const stripCopyRef = useRef<HTMLParagraphElement>(null)
+  const stripVectorRef = useRef<HTMLDivElement>(null)
+
+  /* ---------- Act 2 Refs ---------- */
+  const act2Ref = useRef<HTMLDivElement>(null)
+  const act2QWrapRef = useRef<HTMLParagraphElement>(null)
+  const act2QWordRefs = useRef<Array<HTMLSpanElement | null>>([])
+  const act2SignalWrapRef = useRef<HTMLDivElement>(null)
+  const act2CapWordRefs = useRef<Array<HTMLSpanElement | null>>([])
+  const act2PhoneMotionRef = useRef<HTMLDivElement>(null)
+  const act2InnerScrollRef = useRef<HTMLDivElement>(null)
+
+  /* ---------- Act 3 Refs ---------- */
+  const act3Ref = useRef<HTMLDivElement>(null)
+  const act3Head1Ref = useRef<HTMLParagraphElement>(null)
+  const act3Head1WordRefs = useRef<Array<HTMLSpanElement | null>>([])
+  const act3Head2Ref = useRef<HTMLParagraphElement>(null)
+  const act3Head2WordRefs = useRef<Array<HTMLSpanElement | null>>([])
+  const cardSlotRefs = useRef<Array<HTMLDivElement | null>>([])
+  const cardShadeRefs = useRef<Array<HTMLDivElement | null>>([])
+  const deckBarRefs = useRef<Array<HTMLSpanElement | null>>([])
+  const deckFirewallGreenRef = useRef<HTMLSpanElement>(null)
+  const deckFirewallRedRef = useRef<HTMLSpanElement>(null)
+  const deckPassRingRef = useRef<HTMLDivElement>(null)
+  const compactBarRef = useRef<HTMLDivElement>(null)
+  const deckCounterRef = useRef<HTMLParagraphElement>(null)
+
+  /* ---------- Act 4 Refs ---------- */
+  const act4Ref = useRef<HTMLDivElement>(null)
+  const act4CapRefs = useRef<Array<HTMLParagraphElement | null>>([])
+  const act4PhoneRefs = useRef<Array<HTMLDivElement | null>>([])
+
+  /* ---------- Act 5 Refs ---------- */
+  const act5Ref = useRef<HTMLDivElement>(null)
+  const typewriterTrackRef = useRef<HTMLDivElement>(null)
+  const typedTextRef = useRef<HTMLSpanElement>(null)
+  const typewriterMeasureRef = useRef<HTMLSpanElement>(null)
+  const typewriterWidthRef = useRef(0)
+  const punch1Ref = useRef<HTMLParagraphElement>(null)
+  const punch2Ref = useRef<HTMLParagraphElement>(null)
+
+  /* ---------- Act 6 Refs ---------- */
+  const act6Ref = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    const element = typewriterMeasureRef.current
+    if (!element) return
+    let disposed = false
+    const measure = () => {
+      if (!disposed) typewriterWidthRef.current = element.getBoundingClientRect().width
     }
-    if (nextRequest !== requestRef.current) {
-      requestRef.current = nextRequest
-      setRequest(nextRequest)
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+    measure()
+    void document.fonts.ready.then(measure)
+    return () => { disposed = true; observer.disconnect() }
+  }, [still])
+
+  const applyFrame = useCallback((rawV: number) => {
+    const v = clamp01(rawV)
+    progressRef.current = v
+    const stageW = sizeRef.current.w || window.innerWidth || 1280
+
+    /* ----- Coarse UI State Sync ----- */
+    const nextTone: 'light' | 'dark' = v < 0.185 || v >= 0.942 ? 'light' : 'dark'
+    if (nextTone !== surfaceToneRef.current) {
+      surfaceToneRef.current = nextTone
+      setSurfaceTone(nextTone)
     }
-  })
-  const fitH = smallH ? Math.min(h, smallH) : h
-  // Reserve actual space for the heading, progress, feedback and caption on small screens.
-  const fit = w && fitH ? Math.max(0, Math.min(1, (fitH - 400) / PHONE_H, (w - 48) / PHONE_W)) : 0
 
-  return (
-    <section ref={track} id="craft" aria-labelledby="film-title" className="relative h-[650svh] bg-canvas text-ink md:h-[750svh]">
-      <div ref={box} className="h-stage sticky top-0 overflow-hidden">
-        <div ref={small} aria-hidden="true" className="pointer-events-none invisible absolute inset-x-0 top-0 h-svh" />
-        <Mosaic p={p} w={w} h={h} still={still} />
+    const nextFinaleInteractive = v >= 0.855
+    if (nextFinaleInteractive !== finaleInteractiveRef.current) {
+      finaleInteractiveRef.current = nextFinaleInteractive
+      setFinaleInteractive(nextFinaleInteractive)
+    }
 
-        {/* The giant word behind the phone */}
-        <div aria-hidden="true" className="absolute inset-0 grid place-items-center">
-          {WORDS.map((word, i) => (
-            <Show key={word} p={p} i={i} still={still} dy={30} seq className="col-start-1 row-start-1 text-[clamp(5rem,21vw,19rem)] leading-none font-bold tracking-[-0.06em] text-white">
-              {word}
-            </Show>
-          ))}
-        </div>
+    /* ----- Chrome: Bottom Hairline Blend-Out ----- */
+    if (progressBarRef.current) {
+      progressBarRef.current.style.transform = `scaleX(${v.toFixed(4)})`
+    }
+    if (progressBarWrapRef.current) {
+      const barOp = 1 - easeInOutQuart(seg(v, 0.92, 0.955))
+      progressBarWrapRef.current.style.opacity = barOp.toFixed(3)
+    }
 
-        <div className="absolute inset-0 flex flex-col items-center justify-center px-4 py-5">
-          <AnimatedTitle id="film-title" title="How I make a screen better." className="text-center text-[clamp(1.25rem,3vw,2.25rem)] leading-[1.1] font-bold tracking-[-0.035em] text-balance" />
 
-          <ol aria-label="Design process" className="mt-4 flex items-center gap-3 text-[10px] font-medium sm:gap-5 sm:text-[11px]">
-            {['Result', 'Mess', 'Sort', 'Sketch', 'Ship'].map((label, i) => (
-              <li key={label} aria-current={scene === i ? 'step' : undefined} className={`flex items-center gap-1.5 transition-opacity ${scene === i ? 'opacity-100' : 'opacity-40'}`}>
-                <span aria-hidden="true" className={`size-1.5 rounded-full ${scene === i ? 'bg-ink' : 'bg-ink/40'}`} />{label}
-              </li>
-            ))}
-          </ol>
+    /* =================================================================
+     * ACT 1 (0.000 - 0.185): Pure White Kinetic Opener
+     * ================================================================= */
+    const act1Visible = v < 0.19
+    if (act1Ref.current) {
+      act1Ref.current.style.visibility = act1Visible ? 'visible' : 'hidden'
+      act1Ref.current.style.willChange = act1Visible ? 'transform, opacity' : 'auto'
+      act1Ref.current.style.opacity = act1Visible ? (1 - seg(v, 0.182, 0.189)).toFixed(3) : '0'
+    }
 
-          {fit > 0 && (
-            <div className="relative mt-4 shrink-0" style={{ width: PHONE_W * fit, height: PHONE_H * fit }}>
-              <div className="absolute top-0 left-0 origin-top-left" style={{ width: PHONE_W, height: PHONE_H, transform: `scale(${fit})` }}>
-                <Phone p={p} still={still} comparison={comparison} onCompare={setComparison} comparing={scene === 4} highlightCritical={scene === 1 && request === 2} />
+    if (act1Visible) {
+      // Beat 1: "Most screens" zoom-out slam (immediately readable at v=0)
+      if (beat1SlamRef.current) {
+        if (v <= 0.047) {
+          const enter = easeOutExpo(seg(v, 0, 0.022))
+          const out = easeInQuint(seg(v, 0.036, 0.046))
+          const sc = 1.24 - enter * 0.24 - out * 0.08
+          const y = -out * 28
+          const op = 1 - out
+          beat1SlamRef.current.style.visibility = op > 0.01 ? 'visible' : 'hidden'
+          beat1SlamRef.current.style.opacity = op.toFixed(3)
+          beat1SlamRef.current.style.transform = `translate3d(0, ${y.toFixed(1)}px, 0) scale(${sc.toFixed(3)})`
+        } else {
+          beat1SlamRef.current.style.visibility = 'hidden'
+          beat1SlamRef.current.style.opacity = '0'
+        }
+      }
+
+      // Beat 2: "start as pure" 3-word staggered pop -> reverse lift
+      if (beat2WrapRef.current) {
+        const activeB2 = v >= 0.042 && v <= 0.1
+        beat2WrapRef.current.style.visibility = activeB2 ? 'visible' : 'hidden'
+        if (activeB2) {
+          animateWordWave(beat2WordRefs.current, v, 0.044, 0.068, 0.086, 0.098)
+        }
+      }
+
+      // Beat 3: "NOISE" 5-letter L->R pop -> exponential AE tracking explosion
+      if (noiseWrapRef.current && noiseLettersRef.current) {
+        const activeNoise = v >= 0.094 && v <= 0.144
+        noiseWrapRef.current.style.visibility = activeNoise ? 'visible' : 'hidden'
+        if (activeNoise) {
+          const letters = noiseCharRefs.current
+          const explode = easeInQuint(seg(v, 0.118, 0.142))
+          for (let i = 0; i < letters.length; i++) {
+            const ch = letters[i]
+            if (!ch) continue
+            const cIn = seg(v, 0.096 + i * 0.0032, 0.106 + i * 0.0032)
+            const e = easeOutBack(cIn)
+            const cOut = easeInQuint(seg(v, 0.132, 0.142))
+            const op = easeOutExpo(cIn) * (1 - cOut)
+            const y = (1 - e) * 18
+            ch.style.opacity = op.toFixed(3)
+            ch.style.transform = `translate3d(${((i - (letters.length - 1) / 2) * explode * 2.55).toFixed(3)}em, ${y.toFixed(1)}px, 0) scale(${(0.84 + e * 0.16).toFixed(3)})`
+          }
+
+          const sc = 1 + explode * 0.34
+          noiseLettersRef.current.style.transform = `scale(${sc.toFixed(3)})`
+          noiseLettersRef.current.style.opacity = (1 - easeInOutQuart(seg(v, 0.134, 0.142))).toFixed(3)
+        }
+      }
+
+      // Beat 4: "So I strip it back." + tilted minimal vector phone sketch rising cleanly
+      if (stripWrapRef.current && stripCopyRef.current && stripVectorRef.current) {
+        const activeStrip = v >= 0.136 && v <= 0.187
+        stripWrapRef.current.style.visibility = activeStrip ? 'visible' : 'hidden'
+        if (activeStrip) {
+          const inCopy = easeOutExpo(seg(v, 0.138, 0.155))
+          const glideUp = easeInOutQuart(seg(v, 0.15, 0.168))
+          const inVec = easeOutExpo(seg(v, 0.148, 0.168))
+          const exitAll = easeInQuint(seg(v, 0.178, 0.186))
+
+          const copyY = (1 - inCopy) * 20 - glideUp * 12 - exitAll * 18
+          stripCopyRef.current.style.opacity = (inCopy * (1 - exitAll)).toFixed(3)
+          stripCopyRef.current.style.transform = `translate3d(0, ${copyY.toFixed(1)}px, 0)`
+
+          const vecY = (1 - inVec) * 84 + exitAll * 32
+          const vecRot = -14 + (1 - inVec) * 4
+          const vecScale = 0.9 + inVec * 0.1
+          stripVectorRef.current.style.opacity = (inVec * (1 - exitAll)).toFixed(3)
+          stripVectorRef.current.style.transform = `translate3d(0, ${vecY.toFixed(1)}px, 0) rotate(${vecRot.toFixed(2)}deg) scale(${vecScale.toFixed(3)})`
+        }
+      }
+    }
+
+    /* =================================================================
+     * ACT 2 (0.185 - 0.335): Hard Dark Cut + Bottom-Rising Hero Phone
+     * ================================================================= */
+    const act2Visible = v >= 0.183 && v <= 0.338
+    if (act2Ref.current) {
+      act2Ref.current.style.visibility = act2Visible ? 'visible' : 'hidden'
+      act2Ref.current.style.willChange = act2Visible ? 'transform, opacity' : 'auto'
+      act2Ref.current.style.opacity = act2Visible ? '1' : '0'
+    }
+
+    if (act2Visible) {
+      // "What if clarity came first?"
+      if (act2QWrapRef.current) {
+        const showQ = v >= 0.185 && v <= 0.238
+        act2QWrapRef.current.style.visibility = showQ ? 'visible' : 'hidden'
+        if (showQ) {
+          animateWordWave(act2QWordRefs.current, v, 0.187, 0.212, 0.222, 0.236)
+        }
+      }
+
+      // "Start with the real signal." + Giant Bottom-Rising HomeScreen Phone
+      if (act2SignalWrapRef.current && act2PhoneMotionRef.current) {
+        const showSignal = v >= 0.233 && v <= 0.337
+        act2SignalWrapRef.current.style.visibility = showSignal ? 'visible' : 'hidden'
+        if (showSignal) {
+          animateWordWave(act2CapWordRefs.current, v, 0.235, 0.258, 0.314, 0.332)
+
+          const rise = easeOutExpo(seg(v, 0.236, 0.268))
+          const whipOut = easeInQuint(seg(v, 0.312, 0.336))
+
+          const yPct = 115 - rise * 105
+          const xPx = -whipOut * stageW * 0.98
+          const phoneOp = clamp01(rise * 2.2) * (1 - seg(v, 0.326, 0.336))
+
+          act2PhoneMotionRef.current.style.opacity = phoneOp.toFixed(3)
+          act2PhoneMotionRef.current.style.transform = `translate3d(${xPx.toFixed(1)}px, ${yPct.toFixed(2)}%, 0)`
+
+          // Gentle internal dashboard scroll inside HomeScreen while held
+          if (act2InnerScrollRef.current) {
+            const innerT = easeInOutQuart(seg(v, 0.268, 0.312))
+            act2InnerScrollRef.current.style.transform = `translate3d(0, ${(-innerT * 115).toFixed(1)}px, 0)`
+          }
+        }
+      }
+    }
+
+    /* =================================================================
+     * ACT 3 (0.335 - 0.560): Signature 3D Stacked Peeling Card Deck
+     * ================================================================= */
+    const act3Visible = v >= 0.332 && v <= 0.565
+    if (act3Ref.current) {
+      act3Ref.current.style.visibility = act3Visible ? 'visible' : 'hidden'
+      act3Ref.current.style.willChange = act3Visible ? 'transform, opacity' : 'auto'
+      act3Ref.current.style.opacity = act3Visible ? '1' : '0'
+    }
+
+    if (act3Visible) {
+      const deckIn = easeOutExpo(seg(v, 0.334, 0.354))
+      if (act3Head1Ref.current) {
+        const showH1 = v < 0.438
+        act3Head1Ref.current.style.visibility = showH1 ? 'visible' : 'hidden'
+        if (showH1) {
+          animateWordWave(act3Head1WordRefs.current, v, 0.335, 0.362, 0.422, 0.436)
+        }
+      }
+      if (act3Head2Ref.current) {
+        const showH2 = v >= 0.432
+        act3Head2Ref.current.style.visibility = showH2 ? 'visible' : 'hidden'
+        if (showH2) {
+          animateWordWave(act3Head2WordRefs.current, v, 0.434, 0.456, 0.545, 0.56)
+        }
+      }
+
+      // 5 full cards + 6th compact bar at deckProgress ∈ [0, 5]
+      const deckProgress = seg(v, 0.345, 0.545) * 5
+      const curFrontIdx = Math.min(4, Math.max(0, Math.round(deckProgress)))
+
+      for (let i = 0; i < 5; i++) {
+        const slot = cardSlotRefs.current[i]
+        const shade = cardShadeRefs.current[i]
+        if (!slot) continue
+
+        const rel = i - deckProgress
+
+        if (rel < -0.95 || rel > 3.95) {
+          slot.style.visibility = 'hidden'
+          slot.style.opacity = '0'
+          continue
+        }
+
+        slot.style.visibility = 'visible'
+        let y = 0
+        let sc = 1
+        let op = 1
+        let rotX = 0
+        let shadeOp = 0
+
+        if (rel >= 0) {
+          // Stacked behind front card: peeking neatly above with progressive scale depth
+          y = -14 * rel - 1.5 * rel * rel + (1 - deckIn) * 32
+          sc = (1 - 0.055 * rel) * (0.94 + deckIn * 0.06)
+          op = clamp01(1 - 0.16 * rel) * deckIn
+          shadeOp = clamp01(rel * 0.14)
+        } else {
+          // Peeling & dropping off the bottom with speed-graph acceleration
+          const absRel = -rel
+          const drop = easeInQuint(absRel)
+          y = drop * 480
+          sc = 1 + drop * 0.08
+          rotX = -drop * 7
+          op = 1 - seg(absRel, 0.55, 0.92)
+
+        }
+
+        slot.style.zIndex = String(30 - i)
+        slot.style.opacity = op.toFixed(3)
+        slot.style.transform = `translate3d(0, ${y.toFixed(1)}px, 0) perspective(900px) rotateX(${rotX.toFixed(2)}deg) scale(${sc.toFixed(4)})`
+
+        if (shade) {
+          shade.style.opacity = shadeOp.toFixed(3)
+        }
+
+        // Scroll-linked micro-animations inside active front cards
+        if (i === 0) {
+          const barGrow = 0.25 + 0.75 * easeOutExpo(clamp01(1 - Math.max(0, rel)))
+          for (let b = 0; b < deckBarRefs.current.length; b++) {
+            const bar = deckBarRefs.current[b]
+            if (bar) bar.style.transform = `scaleY(${barGrow.toFixed(3)})`
+          }
+        } else if (i === 2) {
+          const fwGrow = easeOutExpo(clamp01(1.3 - Math.abs(rel)))
+          if (deckFirewallGreenRef.current) {
+            deckFirewallGreenRef.current.style.transform = `scaleX(${fwGrow.toFixed(3)})`
+          }
+          if (deckFirewallRedRef.current) {
+            deckFirewallRedRef.current.style.transform = `scaleX(${fwGrow.toFixed(3)})`
+          }
+        } else if (i === 3 && deckPassRingRef.current) {
+          const ringRot = -90 + (1 - clamp01(rel)) * 22
+          deckPassRingRef.current.style.transform = `rotate(${ringRot.toFixed(1)}deg)`
+        }
+      }
+
+      // 6th Compact Triage Pill Bar popping cleanly as card 5 peels off
+      if (compactBarRef.current) {
+        const relBar = 5 - deckProgress
+        if (relBar < 0.85 && v <= 0.563) {
+          const barPop = easeOutBack(seg(deckProgress, 4.35, 4.92))
+          const barExit = easeInQuint(seg(v, 0.545, 0.562))
+          const y = (1 - barPop) * 36 + barExit * 340
+          const sc = 0.88 + barPop * 0.12 + barExit * 0.05
+          const op = clamp01(barPop * 1.4) * (1 - seg(v, 0.554, 0.562))
+          compactBarRef.current.style.visibility = op > 0.01 ? 'visible' : 'hidden'
+          compactBarRef.current.style.opacity = op.toFixed(3)
+          compactBarRef.current.style.transform = `translate3d(0, ${y.toFixed(1)}px, 0) scale(${sc.toFixed(3)})`
+        } else {
+          compactBarRef.current.style.visibility = 'hidden'
+          compactBarRef.current.style.opacity = '0'
+        }
+      }
+
+      // Counter below card deck
+      if (deckCounterRef.current) {
+        const showCompactLabel = deckProgress >= 4.55
+        const targetIdx = showCompactLabel ? 5 : curFrontIdx
+        if (targetIdx !== deckIdxRef.current) {
+          deckIdxRef.current = targetIdx
+          deckCounterRef.current.textContent =
+            targetIdx === 5
+              ? '06 / 06 · Actionable triage bar'
+              : `0${targetIdx + 1} / 05 · ${DECK_CARDS[targetIdx].label}`
+        }
+        const counterOp = deckIn * (1 - seg(v, 0.545, 0.558))
+        deckCounterRef.current.style.opacity = (counterOp * 0.65).toFixed(3)
+      }
+    }
+
+    /* =================================================================
+     * ACT 4 (0.560 - 0.735): Horizontal Phone Whip-Carousel (3 Real Views)
+     * ================================================================= */
+    const act4Visible = v >= 0.558 && v <= 0.74
+    if (act4Ref.current) {
+      act4Ref.current.style.visibility = act4Visible ? 'visible' : 'hidden'
+      act4Ref.current.style.willChange = act4Visible ? 'transform, opacity' : 'auto'
+      act4Ref.current.style.opacity = act4Visible ? '1' : '0'
+    }
+
+    if (act4Visible) {
+      const captionWindows: Array<[number, number, number, number]> = [
+        [0.562, 0.582, 0.608, 0.624],
+        [0.62, 0.638, 0.666, 0.682],
+        [0.678, 0.696, 0.716, 0.732],
+      ]
+
+      for (let i = 0; i < 3; i++) {
+        const cap = act4CapRefs.current[i]
+        if (!cap) continue
+        const [a, b, c, d] = captionWindows[i]
+        const cin = easeOutExpo(seg(v, a, b))
+        const cout = easeInQuint(seg(v, c, d))
+        const op = cin * (1 - cout)
+        const y = (1 - cin) * 16 - cout * 16
+        cap.style.visibility = op > 0.01 ? 'visible' : 'hidden'
+        cap.style.opacity = op.toFixed(3)
+        cap.style.transform = `translate3d(0, ${y.toFixed(1)}px, 0)`
+      }
+
+      // View 1: HomeScreen rises from below, then exits left
+      const p0 = act4PhoneRefs.current[0]
+      if (p0) {
+        if (v >= 0.559 && v <= 0.638) {
+          const rise = easeOutExpo(seg(v, 0.56, 0.584))
+          const whipR = easeInQuint(seg(v, 0.61, 0.636))
+          const y = (1 - rise) * 420
+          const x = -whipR * stageW * 0.95
+          const sc = 0.94 + rise * 0.06
+          const op = clamp01(rise * 2) * (1 - seg(v, 0.628, 0.637))
+          p0.style.visibility = op > 0.01 ? 'visible' : 'hidden'
+          p0.style.opacity = op.toFixed(3)
+          p0.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) scale(${sc.toFixed(3)})`
+
+        } else {
+          p0.style.visibility = 'hidden'
+          p0.style.opacity = '0'
+        }
+      }
+
+      // View 2: IncidentsScreen enters from right, exits left
+      const p1 = act4PhoneRefs.current[1]
+      if (p1) {
+        if (v >= 0.609 && v <= 0.696) {
+          const whipIn = easeOutExpo(seg(v, 0.612, 0.638))
+          const whipOut = easeInQuint(seg(v, 0.668, 0.694))
+          const x = (1 - whipIn) * stageW * 0.95 - whipOut * stageW * 0.95
+          const op = clamp01(whipIn * 2.2) * (1 - seg(v, 0.686, 0.695))
+          p1.style.visibility = op > 0.01 ? 'visible' : 'hidden'
+          p1.style.opacity = op.toFixed(3)
+          p1.style.transform = `translate3d(${x.toFixed(1)}px, 0, 0)`
+        } else {
+          p1.style.visibility = 'hidden'
+          p1.style.opacity = '0'
+        }
+      }
+
+      // View 3: CoverageScreen enters from right, exits left into Act 5
+      const p2 = act4PhoneRefs.current[2]
+      if (p2) {
+        if (v >= 0.667 && v <= 0.74) {
+          const whipIn = easeOutExpo(seg(v, 0.67, 0.696))
+          const whipOut = easeInQuint(seg(v, 0.716, 0.738))
+          const x = (1 - whipIn) * stageW * 0.95 - whipOut * stageW * 0.98
+          const op = clamp01(whipIn * 2.2) * (1 - seg(v, 0.73, 0.739))
+          p2.style.visibility = op > 0.01 ? 'visible' : 'hidden'
+          p2.style.opacity = op.toFixed(3)
+          p2.style.transform = `translate3d(${x.toFixed(1)}px, 0, 0)`
+        } else {
+          p2.style.visibility = 'hidden'
+          p2.style.opacity = '0'
+        }
+      }
+    }
+
+    /* =================================================================
+     * ACT 5 (0.735 - 0.855): Camera-Tracking Typewriter + Two-Beat Punchline
+     * ================================================================= */
+    const act5Visible = v >= 0.733 && v <= 0.86
+    if (act5Ref.current) {
+      act5Ref.current.style.visibility = act5Visible ? 'visible' : 'hidden'
+      act5Ref.current.style.willChange = act5Visible ? 'transform, opacity' : 'auto'
+      act5Ref.current.style.opacity = act5Visible ? '1' : '0'
+    }
+
+    if (act5Visible) {
+      // Camera-tracking horizontal typewriter marquee
+      if (typewriterTrackRef.current && typedTextRef.current) {
+        const showType = v >= 0.734 && v <= 0.806
+        typewriterTrackRef.current.style.visibility = showType ? 'visible' : 'hidden'
+        if (showType) {
+          const typeT = seg(v, 0.738, 0.79)
+          const chars = Math.min(TYPEWRITER_TEXT.length, Math.max(2, Math.round(typeT * TYPEWRITER_TEXT.length)))
+          const slice = TYPEWRITER_TEXT.slice(0, chars)
+          if (typedTextRef.current.textContent !== slice) {
+            typedTextRef.current.textContent = slice
+          }
+          const caretOffset = typewriterWidthRef.current * chars / TYPEWRITER_TEXT.length
+          const anchorX = stageW * 0.34
+          const panX = Math.max(0, caretOffset - anchorX)
+          const fadeIn = easeOutExpo(seg(v, 0.735, 0.744))
+          const fadeOut = 1 - easeInQuint(seg(v, 0.792, 0.804))
+          const startX = stageW * 0.5 - Math.min(anchorX, caretOffset * 0.5) - panX
+          typewriterTrackRef.current.style.opacity = (fadeIn * fadeOut).toFixed(3)
+          typewriterTrackRef.current.style.transform = `translate3d(${startX.toFixed(1)}px, -50%, 0)`
+        }
+      }
+
+      // Punchline 1: "No fluff." (-1.5deg tilted)
+      if (punch1Ref.current) {
+        const showP1 = v >= 0.802 && v <= 0.831
+        punch1Ref.current.style.visibility = showP1 ? 'visible' : 'hidden'
+        if (showP1) {
+          const pin = easeOutBack(seg(v, 0.804, 0.816))
+          const pout = easeInQuint(seg(v, 0.822, 0.83))
+          const op = easeOutExpo(seg(v, 0.804, 0.812)) * (1 - pout)
+          const sc = 0.88 + pin * 0.12 + pout * 0.04
+          const y = (1 - pin) * 18 - pout * 24
+          punch1Ref.current.style.opacity = op.toFixed(3)
+          punch1Ref.current.style.transform = `translate3d(0, ${y.toFixed(1)}px, 0) rotate(-1.5deg) scale(${sc.toFixed(3)})`
+        }
+      }
+
+      // Punchline 2: "Just craft." (-1.5deg tilted)
+      if (punch2Ref.current) {
+        const showP2 = v >= 0.828 && v <= 0.858
+        punch2Ref.current.style.visibility = showP2 ? 'visible' : 'hidden'
+        if (showP2) {
+          const pin = easeOutBack(seg(v, 0.83, 0.842))
+          const pout = easeInQuint(seg(v, 0.847, 0.856))
+          const op = easeOutExpo(seg(v, 0.83, 0.838)) * (1 - pout)
+          const sc = 0.88 + pin * 0.12 + pout * 0.04
+          const y = (1 - pin) * 18 - pout * 20
+          punch2Ref.current.style.opacity = op.toFixed(3)
+          punch2Ref.current.style.transform = `translate3d(0, ${y.toFixed(1)}px, 0) rotate(-1.5deg) scale(${sc.toFixed(3)})`
+        }
+      }
+    }
+
+    /* =================================================================
+     * ACT 6 (0.855 - 1.000): Interactive Before/After + Pure White Blend-Out
+     * ================================================================= */
+    const act6Visible = v >= 0.85
+    if (act6Ref.current) {
+      act6Ref.current.style.visibility = act6Visible ? 'visible' : 'hidden'
+      act6Ref.current.style.willChange = act6Visible ? 'transform, opacity' : 'auto'
+      if (act6Visible) {
+        const enter = easeOutExpo(seg(v, 0.852, 0.884))
+        const y = (1 - enter) * 26
+        act6Ref.current.style.opacity = enter.toFixed(3)
+        act6Ref.current.style.transform = `translate3d(0, ${y.toFixed(1)}px, 0)`
+      } else {
+        act6Ref.current.style.opacity = '0'
+      }
+    }
+  }, [])
+
+  useMotionValueEvent(p, 'change', applyFrame)
+
+  useEffect(() => {
+    applyFrame(p.get())
+  }, [applyFrame, p, w, h])
+
+  if (still) {
+    return (
+      <section
+        id="craft"
+        aria-labelledby="film-title"
+        className="section-y scroll-mt-20 bg-canvas text-ink"
+      >
+        <div className="wrap">
+          <SectionHead
+            id="film-title"
+            title="How I make a screen better."
+            lead="Most screens start as pure noise. Compare the dense legacy log against the redesigned triage view."
+          />
+
+          <div className="mt-12 grid items-center gap-10 lg:grid-cols-12">
+            <div className="space-y-4 lg:col-span-6">
+              <div className="rounded-[18px] border border-black/10 bg-white p-4 text-ink shadow-sm">
+                <ActivityCardContent />
+              </div>
+              <div className="rounded-[18px] border border-black/10 bg-white p-4 text-ink shadow-sm">
+                <KpiPairCardContent />
               </div>
             </div>
-          )}
 
-          <div className="relative mt-4 flex h-[104px] w-full max-w-[360px] shrink-0 flex-col items-center">
-            <Feedback scene={scene} request={request} still={still} />
+            <div className="flex justify-center lg:col-span-6">
+              <PhoneBezel scale={0.9}>
+                <StaticComparison />
+              </PhoneBezel>
+            </div>
+          </div>
+        </div>
+      </section>
+    )
+  }
+
+  const heroPhoneScale = w ? Math.max(0.75, Math.min(1.06, (w - 40) / PHONE_W)) : 0.95
+  const carouselPhoneScale =
+    w && h ? Math.max(0.56, Math.min(0.86, (h - 210) / PHONE_H, (w - 48) / PHONE_W)) : 0.8
+  const finaleScale =
+    w && h ? Math.max(0.28, Math.min(0.86, (h - 300) / PHONE_H, (w - 64) / PHONE_W)) : 0.72
+  const isLightChrome = surfaceTone === 'light'
+
+  return (
+    <section
+      ref={track}
+      id="craft"
+      aria-labelledby="film-title"
+      className="relative h-[740svh] scroll-mt-0 bg-canvas text-ink"
+    >
+      <h2 id="film-title" className="sr-only">
+        How I make a screen better.
+      </h2>
+
+      <div
+        ref={box}
+        className={`h-stage sticky top-0 overflow-hidden transition-colors duration-300 ${
+          isLightChrome ? 'bg-canvas text-ink' : 'bg-[#030408] text-white'
+        }`}
+      >
+        <Suspense fallback={null}>
+          <CraftScene3D progressRef={progressRef} progress={p} active={inView} />
+        </Suspense>
+
+        {/* Stage Content */}
+        <div className="relative z-10 size-full overflow-hidden">
+          {/* ===============================================================
+           * ACT 1: Pure White Kinetic Opener
+           * =============================================================== */}
+          <div
+            ref={act1Ref}
+            className="pointer-events-none absolute inset-0 flex items-center justify-center px-6 text-center"
+          >
+            {/* Beat 1: Zoom-out slam */}
+            <p
+              ref={beat1SlamRef}
+              className="absolute text-[clamp(2.25rem,6vw,4.75rem)] font-semibold tracking-[-0.045em] text-ink"
+            >
+              Most screens
+            </p>
+
+            {/* Beat 2: 3-word staggered wave */}
+            <p
+              ref={beat2WrapRef}
+              className="invisible absolute flex flex-wrap justify-center gap-x-[0.3em] text-[clamp(1.9rem,4.8vw,4rem)] font-medium tracking-[-0.035em] text-ink"
+            >
+              {['start', 'as', 'pure'].map((word, idx) => (
+                <span
+                  key={word}
+                  ref={(el) => {
+                    beat2WordRefs.current[idx] = el
+                  }}
+                  className="inline-block"
+                >
+                  {word}
+                </span>
+              ))}
+            </p>
+
+            {/* Beat 3: "NOISE" L->R pop + exponential letter-spacing explosion */}
+            <div
+              ref={noiseWrapRef}
+              className="invisible absolute flex items-center justify-center"
+            >
+              <p
+                ref={noiseLettersRef}
+                className="flex items-center justify-center text-[clamp(2.75rem,8vw,6.25rem)] leading-none font-bold tracking-[0.02em] text-ink uppercase"
+              >
+                {'NOISE'.split('').map((ch, idx) => (
+                  <span
+                    key={`${ch}-${idx}`}
+                    ref={(el) => {
+                      noiseCharRefs.current[idx] = el
+                    }}
+                    className="inline-block"
+                  >
+                    {ch}
+                  </span>
+                ))}
+              </p>
+            </div>
+
+            {/* Beat 4: "So I strip it back." + tilted minimal wireframe phone vector */}
+            <div
+              ref={stripWrapRef}
+              className="invisible absolute flex flex-col items-center justify-center"
+            >
+              <p
+                ref={stripCopyRef}
+                className="text-[clamp(1.75rem,3.6vw,3rem)] font-medium tracking-[-0.035em] text-ink"
+              >
+                So I strip it <span className="font-semibold text-[#0066cc]">back.</span>
+              </p>
+
+              <div ref={stripVectorRef} aria-hidden="true" className="mt-8">
+                <svg width="164" height="190" viewBox="0 0 164 190" fill="none">
+                  {/* Minimal dashed orbital signal arc */}
+                  <path
+                    d="M114 58C136 62 150 78 150 100C150 124 132 142 108 144"
+                    stroke="#0071e3"
+                    strokeWidth="2"
+                    strokeDasharray="4 4"
+                    opacity="0.45"
+                  />
+                  {/* Tilted phone wireframe outline */}
+                  <rect
+                    x="22"
+                    y="12"
+                    width="88"
+                    height="164"
+                    rx="18"
+                    fill="#ffffff"
+                    stroke="#1d1d1f"
+                    strokeWidth="2.5"
+                  />
+                  <rect x="52" y="21" width="28" height="5" rx="2.5" fill="#1d1d1f" />
+                  {/* Clean prioritized blocks inside wireframe */}
+                  <rect x="33" y="40" width="66" height="18" rx="6" fill="#0071e3" fillOpacity="0.12" stroke="#0071e3" strokeWidth="1.5" />
+                  <rect x="33" y="68" width="66" height="36" rx="8" fill="#f5f5f7" stroke="#d2d2d7" strokeWidth="1.2" />
+                  <rect x="41" y="77" width="32" height="5" rx="2.5" fill="#1d1d1f" fillOpacity="0.8" />
+                  <rect x="41" y="88" width="48" height="4" rx="2" fill="#6e6e73" fillOpacity="0.45" />
+                  <rect x="33" y="114" width="30" height="28" rx="6" fill="#f5f5f7" stroke="#d2d2d7" strokeWidth="1.2" />
+                  <rect x="69" y="114" width="30" height="28" rx="6" fill="#0071e3" fillOpacity="0.9" />
+                  {/* Floating cobalt signal badge */}
+                  <circle cx="136" cy="96" r="16" fill="#ffffff" stroke="#0071e3" strokeWidth="2" />
+                  <path d="M130 96L134.5 100.5L142.5 91.5" stroke="#0071e3" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </div>
+            </div>
           </div>
 
-          <ol className="relative mt-2 grid w-full max-w-md px-2 text-center">
-            {CAPTIONS.map(([title, line], i) => (
-              <Show key={title} as="li" p={p} i={i} still={still} dy={10} seq className="col-start-1 row-start-1">
-                <span className="block text-[clamp(1.125rem,1.8vw,1.375rem)] font-semibold tracking-[-0.02em]">{title}</span>
-                <span className="mt-1 block text-[13px] leading-snug text-ink-2 sm:text-[15px]">{line}</span>
-              </Show>
-            ))}
-          </ol>
+          {/* ===============================================================
+           * ACT 2: Hard Dark Cut + Bottom-Rising Hero Phone
+           * =============================================================== */}
+          <div
+            ref={act2Ref}
+            className="pointer-events-none invisible absolute inset-0 flex flex-col items-center justify-center px-6 text-center"
+          >
+            <p
+              ref={act2QWrapRef}
+              className="invisible absolute flex max-w-[16ch] flex-wrap justify-center gap-x-[0.28em] text-[clamp(2rem,5vw,4.25rem)] leading-[1.1] font-medium tracking-[-0.04em] text-white/75"
+            >
+              {['What', 'if', 'clarity', 'came', 'first?'].map((word, idx) => (
+                <span
+                  key={word}
+                  ref={(el) => {
+                    act2QWordRefs.current[idx] = el
+                  }}
+                  className={`inline-block ${idx >= 3 ? 'font-semibold text-white' : ''}`}
+                >
+                  {word}
+                </span>
+              ))}
+            </p>
+
+            <div
+              ref={act2SignalWrapRef}
+              className="invisible absolute inset-0 flex flex-col items-center justify-end overflow-hidden pt-20"
+            >
+              <p className="mb-auto flex flex-wrap justify-center gap-x-[0.28em] pt-4 text-[clamp(1.5rem,3.4vw,2.75rem)] leading-tight font-medium tracking-[-0.035em] text-white">
+                {['Start', 'with', 'the', 'real', 'signal.'].map((word, idx) => (
+                  <span
+                    key={word}
+                    ref={(el) => {
+                      act2CapWordRefs.current[idx] = el
+                    }}
+                    className={`inline-block ${idx >= 3 ? 'font-semibold text-[#2997ff]' : ''}`}
+                  >
+                    {word}
+                  </span>
+                ))}
+              </p>
+
+              <div ref={act2PhoneMotionRef} className="shrink-0">
+                <PhoneBezel scale={heroPhoneScale}>
+                  <HomeScreen scrollOffsetRef={act2InnerScrollRef} />
+                </PhoneBezel>
+              </div>
+            </div>
+          </div>
+
+          {/* ===============================================================
+           * ACT 3: Signature 3D Stacked Peeling Card Deck
+           * =============================================================== */}
+          <div
+            ref={act3Ref}
+            className="pointer-events-none invisible absolute inset-0 flex flex-col items-center justify-center px-5"
+          >
+            <div className="relative mb-12 flex h-[4.5rem] w-full items-center justify-center sm:mb-14">
+              <p
+                ref={act3Head1Ref}
+                className="absolute flex max-w-[20ch] flex-wrap justify-center gap-x-[0.28em] text-center text-[clamp(1.45rem,3.2vw,2.65rem)] leading-tight font-medium tracking-[-0.035em] text-white"
+              >
+                {['Give', 'every', 'metric', 'one', 'clear', 'home.'].map((word, idx) => (
+                  <span
+                    key={word}
+                    ref={(el) => {
+                      act3Head1WordRefs.current[idx] = el
+                    }}
+                    className={`inline-block ${idx >= 3 ? 'font-bold italic' : ''}`}
+                  >
+                    {word}
+                  </span>
+                ))}
+              </p>
+
+              <p
+                ref={act3Head2Ref}
+                className="invisible absolute flex max-w-[20ch] flex-wrap justify-center gap-x-[0.28em] text-center text-[clamp(1.45rem,3.2vw,2.65rem)] leading-tight font-medium tracking-[-0.035em] text-white"
+              >
+                {['Hierarchy', 'before', 'decoration.'].map((word, idx) => (
+                  <span
+                    key={word}
+                    ref={(el) => {
+                      act3Head2WordRefs.current[idx] = el
+                    }}
+                    className={`inline-block ${idx >= 1 ? 'font-bold italic text-[#2997ff]' : ''}`}
+                  >
+                    {word}
+                  </span>
+                ))}
+              </p>
+            </div>
+
+            <div className="relative h-[300px] w-[min(90vw,430px)] sm:h-[325px]">
+              {DECK_CARDS.map((cardItem, idx) => (
+                <div
+                  key={cardItem.id}
+                  ref={(el) => {
+                    cardSlotRefs.current[idx] = el
+                  }}
+                  style={{ color: C.text }}
+                  className="invisible absolute inset-0 flex flex-col justify-center overflow-hidden rounded-[22px] border border-black/10 bg-white p-5 shadow-[0_32px_64px_-24px_rgba(0,0,0,0.65)] sm:p-6"
+                >
+                  {idx === 0 && <ActivityCardContent barRefs={deckBarRefs} />}
+                  {idx === 1 && <KpiPairCardContent />}
+                  {idx === 2 && (
+                    <FirewallCardContent
+                      greenRef={deckFirewallGreenRef}
+                      redRef={deckFirewallRedRef}
+                    />
+                  )}
+                  {idx === 3 && <ConfigChecksCardContent ringRef={deckPassRingRef} />}
+                  {idx === 4 && <CoverageCardContent />}
+
+                  <div
+                    ref={(el) => {
+                      cardShadeRefs.current[idx] = el
+                    }}
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 bg-black opacity-0"
+                  />
+                </div>
+              ))}
+
+              {/* 6th Compact Triage Bar */}
+              <div
+                ref={compactBarRef}
+                style={{ color: C.text }}
+                className="invisible absolute inset-x-0 top-1/2 z-40 flex -translate-y-1/2 items-center justify-between gap-3 rounded-full border border-black/10 bg-white px-4 py-3 shadow-[0_24px_56px_-18px_rgba(0,0,0,0.75)] sm:px-5"
+              >
+                <span className="flex items-center gap-2.5 min-w-0">
+                  <span className="size-2.5 shrink-0 rounded-full bg-[#f53d3d]" />
+                  <span className="truncate text-[13px] font-semibold tracking-[-0.015em] sm:text-[14px]">
+                    8 open incidents · 3 critical
+                  </span>
+                </span>
+                <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#0071e3] px-3 py-1.5 text-[12px] font-semibold text-white">
+                  Jump to triage
+                  <ArrowRight size={12} strokeWidth={2.2} />
+                </span>
+              </div>
+            </div>
+
+            <p
+              ref={deckCounterRef}
+              className="mt-7 font-mono text-[12px] tracking-[0.06em] text-white/65 tabular-nums uppercase"
+            >
+              01 / 05 · Activity trend
+            </p>
+          </div>
+
+          {/* ===============================================================
+           * ACT 4: Horizontal Phone Whip-Carousel (3 Real Views)
+           * =============================================================== */}
+          <div
+            ref={act4Ref}
+            className="pointer-events-none invisible absolute inset-0 flex flex-col items-center justify-center px-5"
+          >
+            <div className="relative mb-6 flex h-12 w-full items-center justify-center">
+              {[
+                ['One glance.', 'System overview'],
+                ['Fast triage.', 'Priority queue'],
+                ['Every state.', 'Checks & coverage'],
+              ].map(([title, sub], idx) => (
+                <p
+                  key={title}
+                  ref={(el) => {
+                    act4CapRefs.current[idx] = el
+                  }}
+                  className="invisible absolute text-center text-[clamp(1.35rem,3vw,2.25rem)] font-medium tracking-[-0.03em] text-white"
+                >
+                  {title}{' '}
+                  <span className="font-normal text-white/55">{sub}</span>
+                </p>
+              ))}
+            </div>
+
+            <div className="relative flex items-center justify-center">
+              <div
+                ref={(el) => {
+                  act4PhoneRefs.current[0] = el
+                }}
+                className="invisible"
+              >
+                <PhoneBezel scale={carouselPhoneScale}>
+                  <HomeScreen />
+                </PhoneBezel>
+              </div>
+
+              <div
+                ref={(el) => {
+                  act4PhoneRefs.current[1] = el
+                }}
+                className="invisible absolute"
+              >
+                <PhoneBezel scale={carouselPhoneScale}>
+                  <IncidentsScreen />
+                </PhoneBezel>
+              </div>
+
+              <div
+                ref={(el) => {
+                  act4PhoneRefs.current[2] = el
+                }}
+                className="invisible absolute"
+              >
+                <PhoneBezel scale={carouselPhoneScale}>
+                  <CoverageScreen />
+                </PhoneBezel>
+              </div>
+            </div>
+          </div>
+
+          {/* ===============================================================
+           * ACT 5: Camera-Tracking Typewriter + Two-Beat Tilted Punchline
+           * =============================================================== */}
+          <div
+            ref={act5Ref}
+            className="pointer-events-none invisible absolute inset-0 overflow-hidden"
+          >
+            {/* Camera-tracking single-line horizontal typewriter */}
+            <div
+              ref={typewriterTrackRef}
+              className="invisible absolute top-1/2 left-0 flex items-center whitespace-nowrap"
+            >
+              <p className="text-[clamp(1.85rem,4.8vw,4rem)] leading-none font-medium tracking-[-0.035em] text-white">
+                <span ref={typewriterMeasureRef} aria-hidden="true" className="pointer-events-none invisible absolute whitespace-pre">{TYPEWRITER_TEXT}</span>
+                <span ref={typedTextRef} />
+                <span
+                  aria-hidden="true"
+                  className="ml-1 inline-block h-[0.9em] w-[3px] animate-pulse bg-[#0071e3] align-middle"
+                />
+              </p>
+            </div>
+
+            {/* Tilted Punchline Beat 1 */}
+            <p
+              ref={punch1Ref}
+              className="invisible absolute inset-x-6 top-1/2 -translate-y-1/2 text-center text-[clamp(2.15rem,5.4vw,4.5rem)] leading-tight font-medium tracking-[-0.04em] text-white"
+            >
+              No <span className="font-bold italic text-[#2997ff]">fluff.</span>
+            </p>
+
+            {/* Tilted Punchline Beat 2 */}
+            <p
+              ref={punch2Ref}
+              className="invisible absolute inset-x-6 top-1/2 -translate-y-1/2 text-center text-[clamp(2.15rem,5.4vw,4.5rem)] leading-tight font-medium tracking-[-0.04em] text-white"
+            >
+              Just <span className="font-bold italic">craft.</span>
+            </p>
+          </div>
+
+          {/* ===============================================================
+           * ACT 6: Interactive Before/After Finale + Pure White Blend-Out
+           * =============================================================== */}
+          <div
+            ref={act6Ref}
+            className={`invisible absolute inset-0 flex flex-col items-center justify-center px-5 pt-12 pb-6 text-center ${
+              finaleInteractive ? 'pointer-events-auto' : 'pointer-events-none'
+            }`}
+          >
+            {/* A stage-wide veil keeps the bloom readable without boxed captions. */}
+            <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10"
+              style={{ background: `linear-gradient(to bottom, ${isLightChrome ? '#ffffff' : '#030408'} 0%, ${isLightChrome ? '#ffffff' : '#030408'} 14%, transparent 48%, transparent 76%, ${isLightChrome ? '#ffffff' : '#030408'} 100%)` }} />
+            <div className="max-w-xl">
+              <h3 className={`text-[clamp(1.75rem,3.4vw,2.6rem)] leading-[1.08] font-semibold tracking-[-0.04em] ${isLightChrome ? 'text-ink' : 'text-white'}`}>
+                Same screen.<br className="sm:hidden" /> A clearer view.
+              </h3>
+              <p className={`mx-auto mt-3 max-w-[34ch] text-[14px] leading-relaxed sm:text-[15px] ${isLightChrome ? 'text-ink-2' : 'text-white/80'}`}>
+                Slide to see what changes when clarity comes first.
+              </p>
+            </div>
+            <ComparisonStage finaleScale={finaleScale} isLightChrome={isLightChrome} finaleInteractive={finaleInteractive} />
+          </div>
         </div>
 
+        {/* Bottom 2px cobalt progress hairline — fades cleanly before <About /> */}
+        <div
+          ref={progressBarWrapRef}
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 bottom-0 z-30 h-[2px]"
+        >
+          <div
+            ref={progressBarRef}
+            className="h-full w-full origin-left bg-[#0071e3]"
+            style={{ transform: 'scaleX(0)' }}
+          />
+        </div>
       </div>
     </section>
   )
 }
 
-/* ---------- Visible for scene i (or scenes i..to), overlapping its neighbours slightly so the swap reads as one move. ---------- */
+/* ---------- Act 3: Dashboard Card Deck Contents ---------- */
 
-function Show({ p, i, to = i, still, dy = 16, seq = false, as = 'div', className = '', children }: {
-  p: MotionValue<number>; i: number; to?: number; still: boolean; dy?: number; seq?: boolean; as?: 'div' | 'li'; className?: string; children: ReactNode
+function ActivityCardContent({
+  barRefs,
+}: {
+  barRefs?: { current: Array<HTMLSpanElement | null> }
 }) {
-  // Text swaps in sequence (old out, then new in) so two lines never sit on top of each other; screens crossfade.
-  const pad = seq ? -0.018 : 0.015
-  const a = S[i] - pad, b = S[to + 1] + pad
-  const opacity = useTransform(p, [a, a + 0.03, b - 0.03, b], [0, 1, 1, 0])
-  const visibility = useTransform(opacity, value => value > 0 ? 'visible' : 'hidden')
-  const y = useTransform(p, [a, a + 0.03, b - 0.03, b], [dy, 0, 0, -dy])
-  const M = as === 'li' ? motion.li : motion.div
-  return <M className={className} style={{ opacity, visibility, y: still ? 0 : y }}>{children}</M>
-}
-
-/* ---------- The backdrop: a canvas of tiles that flip to the next colour in a random order. ---------- */
-
-function Mosaic({ p, w, h, still }: { p: MotionValue<number>; w: number; h: number; still: boolean }) {
-  const ref = useRef<HTMLCanvasElement>(null)
-  const cols = Math.ceil(w / TILE), rows = Math.ceil(h / TILE)
-  // Fixed shuffle (seeded) so the same tiles flip each time you scrub.
-  const order = useMemo(() => {
-    const n = cols * rows, a = Array.from({ length: n }, (_, k) => k)
-    let s = 7
-    for (let k = n - 1; k > 0; k--) { s = (s * 16807) % 2147483647; const j = s % (k + 1); [a[k], a[j]] = [a[j], a[k]] }
-    return a
-  }, [cols, rows])
-
-  // What is on the canvas now; scroll ticks that land on the same picture skip the redraw (most of them).
-  const shown = useRef('')
-  const draw = (v: number) => {
-    if (!cols || !rows) return
-    let from = COLORS[COLORS.length - 1], to = from, t = 0
-    for (let k = 0; k < CUTS.length; k++) {
-      if (v < CUTS[k] - HALF) { from = COLORS[k]; break }
-      if (v <= CUTS[k] + HALF) { from = COLORS[k]; to = COLORS[k + 1]; t = (v - CUTS[k] + HALF) / (2 * HALF); break }
-    }
-    // Chunky steps read as pixels flipping, not a smooth wipe. Reduced motion: a straight cut at the midpoint.
-    t = still ? (t >= 0.5 ? 1 : 0) : Math.round(t * 14) / 14
-    const key = `${from}${to}${t}`
-    if (key === shown.current) return
-    const ctx = ref.current?.getContext('2d', { alpha: false })
-    if (!ctx) return
-    shown.current = key
-    ctx.fillStyle = from
-    ctx.fillRect(0, 0, cols, rows)
-    ctx.fillStyle = to
-    for (let k = 0, n = Math.floor(t * order.length); k < n; k++) {
-      const idx = order[k]
-      ctx.fillRect(idx % cols, Math.floor(idx / cols), 1, 1)
-    }
-  }
-
-  useEffect(() => {
-    const canvas = ref.current
-    if (!canvas || !cols || !rows) return
-    // One canvas pixel per mosaic tile. The browser scales the solid tiles as a single layer.
-    canvas.width = cols
-    canvas.height = rows
-    shown.current = '' // resizing clears the canvas
-    draw(p.get())
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cols, rows, order])
-  useMotionValueEvent(p, 'change', draw)
-
-  return <canvas ref={ref} aria-hidden="true" className="absolute inset-0 size-full [image-rendering:pixelated]" />
-}
-
-/* ---------- The phone and its screens ---------- */
-
-function Phone({ p, still, comparison, onCompare, comparing, highlightCritical }: {
-  p: MotionValue<number>; still: boolean; comparison: number; onCompare: (value: number) => void; comparing: boolean; highlightCritical: boolean
-}) {
-  // The home screen scrolls itself while you read the first step, so the whole dashboard gets seen.
-  const homeScroll = useTransform(p, [0.05, 0.17], [0, -640])
   return (
-    <div
-      role="group"
-      aria-label="Phone showing a security dashboard home screen with incident counts, an alerts chart, firewall decisions and vulnerability severity. It changes to a cluttered old screen, sorted sticky notes, a wireframe and back to the finished design."
-      className="absolute inset-0 rounded-[50px] bg-[#1d1d1f] p-[10px] shadow-[0_50px_100px_-40px_rgba(0,0,0,0.45),inset_0_0_0_1.5px_#3a3a3d]"
-    >
-      <div className="relative grid size-full overflow-hidden rounded-[40px] bg-white">
-        <Show p={p} i={0} still={still} dy={0} className="col-start-1 row-start-1"><HomeScreen scroll={still ? undefined : homeScroll} /></Show>
-        <Show p={p} i={1} still={still} dy={0} className="col-start-1 row-start-1"><MessScreen highlightCritical={highlightCritical} /></Show>
-        <Show p={p} i={2} still={still} dy={0} className="col-start-1 row-start-1"><SortScreen /></Show>
-        <Show p={p} i={3} still={still} dy={0} className="col-start-1 row-start-1"><SketchScreen /></Show>
-        <Show p={p} i={4} still={still} dy={0} className="col-start-1 row-start-1">
-          <ScreenComparison value={comparison} onChange={onCompare} active={comparing} />
-        </Show>
-        <span className="absolute top-2 left-1/2 h-[24px] w-[82px] -translate-x-1/2 rounded-full bg-black" />
+    <div className="flex flex-col gap-3">
+      <CardHead title="Activity" sub="All alerts · Tenant-wide">
+        <span
+          className="flex h-9 items-center gap-1.5 rounded-[6px] border border-[#dee0e3] px-2 text-[12px]"
+          style={{ color: C.ter }}
+        >
+          All alerts <ChevronDown size={15} strokeWidth={2} />
+        </span>
+      </CardHead>
+      <Total value="14,011" label="alerts observed" />
+      <div className="relative h-[168px] w-full">
+        {[36, 76, 116].map((t) => (
+          <span
+            key={t}
+            className="absolute inset-x-0 border-t border-dashed border-[#e9eaec]"
+            style={{ top: t }}
+          />
+        ))}
+        <span className="absolute inset-x-0 top-[146px] border-t border-[#dee0e3]" />
+        <div className="absolute inset-x-0 top-[24px] bottom-[22px] grid grid-cols-7 items-end gap-2 px-2">
+          {days.map(([day, v], i) => (
+            <div key={day} className="flex h-full flex-col items-center justify-end">
+              <span
+                ref={(el) => {
+                  if (barRefs) barRefs.current[i] = el
+                }}
+                className={`w-full max-w-[26px] origin-bottom rounded-t-[6px] ${
+                  i === 3 ? 'bg-[#067ff9]' : 'bg-[#067ff9]/85'
+                }`}
+                style={{ height: `${Math.round((v / 128) * 100)}%` }}
+              />
+            </div>
+          ))}
+        </div>
+        <div
+          className="absolute inset-x-0 bottom-0 grid grid-cols-7 gap-2 px-2 text-center text-[12px]"
+          style={{ color: C.ter }}
+        >
+          {days.map(([day]) => (
+            <span key={day} className="truncate">
+              {day}
+            </span>
+          ))}
+        </div>
+        <div className="absolute top-1 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-[6px] border border-[#e9eaec] bg-white px-2.5 py-1 shadow-[0_4px_12px_#00000014]">
+          <span className="size-2 rounded-[2px]" style={{ background: C.info }} />
+          <span className="text-[12px] font-medium">Nov 28 ·</span>
+          <span className="text-[12px] font-semibold tabular-nums">2,410 alerts</span>
+        </div>
       </div>
     </div>
   )
 }
 
-/** The comparison handle lives on the screen. Bounds account for the phone's CSS scale. */
-function ScreenComparison({ value, onChange, active }: { value: number; onChange: (value: number) => void; active: boolean }) {
+function KpiPairCardContent() {
+  return (
+    <div className="grid grid-cols-2 gap-3">
+      {kpiCards.map(([Icon, value, label, foot]) => (
+        <div
+          key={label}
+          className="flex flex-col gap-2.5 rounded-[12px] border border-[#242e4214] bg-[#fafbfc] p-3"
+        >
+          <div className="flex items-start gap-2.5">
+            <span
+              className="grid size-8 shrink-0 place-items-center rounded-full bg-[#feebeb]"
+              style={{ color: C.red }}
+            >
+              <Icon size={15} strokeWidth={2} />
+            </span>
+            <div className="flex min-w-0 flex-col">
+              <span className="text-[18px] leading-6 font-semibold tracking-[-0.18px] tabular-nums">
+                {value}
+              </span>
+              <span className="text-[12px] leading-4" style={{ color: C.sub }}>
+                {label}
+              </span>
+            </div>
+          </div>
+          <span className="text-[12px] leading-4 font-medium" style={{ color: C.sub }}>
+            {foot}
+          </span>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function FirewallCardContent({
+  greenRef,
+  redRef,
+}: {
+  greenRef?: RefObject<HTMLSpanElement | null>
+  redRef?: RefObject<HTMLSpanElement | null>
+}) {
+  return (
+    <div className="flex flex-col gap-4">
+      <CardHead title="Firewall decisions" sub="Tenant-wide · last 7 days">
+        <TextButton>View data</TextButton>
+      </CardHead>
+      <Total value="12,480" label="recorded decisions" />
+      <div className="flex h-3 w-full gap-0.5 overflow-hidden rounded-full">
+        <span
+          ref={greenRef}
+          className="h-full w-[74%] origin-left"
+          style={{ background: C.green }}
+        />
+        <span
+          ref={redRef}
+          className="h-full w-[26%] origin-left"
+          style={{ background: C.red }}
+        />
+      </div>
+      <div className="flex flex-col gap-2.5">
+        <Legend color={C.green} label="Allowed" value="9,266" />
+        <Legend color={C.red} label="Denied" value="3,214" />
+      </div>
+    </div>
+  )
+}
+
+function ConfigChecksCardContent({
+  ringRef,
+}: {
+  ringRef?: RefObject<HTMLDivElement | null>
+}) {
+  return (
+    <div className="flex flex-col gap-4">
+      <CardHead title="Configuration checks" sub="Tenant-wide · 1/3 endpoints">
+        <Badge tone="amber">Partial</Badge>
+      </CardHead>
+      <div className="flex items-center gap-5">
+        <PassRing ringRef={ringRef} />
+        <div className="flex flex-1 flex-col gap-2.5">
+          <Legend color={C.green} label="Passed" value="377" />
+          <Legend color={C.red} label="Failed" value="1,042" />
+          <Legend color={C.ter} label="Not evaluated" value="27" />
+          <span className="text-[12px] leading-4" style={{ color: C.ter }}>
+            1,419 evaluated checks
+          </span>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function CoverageCardContent() {
+  return (
+    <div className="flex flex-col gap-1">
+      <CardHead title="Monitoring coverage" sub="Domain freshness and assessment scope" />
+      {coverage.slice(0, 4).map(([title, sub, badge, tone]) => (
+        <Row key={title} title={title} sub={sub}>
+          <Badge tone={tone}>{badge}</Badge>
+        </Row>
+      ))}
+    </div>
+  )
+}
+
+
+function ComparisonStage({ finaleScale, isLightChrome, finaleInteractive }: { finaleScale: number; isLightChrome: boolean; finaleInteractive: boolean }) {
+  const [comparison, setComparison] = useState(50)
+  return (
+    <>
+      <div role="group" aria-label="Comparison split presets"
+        className={`mt-5 inline-flex gap-1 rounded-full p-1 ring-1 ${isLightChrome ? 'bg-white ring-black/15' : 'bg-[#0b1425] ring-white/20'}`}>
+        {([[0, 'Before'], [50, 'Compare'], [100, 'After']] as const).map(([value, label]) => (
+          <button key={label} type="button" aria-pressed={comparison === value} disabled={!finaleInteractive}
+            onClick={() => setComparison(value)}
+            className={`min-h-11 min-w-[76px] rounded-full px-4 text-[13px] font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none ${
+              comparison === value
+                ? isLightChrome ? 'bg-ink text-white' : 'bg-white text-ink'
+                : isLightChrome ? 'text-ink-2 hover:bg-studio' : 'text-white/80 hover:bg-white/10'
+            }`}>{label}</button>
+        ))}
+      </div>
+      {finaleScale > 0 && (
+        <div className="mt-5">
+          <PhoneBezel scale={finaleScale}>
+            <ScreenComparison value={comparison} onChange={setComparison} active={finaleInteractive} />
+          </PhoneBezel>
+        </div>
+      )}
+      <p className={`mt-5 flex items-center gap-2 text-[13px] font-medium ${isLightChrome ? 'text-ink-2' : 'text-white/80'}`}>
+        <ShieldCheck size={16} strokeWidth={1.75} aria-hidden="true" />
+        Less noise. Clearer priorities.
+      </p>
+    </>
+  )
+}
+
+function StaticComparison() {
+  const [value, setValue] = useState(50)
+  return <ScreenComparison value={value} onChange={setValue} active />
+}
+
+/* ---------- Phone bezel wrapper ---------- */
+
+function PhoneBezel({ scale, children }: { scale: number; children: ReactNode }) {
+  return (
+    <div className="relative shrink-0" style={{ width: PHONE_W * scale, height: PHONE_H * scale }}>
+      <div
+        className="absolute top-0 left-0 origin-top-left"
+        style={{ width: PHONE_W, height: PHONE_H, transform: `scale(${scale})` }}
+      >
+        <div
+          role="group"
+          aria-label="Phone showing the redesigned security dashboard and before/after comparison"
+          className="absolute inset-0 rounded-[50px] bg-[#1d1d1f] p-[10px] shadow-[0_40px_100px_-24px_rgba(0,0,0,0.85),0_0_0_1px_rgba(255,255,255,0.14)]"
+        >
+          <div className="relative grid size-full overflow-hidden rounded-[40px] bg-white">
+            {children}
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute top-2 left-1/2 z-20 h-[24px] w-[82px] -translate-x-1/2 rounded-full bg-black"
+            />
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/* ---------- Before / After split slider ---------- */
+
+function ScreenComparison({
+  value,
+  onChange,
+  active,
+}: {
+  value: number
+  onChange: (value: number) => void
+  active: boolean
+}) {
   const screen = useRef<HTMLDivElement>(null)
   const updateFromPointer = (clientX: number) => {
     const bounds = screen.current?.getBoundingClientRect()
     if (!bounds?.width) return
     onChange(Math.round(Math.max(0, Math.min(100, 100 - ((clientX - bounds.left) / bounds.width) * 100))))
   }
+  const split = SCREEN_W * (100 - value) / 100
+  const releasePointer = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId)
+  }
+
   return (
-    <div ref={screen} className="relative size-full">
-      <HomeScreen />
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ clipPath: `inset(0 ${value}% 0 0)` }}><MessScreen /></div>
-      <div aria-hidden="true" className="pointer-events-none absolute inset-x-3 top-12 flex justify-between text-[9px] font-semibold">
-        <span className="rounded-full bg-white/90 px-2 py-1 shadow-sm">Before</span>
-        <span className="rounded-full bg-white/90 px-2 py-1 shadow-sm">After</span>
-      </div>
-      <div role="slider" aria-label="Before and after comparison" aria-orientation="horizontal"
-        aria-valuemin={0} aria-valuemax={100} aria-valuenow={100 - value} aria-valuetext={`${value}% finished design`}
-        tabIndex={active ? 0 : -1} aria-hidden={!active} className={`absolute inset-y-0 z-10 flex w-11 -translate-x-1/2 touch-none items-center justify-center outline-none ${active ? 'cursor-ew-resize' : 'pointer-events-none'}`}
-        style={{ left: `${100 - value}%` }}
-        onPointerDown={event => {
-          if (!active || event.button !== 0) return
-          event.currentTarget.setPointerCapture(event.pointerId)
-          updateFromPointer(event.clientX)
-        }}
-        onPointerMove={event => { if (event.currentTarget.hasPointerCapture(event.pointerId)) updateFromPointer(event.clientX) }}
-        onPointerUp={event => { if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId) }}
-        onPointerCancel={event => { if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId) }}
-        onKeyDown={event => {
-          const next = event.key === 'ArrowRight' ? value - 5 : event.key === 'ArrowLeft' ? value + 5 : event.key === 'Home' ? 100 : event.key === 'End' ? 0 : null
-          if (next === null) return
-          event.preventDefault()
-          onChange(Math.max(0, Math.min(100, next)))
-        }}>
-        <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 w-0.5 bg-white shadow-[0_0_4px_#00000070]" />
-        <span aria-hidden="true" className="pointer-events-none relative grid size-9 place-items-center rounded-full border border-black/10 bg-white text-ink shadow-lg in-focus-visible:ring-2 in-focus-visible:ring-[#067ff9]">
-          <ChevronsLeftRight size={18} strokeWidth={2} />
+    <div ref={screen} role="slider" aria-label="Reveal the redesigned dashboard"
+      aria-orientation="horizontal" aria-valuemin={0} aria-valuemax={100}
+      aria-valuenow={value} aria-valuetext={`${value}% redesigned dashboard`}
+      tabIndex={active ? 0 : -1} aria-hidden={!active}
+      className={`relative size-full touch-pan-y outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-brand ${active ? 'cursor-ew-resize' : 'pointer-events-none'}`}
+      onPointerDown={event => {
+        if (!active || event.button !== 0) return
+        event.currentTarget.focus({ preventScroll: true })
+        event.currentTarget.setPointerCapture(event.pointerId)
+        updateFromPointer(event.clientX)
+      }}
+      onPointerMove={event => {
+        if (active && event.currentTarget.hasPointerCapture(event.pointerId)) updateFromPointer(event.clientX)
+      }}
+      onPointerUp={releasePointer} onPointerCancel={releasePointer}
+      onKeyDown={event => {
+        if (!active) return
+        const next = event.key === 'ArrowRight' || event.key === 'ArrowUp' ? value + 5
+          : event.key === 'ArrowLeft' || event.key === 'ArrowDown' ? value - 5
+          : event.key === 'PageUp' ? value + 10 : event.key === 'PageDown' ? value - 10
+          : event.key === 'Home' ? 0 : event.key === 'End' ? 100 : null
+        if (next === null) return
+        event.preventDefault()
+        onChange(Math.max(0, Math.min(100, next)))
+      }}>
+      <div aria-hidden="true" className="pointer-events-none size-full select-none">
+        <HomeScreen />
+        <div className="absolute inset-0" style={{ clipPath: `inset(0 ${value}% 0 0)` }}><LegacyScreen /></div>
+        <div className="absolute inset-x-3 top-10 z-10 flex justify-between text-[12px] font-semibold text-ink">
+          <span className={`rounded-full bg-white px-2 py-1 shadow-sm ring-1 ring-black/10 ${value === 100 ? 'invisible' : ''}`}>Before</span>
+          <span className={`rounded-full bg-white px-2 py-1 shadow-sm ring-1 ring-black/10 ${value === 0 ? 'invisible' : ''}`}>After</span>
+        </div>
+        <span className="absolute inset-y-0 left-0 z-10 w-0.5 bg-brand shadow-[0_0_8px_#00000035]" style={{ transform: `translate3d(${Math.max(0, Math.min(SCREEN_W - 2, split - 1))}px,0,0)` }} />
+        <span className="absolute top-1/2 left-0 z-10 grid size-11 -translate-y-1/2 place-items-center rounded-full border border-black/10 bg-white text-brand shadow-lg"
+          style={{ transform: `translate3d(${Math.max(0, Math.min(SCREEN_W - 44, split - 22))}px,-50%,0)` }}>
+          <ChevronsLeftRight size={20} strokeWidth={2} />
         </span>
       </div>
     </div>
   )
 }
 
-/* ---------- Home: Kshitiz's Figma "Home · Light" (430 × 932 frame), drawn at design size and scaled to the phone. ---------- */
+/* ---------- Home & Companion Security App Screens (430 × 932 Figma Design) ---------- */
 
-const C = { text: '#26282c', sub: '#5e636e', ter: '#9196a1', info: '#067ff9', red: '#f53d3d', orange: '#f36a25', green: '#1da54a' }
+const C = {
+  text: '#26282c',
+  sub: '#5e636e',
+  ter: '#9196a1',
+  info: '#067ff9',
+  red: '#f53d3d',
+  orange: '#f36a25',
+  green: '#1da54a',
+}
 const card = 'flex w-full flex-col overflow-hidden rounded-[6px] border border-[#242e4214] bg-white p-3'
-const DESIGN_W = 430
 
 const kpiCards: [LucideIcon, string, string, string][] = [
   [TriangleAlert, '8', 'Open incidents', '3 critical/high'],
@@ -272,8 +1483,21 @@ const kpiCards: [LucideIcon, string, string, string][] = [
   [Database, '3 / 25', 'Assessed assets', '3 of 25 inventory assets'],
   [TriangleAlert, '3', 'Critical exposures', '0 known-exploited'],
 ]
-const days: [string, number][] = [['Nov 25', 91], ['Nov 26', 107], ['Nov 27', 98], ['Nov 28', 121], ['Nov 29', 112], ['Nov 30', 84], ['Dec 1', 89]]
-const severity: [string, number, string, string][] = [['Critical', 15, C.red, '180'], ['High', 226, C.orange, '2640'], ['Medium', 111, C.info, '1290'], ['Low', 9, C.ter, '110']]
+const days: [string, number][] = [
+  ['Nov 25', 91],
+  ['Nov 26', 107],
+  ['Nov 27', 98],
+  ['Nov 28', 121],
+  ['Nov 29', 112],
+  ['Nov 30', 84],
+  ['Dec 1', 89],
+]
+const severity: [string, number, string, string][] = [
+  ['Critical', 15, C.red, '180'],
+  ['High', 226, C.orange, '2640'],
+  ['Medium', 111, C.info, '1290'],
+  ['Low', 9, C.ter, '110'],
+]
 
 type Tone = 'green' | 'amber' | 'orange' | 'blue' | 'neutral'
 const tones: Record<Tone, [string, string, string]> = {
@@ -296,46 +1520,136 @@ const attention: [string, string][] = [
   ['Multiple Windows application errors', 'INC-0139 · Unassigned · Oct 27'],
   ['Windows application error event', 'INC-0117 · Unassigned · Oct 1'],
 ]
-const homeTabs: [LucideIcon, string][] = [[Home, 'Home'], [TriangleAlert, 'Incidents'], [Zap, 'Alerts'], [LayoutGrid, 'More']]
+const homeTabs: [LucideIcon, string][] = [
+  [Home, 'Home'],
+  [TriangleAlert, 'Incidents'],
+  [Zap, 'Alerts'],
+  [LayoutGrid, 'More'],
+]
 
-export function HomeScreen({ scroll }: { scroll?: MotionValue<number> }) {
+function PhoneStatusBar() {
+  return (
+    <div className="flex h-[59px] w-full items-center px-2.5">
+      <span className="flex-1 pt-[5px] text-center text-[18px] leading-7 font-medium">1:47</span>
+      <span className="w-[126px]" />
+      <span className="flex flex-1 items-center justify-center gap-[5px] pt-[5px]">
+        <span className="flex h-3 items-end gap-[2px]">
+          {[5, 7, 9, 12].map((b) => (
+            <span key={b} className="w-[3px] rounded-[1px] bg-current" style={{ height: b }} />
+          ))}
+        </span>
+        <Wifi size={17} strokeWidth={2.5} />
+        <span className="relative h-[13px] w-[27px] rounded-[4px] border-[1.5px] border-current/40 p-[1.5px]">
+          <span className="block size-full rounded-[2px] bg-current" />
+          <span className="absolute top-[3px] -right-[4px] h-[4px] w-[2px] rounded-r-[1px] bg-current/40" />
+        </span>
+      </span>
+    </div>
+  )
+}
+
+function PhoneBottomDock({ activeTab }: { activeTab: number }) {
+  return (
+    <>
+      <div className="absolute bottom-[22px] left-5 flex h-[72px] w-[390px] items-center justify-between rounded-full border border-[#dee0e3] bg-white/95 px-2">
+        {homeTabs.map(([Icon, label], i) => (
+          <span
+            key={label}
+            className={`flex h-14 w-[84px] flex-col items-center justify-center gap-1 rounded-full text-[12px] leading-4 font-medium ${
+              i === activeTab ? 'bg-[#edf5fd]' : ''
+            }`}
+            style={{ color: i === activeTab ? C.info : C.sub }}
+          >
+            <Icon size={20} strokeWidth={2} />
+            {label}
+          </span>
+        ))}
+      </div>
+      <span className="absolute bottom-2 left-1/2 h-[5px] w-[139px] -translate-x-1/2 rounded-full bg-[#090a0b]" />
+    </>
+  )
+}
+
+export function HomeScreen({
+  scrollOffsetRef,
+}: {
+  scrollOffsetRef?: RefObject<HTMLDivElement | null>
+} = {}) {
   const k = SCREEN_W / DESIGN_W
   return (
     <div className="relative size-full overflow-hidden bg-white" style={{ color: C.text }}>
-      <div className="absolute top-0 left-0 origin-top-left" style={{ width: DESIGN_W, height: SCREEN_H / k, transform: `scale(${k})` }}>
-        <motion.div className="absolute top-[142px] left-5 flex w-[390px] flex-col gap-3 pb-32" style={{ y: scroll }}>
+      <div
+        className="absolute top-0 left-0 origin-top-left"
+        style={{ width: DESIGN_W, height: SCREEN_H / k, transform: `scale(${k})` }}
+      >
+        <div
+          ref={scrollOffsetRef}
+          className="absolute top-[142px] left-5 flex w-[390px] flex-col gap-3 pb-32"
+        >
           <div className="grid grid-cols-2 gap-2">
             {kpiCards.map(([Icon, value, label, foot]) => (
-              <div key={label} className="flex flex-col gap-3 rounded-[12px] border border-[#242e4214] bg-white p-3">
+              <div
+                key={label}
+                className="flex flex-col gap-3 rounded-[12px] border border-[#242e4214] bg-white p-3"
+              >
                 <div className="flex items-start gap-3">
-                  <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[#feebeb]" style={{ color: C.red }}>
+                  <span
+                    className="grid size-8 shrink-0 place-items-center rounded-full bg-[#feebeb]"
+                    style={{ color: C.red }}
+                  >
                     <Icon size={16} strokeWidth={2} />
                   </span>
                   <div className="flex min-w-0 flex-col gap-1">
-                    <span className="text-[18px] leading-[28px] font-semibold tracking-[-0.18px] tabular-nums">{value}</span>
-                    <span className="text-[12px] leading-4 tracking-[-0.12px]" style={{ color: C.sub }}>{label}</span>
+                    <span className="text-[18px] leading-[28px] font-semibold tracking-[-0.18px] tabular-nums">
+                      {value}
+                    </span>
+                    <span className="text-[12px] leading-4 tracking-[-0.12px]" style={{ color: C.sub }}>
+                      {label}
+                    </span>
                   </div>
                 </div>
-                <span className="text-[12px] leading-4 font-medium tracking-[-0.12px]" style={{ color: C.sub }}>{foot}</span>
+                <span
+                  className="text-[12px] leading-4 font-medium tracking-[-0.12px]"
+                  style={{ color: C.sub }}
+                >
+                  {foot}
+                </span>
               </div>
             ))}
           </div>
 
           <div className={`${card} gap-4`}>
             <CardHead title="Activity" sub="All alerts · Tenant-wide">
-              <span className="flex h-10 items-center gap-2 rounded-[6px] border border-[#dee0e3] px-2 text-[12px] shadow-[0_1px_1px_#19181b0a]" style={{ color: C.ter }}>
+              <span
+                className="flex h-10 items-center gap-2 rounded-[6px] border border-[#dee0e3] px-2 text-[12px] shadow-[0_1px_1px_#19181b0a]"
+                style={{ color: C.ter }}
+              >
                 All alerts <ChevronDown size={18} strokeWidth={2} />
               </span>
             </CardHead>
             <Total value="14,011" label="alerts observed" />
             <div className="relative h-[230px] w-[366px]">
-              {[56, 106, 156].map(t => <span key={t} className="absolute inset-x-0 border-t border-dashed border-[#e9eaec]" style={{ top: t }} />)}
+              {[56, 106, 156].map((t) => (
+                <span
+                  key={t}
+                  className="absolute inset-x-0 border-t border-dashed border-[#e9eaec]"
+                  style={{ top: t }}
+                />
+              ))}
               <span className="absolute inset-x-0 top-[206px] border-t border-[#dee0e3]" />
               <span className="absolute top-[56px] left-[159.86px] h-[150px] w-[46.29px] rounded-[6px] bg-[#eeeff1]" />
               {days.map(([day, v], i) => (
                 <div key={day}>
-                  <span className="absolute w-7 rounded-t-[6px]" style={{ left: 52.29 * i + 12.14, top: 206 - v, height: v, background: C.info }} />
-                  <span className="absolute top-[212px] w-[52.29px] text-center text-[12px] leading-4" style={{ left: 52.29 * i, color: C.ter }}>{day}</span>
+                  <span
+                    className="absolute w-7 rounded-t-[6px]"
+                    style={{ left: 52.29 * i + 12.14, top: 206 - v, height: v, background: C.info }}
+                  />
+                  <span
+                    className="absolute top-[212px] w-[52.29px] text-center text-[12px] leading-4"
+                    style={{ left: 52.29 * i, color: C.ter }}
+                  >
+                    {day}
+                  </span>
                 </div>
               ))}
               <div className="absolute top-[29px] left-[130px] flex flex-col gap-1 rounded-[6px] border border-[#e9eaec] bg-white px-2.5 py-1.5 shadow-[0_4px_12px_#00000014]">
@@ -350,7 +1664,9 @@ export function HomeScreen({ scroll }: { scroll?: MotionValue<number> }) {
           </div>
 
           <div className={`${card} gap-4`}>
-            <CardHead title="Firewall decisions" sub="Tenant-wide · last 7 days"><TextButton>View data</TextButton></CardHead>
+            <CardHead title="Firewall decisions" sub="Tenant-wide · last 7 days">
+              <TextButton>View data</TextButton>
+            </CardHead>
             <Total value="12,480" label="recorded decisions" />
             <div className="flex gap-0.5">
               <span className="h-2.5 w-[270px] rounded-l-full" style={{ background: C.green }} />
@@ -367,7 +1683,9 @@ export function HomeScreen({ scroll }: { scroll?: MotionValue<number> }) {
             <div className="flex flex-col gap-2.5">
               {severity.map(([label, width, color, value]) => (
                 <div key={label} className="flex items-center gap-2 text-[12px] leading-4">
-                  <span className="w-14" style={{ color: C.sub }}>{label}</span>
+                  <span className="w-14" style={{ color: C.sub }}>
+                    {label}
+                  </span>
                   <span className="h-[22px] rounded-[6px]" style={{ width, background: color }} />
                   <span className="font-medium tabular-nums">{value}</span>
                 </div>
@@ -376,25 +1694,35 @@ export function HomeScreen({ scroll }: { scroll?: MotionValue<number> }) {
           </div>
 
           <div className={`${card} gap-4`}>
-            <CardHead title="Configuration checks" sub="Tenant-wide · 1/3 endpoints"><Badge tone="amber">Partial</Badge></CardHead>
+            <CardHead title="Configuration checks" sub="Tenant-wide · 1/3 endpoints">
+              <Badge tone="amber">Partial</Badge>
+            </CardHead>
             <div className="flex items-center gap-4">
               <PassRing />
               <div className="flex flex-1 flex-col gap-2.5">
                 <Legend color={C.green} label="Passed" value="377" />
                 <Legend color={C.red} label="Failed" value="1,042" />
                 <Legend color={C.ter} label="Not evaluated" value="27" />
-                <span className="text-[12px] leading-4" style={{ color: C.ter }}>1,419 evaluated checks</span>
+                <span className="text-[12px] leading-4" style={{ color: C.ter }}>
+                  1,419 evaluated checks
+                </span>
               </div>
             </div>
           </div>
 
           <div className={`${card} gap-1`}>
             <CardHead title="Monitoring coverage" sub="Domain freshness and assessment scope" />
-            {coverage.map(([title, sub, badge, tone]) => <Row key={title} title={title} sub={sub}><Badge tone={tone}>{badge}</Badge></Row>)}
+            {coverage.map(([title, sub, badge, tone]) => (
+              <Row key={title} title={title} sub={sub}>
+                <Badge tone={tone}>{badge}</Badge>
+              </Row>
+            ))}
           </div>
 
           <div className={`${card} gap-1`}>
-            <CardHead title="Needs attention" sub="Top incidents, findings and overdue fixes"><TextButton>View all</TextButton></CardHead>
+            <CardHead title="Needs attention" sub="Top incidents, findings and overdue fixes">
+              <TextButton>View all</TextButton>
+            </CardHead>
             {attention.map(([title, sub]) => (
               <Row key={sub} title={title} sub={sub}>
                 <Badge tone="orange">High</Badge>
@@ -402,44 +1730,150 @@ export function HomeScreen({ scroll }: { scroll?: MotionValue<number> }) {
               </Row>
             ))}
           </div>
-        </motion.div>
+        </div>
 
-        {/* Top bar: status bar and greeting, frosted over the content */}
+        {/* Top bar */}
         <div className="absolute inset-x-0 top-0 flex h-[142px] flex-col items-center gap-5 bg-white/95 pb-5">
-          <div className="flex h-[59px] w-full items-center px-2.5">
-            <span className="flex-1 pt-[5px] text-center text-[18px] leading-7 font-medium">1:47</span>
-            <span className="w-[126px]" />
-            <span className="flex flex-1 items-center justify-center gap-[5px] pt-[5px]">
-              <span className="flex h-3 items-end gap-[2px]">{[5, 7, 9, 12].map(b => <span key={b} className="w-[3px] rounded-[1px] bg-current" style={{ height: b }} />)}</span>
-              <Wifi size={17} strokeWidth={2.5} />
-              <span className="relative h-[13px] w-[27px] rounded-[4px] border-[1.5px] border-current/40 p-[1.5px]">
-                <span className="block size-full rounded-[2px] bg-current" />
-                <span className="absolute top-[3px] -right-[4px] h-[4px] w-[2px] rounded-r-[1px] bg-current/40" />
-              </span>
-            </span>
-          </div>
+          <PhoneStatusBar />
           <div className="flex w-[390px] items-center justify-between">
             <div className="flex flex-col">
-              <span className="text-[14px] leading-5 font-medium tracking-[-0.14px]" style={{ color: C.ter }}>Good morning,</span>
+              <span
+                className="text-[14px] leading-5 font-medium tracking-[-0.14px]"
+                style={{ color: C.ter }}
+              >
+                Good morning,
+              </span>
               <span className="text-[16px] leading-6 font-semibold tracking-[-0.16px]">Alex Morgan</span>
             </div>
             <div className="flex items-center gap-2">
-              <span className="grid size-11 place-items-center rounded-full border border-[#dee0e3]"><Bell size={20} strokeWidth={2} /></span>
-              <span className="grid size-10 place-items-center rounded-full bg-[#eeeff1] text-[12px] leading-4 font-medium" style={{ color: C.sub }}>AB</span>
+              <span className="grid size-11 place-items-center rounded-full border border-[#dee0e3]">
+                <Bell size={20} strokeWidth={2} />
+              </span>
+              <span
+                className="grid size-10 place-items-center rounded-full bg-[#eeeff1] text-[12px] leading-4 font-medium"
+                style={{ color: C.sub }}
+              >
+                AB
+              </span>
             </div>
           </div>
         </div>
 
-        {/* Floating bottom navigation and home indicator */}
-        <div className="absolute bottom-[22px] left-5 flex h-[72px] w-[390px] items-center justify-between rounded-full border border-[#dee0e3] bg-white/95 px-2">
-          {homeTabs.map(([Icon, label], i) => (
-            <span key={label} className={`flex h-14 w-[84px] flex-col items-center justify-center gap-1 rounded-full text-[12px] leading-4 font-medium ${i === 0 ? 'bg-[#edf5fd]' : ''}`} style={{ color: i === 0 ? C.info : C.sub }}>
-              <Icon size={20} strokeWidth={2} />
-              {label}
+        <PhoneBottomDock activeTab={0} />
+      </div>
+    </div>
+  )
+}
+
+function IncidentsScreen() {
+  const k = SCREEN_W / DESIGN_W
+  const incidents = [
+    ['INC-0142', 'Windows application error burst', 'WIN-SRV-04 · 12m ago', 'Critical', 'orange'],
+    ['INC-0139', 'Repeated privileged auth failure', 'AUTH-GW-01 · 38m ago', 'High', 'orange'],
+    ['INC-0117', 'Anomalous outbound firewall spike', 'EDGE-FW-02 · 2h ago', 'High', 'amber'],
+    ['VUL-0204', 'Unpatched OpenSSL dependency', 'APP-NODE-09 · 5h ago', 'Critical', 'orange'],
+  ] as const
+
+  return (
+    <div className="relative size-full overflow-hidden bg-white" style={{ color: C.text }}>
+      <div
+        className="absolute top-0 left-0 origin-top-left"
+        style={{ width: DESIGN_W, height: SCREEN_H / k, transform: `scale(${k})` }}
+      >
+        <div className="absolute inset-x-0 top-0 bg-white/95 pb-4">
+          <PhoneStatusBar />
+          <div className="mx-auto flex w-[390px] items-center justify-between pt-2">
+            <div>
+              <span className="text-[13px] font-medium" style={{ color: C.ter }}>
+                Triage queue
+              </span>
+              <h4 className="text-[20px] leading-7 font-semibold tracking-[-0.2px]">Incidents</h4>
+            </div>
+            <Badge tone="orange">3 critical</Badge>
+          </div>
+          <div className="mx-auto mt-3 flex w-[390px] gap-2">
+            <span className="rounded-full bg-[#067ff9] px-3.5 py-1.5 text-[12px] font-semibold text-white">
+              All · 8
             </span>
+            <span className="rounded-full border border-[#dee0e3] px-3.5 py-1.5 text-[12px] font-medium text-[#5e636e]">
+              Critical · 3
+            </span>
+            <span className="rounded-full border border-[#dee0e3] px-3.5 py-1.5 text-[12px] font-medium text-[#5e636e]">
+              Unassigned · 5
+            </span>
+          </div>
+        </div>
+
+        <div className="absolute top-[190px] left-5 flex w-[390px] flex-col gap-3">
+          {incidents.map(([id, title, meta, label, tone]) => (
+            <div key={id} className={`${card} gap-2.5 p-3.5`}>
+              <div className="flex items-center justify-between">
+                <span className="font-mono text-[12px] font-semibold" style={{ color: C.info }}>
+                  {id}
+                </span>
+                <Badge tone={tone}>{label}</Badge>
+              </div>
+              <span className="text-[14px] leading-5 font-semibold tracking-[-0.14px]">{title}</span>
+              <span className="text-[12px] leading-4" style={{ color: C.sub }}>
+                {meta}
+              </span>
+            </div>
           ))}
         </div>
-        <span className="absolute bottom-2 left-1/2 h-[5px] w-[139px] -translate-x-1/2 rounded-full bg-[#090a0b]" />
+
+        <PhoneBottomDock activeTab={1} />
+      </div>
+    </div>
+  )
+}
+
+function CoverageScreen() {
+  const k = SCREEN_W / DESIGN_W
+  return (
+    <div className="relative size-full overflow-hidden bg-white" style={{ color: C.text }}>
+      <div
+        className="absolute top-0 left-0 origin-top-left"
+        style={{ width: DESIGN_W, height: SCREEN_H / k, transform: `scale(${k})` }}
+      >
+        <div className="absolute inset-x-0 top-0 bg-white/95 pb-4">
+          <PhoneStatusBar />
+          <div className="mx-auto flex w-[390px] items-center justify-between pt-2">
+            <div>
+              <span className="text-[13px] font-medium" style={{ color: C.ter }}>
+                Posture &amp; telemetry
+              </span>
+              <h4 className="text-[20px] leading-7 font-semibold tracking-[-0.2px]">System health</h4>
+            </div>
+            <ShieldCheck size={22} strokeWidth={2} style={{ color: C.info }} />
+          </div>
+        </div>
+
+        <div className="absolute top-[140px] left-5 flex w-[390px] flex-col gap-3">
+          <div className={`${card} gap-3 p-3.5`}>
+            <CardHead title="Configuration checks" sub="Tenant-wide · 1/3 endpoints">
+              <Badge tone="amber">Partial</Badge>
+            </CardHead>
+            <div className="flex items-center gap-4">
+              <PassRing />
+              <div className="flex flex-1 flex-col gap-2">
+                <Legend color={C.green} label="Passed" value="377" />
+                <Legend color={C.red} label="Failed" value="1,042" />
+                <Legend color={C.ter} label="Not evaluated" value="27" />
+              </div>
+            </div>
+          </div>
+
+          <div className={`${card} gap-1 p-3.5`}>
+            <CardHead title="Monitoring coverage" sub="Domain freshness" />
+            {coverage.slice(0, 4).map(([title, sub, badge, tone]) => (
+              <Row key={title} title={title} sub={sub}>
+                <Badge tone={tone}>{badge}</Badge>
+              </Row>
+            ))}
+          </div>
+        </div>
+
+        <PhoneBottomDock activeTab={2} />
       </div>
     </div>
   )
@@ -450,7 +1884,9 @@ function CardHead({ title, sub, children }: { title: string; sub: string; childr
     <div className="flex w-full items-center gap-2">
       <div className="flex min-w-0 flex-1 flex-col gap-0.5 whitespace-nowrap">
         <span className="text-[14px] leading-5 font-semibold tracking-[-0.14px]">{title}</span>
-        <span className="text-[12px] leading-4 tracking-[-0.12px]" style={{ color: C.sub }}>{sub}</span>
+        <span className="text-[12px] leading-4 tracking-[-0.12px]" style={{ color: C.sub }}>
+          {sub}
+        </span>
       </div>
       {children}
     </div>
@@ -461,20 +1897,28 @@ function Total({ value, label }: { value: string; label: string }) {
   return (
     <div className="flex items-baseline gap-1.5 whitespace-nowrap">
       <span className="text-[20px] leading-7 font-semibold tracking-[-0.2px] tabular-nums">{value}</span>
-      <span className="text-[12px] leading-4 tracking-[-0.12px]" style={{ color: C.sub }}>{label}</span>
+      <span className="text-[12px] leading-4 tracking-[-0.12px]" style={{ color: C.sub }}>
+        {label}
+      </span>
     </div>
   )
 }
 
 function TextButton({ children }: { children: ReactNode }) {
-  return <span className="flex h-11 items-center px-4 text-[13px] leading-[18px] font-medium" style={{ color: C.info }}>{children}</span>
+  return (
+    <span className="flex h-11 items-center px-4 text-[13px] leading-[18px] font-medium" style={{ color: C.info }}>
+      {children}
+    </span>
+  )
 }
 
 function Legend({ color, label, value }: { color: string; label: string; value: string }) {
   return (
     <div className="flex w-full items-center gap-2 text-[12px] leading-4">
       <span className="size-2 rounded-full" style={{ background: color }} />
-      <span className="flex-1" style={{ color: C.sub }}>{label}</span>
+      <span className="flex-1" style={{ color: C.sub }}>
+        {label}
+      </span>
       <span className="font-medium tabular-nums">{value}</span>
     </div>
   )
@@ -483,7 +1927,10 @@ function Legend({ color, label, value }: { color: string; label: string; value: 
 function Badge({ tone, children }: { tone: Tone; children: ReactNode }) {
   const [bg, fg, dot] = tones[tone]
   return (
-    <span className="flex h-5 shrink-0 items-center gap-1 rounded-[6px] px-2 text-[12px] leading-4 font-medium whitespace-nowrap" style={{ background: bg, color: fg }}>
+    <span
+      className="flex h-5 shrink-0 items-center gap-1 rounded-[6px] px-2 text-[12px] leading-4 font-medium whitespace-nowrap"
+      style={{ background: bg, color: fg }}
+    >
       <span className="size-1.5 rounded-full" style={{ background: dot }} />
       {children}
     </span>
@@ -495,7 +1942,9 @@ function Row({ title, sub, children }: { title: string; sub: string; children: R
     <div className="flex min-h-14 w-full items-center gap-3 border-b border-[#e9eaec] py-3">
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="truncate text-[13px] leading-[18px] font-medium">{title}</span>
-        <span className="truncate text-[12px] leading-4" style={{ color: C.sub }}>{sub}</span>
+        <span className="truncate text-[12px] leading-4" style={{ color: C.sub }}>
+          {sub}
+        </span>
       </div>
       {children}
     </div>
@@ -503,181 +1952,152 @@ function Row({ title, sub, children }: { title: string; sub: string; children: R
 }
 
 /** 120px radial: passed, failed and not evaluated out of all checks, starting at 12 o'clock. */
-function PassRing() {
-  const r = 52, c = 2 * Math.PI * r, total = 377 + 1042 + 27, gap = 3
-  const parts: [number, string][] = [[377, C.green], [1042, C.red], [27, C.ter]]
+function PassRing({ ringRef }: { ringRef?: RefObject<HTMLDivElement | null> } = {}) {
+  const r = 52
+  const c = 2 * Math.PI * r
+  const total = 377 + 1042 + 27
+  const gap = 3
+  const parts: [number, string][] = [
+    [377, C.green],
+    [1042, C.red],
+    [27, C.ter],
+  ]
   let start = 0
   return (
     <div className="relative size-[120px] shrink-0">
-      <svg width="120" height="120" viewBox="0 0 120 120" aria-hidden="true" className="-rotate-90">
-        <circle cx="60" cy="60" r={r} fill="none" stroke="#eeeff1" strokeWidth="14" />
-        {parts.map(([n, color]) => {
-          const len = (n / total) * c
-          const el = <circle key={color} cx="60" cy="60" r={r} fill="none" stroke={color} strokeWidth="14" strokeDasharray={`${Math.max(len - gap, 1)} ${c}`} strokeDashoffset={-start} />
-          start += len
-          return el
-        })}
-      </svg>
-      <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <span className="text-[18px] leading-7 font-semibold tracking-[-0.18px] tabular-nums">26.6%</span>
-        <span className="text-[12px] leading-4" style={{ color: C.sub }}>pass rate</span>
-      </div>
-    </div>
-  )
-}
-
-/* ---------- The old screen: the same product with zero UX/UI thought (illustrative) ---------- */
-
-const kpis = [['ALERTS', '14011'], ['INCIDENTS', '8'], ['TRIAGE', '941'], ['ASSETS', '3/25'], ['CRIT', '3'], ['DENIED', '3214']]
-const rows = [
-  ['INC-0142', 'WIN APP ERR', 'HIGH'], ['INC-0139', 'WIN APP ERR x12', 'HIGH'], ['INC-0131', 'FW DENY', 'MED'], ['INC-0128', 'LOGIN FAIL', 'LOW'],
-  ['INC-0117', 'WIN APP ERR', 'HIGH'], ['INC-0110', 'AGENT OFFLINE', 'CRIT'], ['INC-0102', 'FIM N/A', '??'], ['INC-0099', 'SCAN', 'OK'],
-]
-
-function MessScreen({ highlightCritical = false }: { highlightCritical?: boolean }) {
-  return (
-    <div className="flex size-full flex-col bg-[#f3f4f6] pt-11 font-['Arial',sans-serif] text-[#111]">
-      <div className="bg-[#1d4ed8] py-1.5 text-center text-[11px] font-bold text-white">SECURITY MONITOR v2.3</div>
-      <div className="flex border-b border-[#9ca3af] bg-[#e5e7eb] text-[8px]">
-        {['Home', 'Alerts', 'Dash', 'Logs', 'Admin', 'More'].map(t => <span key={t} className="flex-1 border-r border-[#9ca3af] py-1 text-center">{t}</span>)}
-      </div>
-      <div className="bg-[#fde047] py-1 text-center text-[8.5px] font-bold text-[#dc2626]">NEW FEATURES!!! CLICK HERE!!!</div>
-      <div className="grid grid-cols-3 gap-1 p-1.5">
-        {kpis.map(([k, v], i) => (
-          <div key={k} className={`border border-[#9ca3af] bg-white py-1 text-center transition-colors ${highlightCritical && k === 'CRIT' ? 'ring-2 ring-[#067ff9] bg-[#eaf4ff]' : ''}`}>
-            <div className="text-[7px] text-[#6b7280]">{k}</div>
-            <div className={`text-[10px] font-bold tabular-nums ${i % 2 ? 'text-[#16a34a]' : 'text-[#dc2626]'}`}>{v}</div>
-          </div>
-        ))}
-      </div>
-      <div className="mx-1.5 flex flex-col items-center border border-[#9ca3af] bg-white py-2">
-        <span className="text-[8px] font-bold">ALERT PIE CHART</span>
-        <div className="relative mt-2 h-[64px] w-[130px]">
-          <span className="absolute inset-x-0 top-[12px] h-[50px] rounded-[50%] bg-[#7f1d1d]" />
-          <span className="absolute inset-x-0 top-0 h-[50px] rounded-[50%]" style={{ background: 'conic-gradient(#ef4444 0 18%,#f59e0b 0 30%,#eab308 0 41%,#22c55e 0 52%,#06b6d4 0 63%,#3b82f6 0 74%,#8b5cf6 0 83%,#ec4899 0)' }} />
-        </div>
-      </div>
-      <table className="mx-1.5 mt-1.5 border-collapse bg-white text-center text-[8.5px]">
-        <tbody>
-          {rows.map(r => (
-            <tr key={r[0]} className={highlightCritical && r[2] === 'CRIT' ? 'bg-[#dcedff] outline-2 outline-[#067ff9]' : ''}>{r.map((c, i) => <td key={i} className={`border border-[#d1d5db] py-1 tabular-nums ${i === 2 ? (c === 'OK' ? 'text-[#16a34a]' : 'text-[#dc2626]') : ''}`}>{c}</td>)}</tr>
-          ))}
-        </tbody>
-      </table>
-      <div className="mx-1.5 mt-1.5 bg-[#fecaca] py-1 text-center text-[8px] font-bold text-[#7f1d1d]">ERROR: SESSION EXPIRES IN 00:59</div>
-      <div className="mt-auto flex items-center gap-1.5 px-2 pb-6 text-[8.5px]">
-        <span className="border-2 border-[#9ca3af] bg-[#e5e7eb] px-1.5 font-bold">SUBMIT</span>
-        <span className="rounded-full border border-[#16a34a] px-2 text-[#16a34a]">Save</span>
-        <span className="text-[#dc2626] underline">cancel</span>
-        <span className="text-[#9ca3af] underline">acknowledge</span>
-      </div>
-    </div>
-  )
-}
-
-const columns: [string, string, string[]][] = [
-  ['Must', '#fff1a8', ['Open incidents first', 'Severity at a glance', 'One alert total']],
-  ['Next', '#ffd6e7', ['Firewall decisions', 'Coverage status']],
-  ['Later', '#cfe8ff', ['Dark mode', 'Export PDF']],
-]
-const tilt = ['-rotate-2', 'rotate-1', '-rotate-1', 'rotate-2']
-
-function SortScreen() {
-  return (
-    <div className="flex size-full flex-col bg-[#fbfaf7] px-3.5 pt-12">
-      <div className="text-[15px] font-semibold tracking-[-0.02em] text-ink">Requests, sorted</div>
-      <div className="mt-0.5 text-[11px] text-ink-3">7 notes · 3 groups</div>
-      <div className="mt-4 flex flex-col gap-4">
-        {columns.map(([name, color, notes]) => (
-          <div key={name}>
-            <div className="mb-1.5 text-[10.5px] font-semibold text-ink-2">{name}</div>
-            <div className="flex flex-wrap gap-2">
-              {notes.map((n, k) => (
-                <span key={n} className={`${tilt[k % 4]} w-[78px] rounded-[3px] px-2 py-2.5 text-[10.5px] leading-[1.25] text-ink shadow-[0_6px_10px_-6px_rgba(0,0,0,0.35)]`} style={{ background: color }}>
-                  {n}
-                </span>
-              ))}
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
-  )
-}
-
-const dash = 'border-[1.5px] border-dashed border-[#9a9aa0]'
-
-/** Wireframe of the home screen: four tiles, a chart card, list rows and the floating tab bar. */
-function SketchScreen() {
-  return (
-    <div className="flex size-full flex-col gap-2.5 bg-white px-3.5 pt-12 pb-4">
-      <div className="flex items-center justify-between">
-        <div className="flex flex-col gap-1.5"><span className="h-2 w-16 rounded-full bg-[#e4e4e7]" /><span className="h-3 w-24 rounded-full bg-[#d4d4d8]" /></div>
-        <div className="flex gap-1.5"><span className={`${dash} size-7 rounded-full`} /><span className={`${dash} size-7 rounded-full`} /></div>
-      </div>
-      <div className="grid grid-cols-2 gap-1.5">
-        {[0, 1, 2, 3].map(k => (
-          <div key={k} className={`${dash} flex gap-2 rounded-lg p-2`}>
-            <span className={`${dash} size-5 shrink-0 rounded-full`} />
-            <div className="flex flex-1 flex-col gap-1"><span className="h-2.5 w-1/2 rounded-full bg-[#d4d4d8]" /><span className="h-1.5 w-4/5 rounded-full bg-[#ececef]" /></div>
-          </div>
-        ))}
-      </div>
-      <div className={`${dash} relative h-[118px] rounded-lg`}>
-        <svg className="absolute inset-0 size-full text-[#c4c4c8]" preserveAspectRatio="none" viewBox="0 0 100 100" aria-hidden="true">
-          <line x1="0" y1="0" x2="100" y2="100" stroke="currentColor" strokeWidth="0.8" vectorEffect="non-scaling-stroke" />
-          <line x1="100" y1="0" x2="0" y2="100" stroke="currentColor" strokeWidth="0.8" vectorEffect="non-scaling-stroke" />
+      <div ref={ringRef} className="size-full -rotate-90">
+        <svg width="120" height="120" viewBox="0 0 120 120" aria-hidden="true">
+          <circle cx="60" cy="60" r={r} fill="none" stroke="#eeeff1" strokeWidth="14" />
+          {parts.map(([n, color]) => {
+            const len = (n / total) * c
+            const el = (
+              <circle
+                key={color}
+                cx="60"
+                cy="60"
+                r={r}
+                fill="none"
+                stroke={color}
+                strokeWidth="14"
+                strokeDasharray={`${Math.max(len - gap, 1)} ${c}`}
+                strokeDashoffset={-start}
+              />
+            )
+            start += len
+            return el
+          })}
         </svg>
       </div>
-      {[0, 1, 2].map(k => (
-        <div key={k} className="flex items-center gap-3">
-          <div className="flex flex-1 flex-col gap-1.5"><span className="h-2.5 w-3/5 rounded-full bg-[#e4e4e7]" /><span className="h-2 w-2/5 rounded-full bg-[#ececef]" /></div>
-          <span className={`${dash} h-4 w-12 rounded-md`} />
-        </div>
-      ))}
-      <div className={`${dash} mt-auto flex h-11 items-center justify-around rounded-full px-2`}>
-        {[0, 1, 2, 3].map(k => <span key={k} className={`${dash} size-5 rounded-full`} />)}
+      <div className="absolute inset-0 flex flex-col items-center justify-center">
+        <span className="text-[18px] leading-7 font-semibold tracking-[-0.18px] tabular-nums">26.6%</span>
+        <span className="text-[12px] leading-4" style={{ color: C.sub }}>
+          pass rate
+        </span>
       </div>
     </div>
   )
 }
 
-/* ---------- Feedback stays outside the scaled phone, readable at every screen size. ---------- */
+/* ---------- Realistic pre-redesign enterprise screen (Before) ---------- */
 
-const REQUESTS = [
-  ['Manager', 'Can we add a 3D chart?'],
-  ['SOC lead', 'Put every alert on the home screen.'],
-  ['Analyst', 'Where are the critical ones?'],
-  ['Client', 'I can never find anything.'],
+const LEGACY_METRICS = [
+  ['Alerts', '14,011'],
+  ['Incidents', '8'],
+  ['Triage', '941'],
+  ['Assets', '3 / 25'],
+  ['Critical', '3'],
+  ['Denied', '3,214'],
 ] as const
 
-function Feedback({ scene, request, still }: { scene: number; request: number; still: boolean }) {
-  const messages = [
-    ['The finished screen', 'One place to see what needs attention.'],
-    REQUESTS[request],
-    ['Set the priorities', 'Critical issues first. Extra features can wait.'],
-    ['Find the structure', 'Group the essentials before polishing the pixels.'],
-    ['See the difference', 'Drag the handle on the screen to compare.'],
-  ]
-  const [who, message] = messages[scene]
+const LEGACY_EVENTS = [
+  ['INC-0142', 'WIN_APP_ERR', 'HIGH'],
+  ['INC-0139', 'WIN_APP_ERR', 'HIGH'],
+  ['FW-9021', 'PKT_DROP_ETH0', 'MED'],
+  ['CFG-041', 'POLICY_DRIFT', 'WARN'],
+  ['INC-0117', 'WIN_APP_ERR', 'HIGH'],
+  ['VUL-204', 'CVE_2025_118', 'CRIT'],
+  ['FIM-000', 'NO_STREAM_SRC', 'N/A'],
+  ['NET-812', 'TLS_HANDSHAKE', 'LOW'],
+] as const
+
+function LegacyScreen() {
   return (
-    <div className={`relative w-full ${scene === 4 ? 'min-h-[35px]' : 'min-h-[76px]'}`}>
-      {scene !== 4 && <span aria-hidden="true" className="absolute inset-x-3 top-2 bottom-[-4px] rounded-[16px] bg-white/45" />}
-      <AnimatePresence mode="wait" initial={false}>
-        <motion.div key={`${scene}-${scene === 1 ? request : 0}`}
-          initial={still ? false : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: still ? 0 : -6 }}
-          transition={{ duration: still ? 0 : 0.15 }}
-          className={scene === 4 ? 'relative text-center' : 'relative rounded-[16px] border border-white/70 bg-white/95 px-4 py-3 shadow-[0_8px_25px_-16px_#26384b50]'}>
-          {scene !== 4 && (
-            <div className="mb-1.5 flex items-center gap-2">
-              <ShieldCheck size={14} strokeWidth={1.75} className="shrink-0 text-[#067ff9]" aria-hidden="true" />
-              <span className="text-[11px] font-semibold text-ink">{who}</span>
-              {scene === 1 && <span className="ml-auto text-[10px] text-ink-3">Feedback {request + 1} / 4</span>}
+    <div className="flex size-full flex-col bg-[#f3f4f6] pt-11 font-sans text-[#1f2937]">
+      <div className="flex items-center justify-between border-y border-[#d1d5db] bg-[#e5e7eb] px-2.5 py-2">
+        <span className="text-[12px] font-semibold tracking-tight text-[#111827]">
+          Security Console
+        </span>
+        <div className="flex gap-1 text-[12px] font-medium text-[#374151]">
+          {['Filter', 'CSV', 'Sync'].map((btn) => (
+            <span
+              key={btn}
+              className="rounded-[2px] border border-[#9ca3af] bg-white px-1.5 py-0.5"
+            >
+              {btn}
+            </span>
+          ))}
+        </div>
+      </div>
+
+      <div className="grid grid-cols-6 border-b border-[#d1d5db] bg-[#f9fafb] text-[12px] font-medium text-[#4b5563]">
+        {['Overview', 'Incidents', 'Triage', 'Assets', 'Firewall', 'Rules'].map((tab, i) => (
+          <span
+            key={tab}
+            className={`truncate border-r border-[#d1d5db] py-1.5 text-center last:border-r-0 ${
+              i === 0 ? 'bg-white font-semibold text-[#111827]' : ''
+            }`}
+          >
+            {tab}
+          </span>
+        ))}
+      </div>
+
+      <div className="grid grid-cols-3 gap-1 p-2">
+        {LEGACY_METRICS.map(([label, val]) => (
+          <div key={label} className="border border-[#d1d5db] bg-white px-1.5 py-1.5 text-left">
+            <div className="text-[12px] text-[#6b7280]">{label}</div>
+            <div className="mt-0.5 font-mono text-[12px] font-semibold tabular-nums text-[#111827]">
+              {val}
             </div>
-          )}
-          <p className="text-[12px] leading-snug text-ink sm:text-[13px]">{message}</p>
-        </motion.div>
-      </AnimatePresence>
+          </div>
+        ))}
+      </div>
+
+      <div className="mx-2 flex-1 overflow-hidden border border-[#d1d5db] bg-white">
+        <div className="border-b border-[#d1d5db] bg-[#f9fafb] px-2 py-1 text-[12px] font-semibold text-[#374151]">
+          RAW EVENT LOG (TENANT-ALL)
+        </div>
+        <table className="w-full border-collapse text-left text-[12px]">
+          <thead>
+            <tr className="border-b border-[#e5e7eb] bg-[#f9fafb] text-[12px] text-[#6b7280]">
+              <th className="px-2 py-1 font-medium">ID</th>
+              <th className="px-1 py-1 font-medium">SIGNAL</th>
+              <th className="px-2 py-1 text-right font-medium">SEV</th>
+            </tr>
+          </thead>
+          <tbody className="font-mono">
+            {LEGACY_EVENTS.map(([id, signal, sev]) => (
+              <tr key={id} className="border-b border-[#f3f4f6] last:border-b-0">
+                <td className="px-2 py-1.5 text-[#374151] tabular-nums">{id}</td>
+                <td className="max-w-[110px] truncate px-1 py-1.5 text-[#4b5563]">{signal}</td>
+                <td className="px-2 py-1.5 text-right font-semibold text-[#374151]">{sev}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <div className="mt-auto flex items-center justify-between border-t border-[#d1d5db] bg-[#e5e7eb] px-2.5 pt-2 pb-5 text-[12px] text-[#4b5563]">
+        <span className="font-mono tabular-nums">1–8 of 14,011</span>
+        <div className="flex gap-1">
+          <span className="rounded-[2px] border border-[#9ca3af] bg-white px-1.5 py-0.5">
+            Prev
+          </span>
+          <span className="rounded-[2px] border border-[#9ca3af] bg-white px-1.5 py-0.5">
+            Next
+          </span>
+        </div>
+      </div>
     </div>
   )
 }

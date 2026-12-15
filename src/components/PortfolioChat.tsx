@@ -3,6 +3,12 @@ import { useReducedMotion } from 'framer-motion'
 import {
   ArrowUp,
   ArrowUpRight,
+  BriefcaseBusiness,
+  Camera,
+  Code2,
+  GraduationCap,
+  Mail,
+  MessageSquareText,
   Check,
   ChevronDown,
   Copy,
@@ -19,7 +25,7 @@ import {
 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { DialogClose, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
+import { DialogClose, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Kbd } from '@/components/ui/kbd'
 import { contact, person } from '@/data/site'
@@ -31,6 +37,7 @@ import {
   type PortfolioReply,
   type ResponseStyle,
 } from '@/lib/portfolioChatEngine'
+import { useMedia } from '@/lib/useMedia'
 import { useScrollLock } from '@/lib/useScrollLock'
 
 type ChatMessage = {
@@ -54,6 +61,16 @@ type ChatThread = {
   messages: ChatMessage[]
 }
 
+const TOPIC_ICONS = [BriefcaseBusiness, GraduationCap, Code2, Camera, Mail]
+const STARTER_ICONS = [BriefcaseBusiness, GraduationCap, Code2, Mail]
+const STARTER_TINTS = ['bg-pastel-sky', 'bg-pastel-sage', 'bg-pastel-sand', 'bg-pastel-peach']
+const STARTER_COPY = [
+  ['Explore the work', 'Product design, desktop apps & mobile experiences'],
+  ['Follow the journey', 'Design roles, teaching & the path so far'],
+  ['Inside the toolkit', 'From Figma systems to working React interfaces'],
+  ['Start a conversation', 'Get in touch about a role, project, or class'],
+]
+
 const makeId = () => Math.random().toString(36).slice(2, 10)
 
 const createEmptyThread = (): ChatThread => ({
@@ -65,6 +82,7 @@ const createEmptyThread = (): ChatThread => ({
 
 export default function PortfolioChat({ open, setOpen }: { open: boolean; setOpen: (open: boolean) => void }) {
   const still = useReducedMotion() ?? false
+  const isDesktop = useMedia('(min-width: 48rem)')
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [style, setStyle] = useState<ResponseStyle>('concise')
   const [threads, setThreads] = useState<ChatThread[]>(() => [createEmptyThread()])
@@ -368,16 +386,17 @@ export default function PortfolioChat({ open, setOpen }: { open: boolean; setOpe
       <DialogContent
         showCloseButton={false}
         aria-describedby={hintId}
-        overlayClassName="supports-backdrop-filter:backdrop-blur-none data-open:animate-none data-closed:animate-none"
+        overlayClassName="supports-backdrop-filter:backdrop-blur-sm duration-150 motion-reduce:animate-none"
         onOpenAutoFocus={event => {
           const target = window.matchMedia('(min-width: 48rem)').matches ? inputRef.current : closeRef.current
           if (!target) return
           event.preventDefault()
           target.focus({ preventScroll: true })
         }}
-        className="inset-0 top-0 left-0 grid h-[100dvh] w-full max-w-none translate-x-0 translate-y-0 grid-rows-[minmax(0,1fr)] gap-0 overflow-hidden overscroll-none rounded-none border-0 bg-canvas p-0 text-ink data-open:animate-none data-closed:animate-none sm:top-3 sm:left-3 sm:h-[calc(100dvh-1.5rem)] sm:w-[calc(100vw-1.5rem)] sm:translate-x-0 sm:translate-y-0 sm:rounded-[20px] sm:border sm:border-hairline lg:top-4 lg:left-4 lg:h-[calc(100dvh-2rem)] lg:w-[calc(100vw-2rem)]"
+        className="inset-0 top-0 left-0 grid h-[100dvh] w-full max-w-none translate-x-0 translate-y-0 grid-rows-[minmax(0,1fr)] gap-0 overflow-hidden overscroll-none rounded-none border-0 bg-canvas p-0 text-ink data-open:animate-none data-closed:animate-none sm:inset-auto sm:top-1/2 sm:left-1/2 sm:h-[min(900px,calc(100dvh-3rem))] sm:w-[calc(100vw-3rem)] sm:max-w-[1320px] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-[28px] sm:border sm:border-white/80 sm:shadow-[0_32px_100px_-20px_#15283f55]"
       >
-        <div className="relative grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[280px_minmax(0,1fr)]">
+        <DialogTitle className="sr-only">Kshitiz’s portfolio assistant</DialogTitle>
+        <div className="relative grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[248px_minmax(0,1fr)]">
           {/* Mobile sidebar backdrop */}
           {sidebarOpen && (
             <button
@@ -388,19 +407,21 @@ export default function PortfolioChat({ open, setOpen }: { open: boolean; setOpe
             />
           )}
 
-          {/* ChatGPT-style thread & quick-topic sidebar */}
+          {/* Thread history and quick topics */}
           <aside
             aria-label="Chat history and quick topics"
-            className={`absolute inset-y-0 left-0 z-30 flex w-[280px] flex-col border-r border-hairline bg-studio transition-transform duration-200 ease-(--ease-out) motion-reduce:transition-none md:static md:translate-x-0 ${
+            inert={!sidebarOpen && !isDesktop}
+            aria-hidden={!sidebarOpen && !isDesktop}
+            className={`absolute inset-y-0 left-0 z-30 flex w-[min(280px,calc(100vw-3rem))] flex-col border-r border-black/[0.06] bg-studio md:w-auto transition-transform duration-200 ease-(--ease-out) motion-reduce:transition-none md:static md:translate-x-0 ${
               sidebarOpen ? 'translate-x-0 shadow-float' : '-translate-x-full md:translate-x-0'
             }`}
           >
-            <div className="flex items-center justify-between gap-2 border-b border-hairline px-3 py-2.5">
+            <div className="flex items-center justify-between gap-2 border-b border-hairline px-3 pt-[calc(0.625rem+env(safe-area-inset-top))] pb-2.5 md:pt-2.5">
               <Button
                 type="button"
                 variant="outline"
                 onClick={startNewChat}
-                className="min-h-11 flex-1 justify-start gap-2 rounded-[12px] bg-white px-3 text-[14px] font-semibold text-ink hover:bg-white/90"
+                className="min-h-12 flex-1 justify-start gap-2 rounded-[14px] border-ink bg-ink px-4 text-[14px] font-semibold text-white hover:bg-ink/90"
               >
                 <Plus size={16} strokeWidth={1.75} aria-hidden="true" />
                 New chat
@@ -415,7 +436,7 @@ export default function PortfolioChat({ open, setOpen }: { open: boolean; setOpe
               </button>
             </div>
 
-            <div className="flex-1 overflow-y-auto overscroll-contain p-3">
+            <div className="flex-1 overflow-y-auto overscroll-contain px-3 py-5">
               <p className="px-2 text-[13px] font-semibold text-ink-3">Conversations</p>
               <ul className="mt-1.5 space-y-1">
                 {threads.map(thread => {
@@ -436,7 +457,7 @@ export default function PortfolioChat({ open, setOpen }: { open: boolean; setOpe
                             : 'text-ink-2 hover:bg-black/[0.04]'
                         }`}
                       >
-                        <span className="truncate">{thread.title}</span>
+                        <MessageSquareText size={16} className="mr-2 shrink-0 text-ink-3" aria-hidden="true" /><span className="truncate">{thread.title}</span>
                       </button>
                       {threads.length > 1 && (
                         <button
@@ -455,7 +476,9 @@ export default function PortfolioChat({ open, setOpen }: { open: boolean; setOpe
 
               <p className="mt-6 px-2 text-[13px] font-semibold text-ink-3">Quick topics</p>
               <ul className="mt-1.5 space-y-1">
-                {QUICK_TOPICS.map(topic => (
+                {QUICK_TOPICS.map((topic, index) => {
+                  const TopicIcon = TOPIC_ICONS[index]
+                  return (
                   <li key={topic.label}>
                     <button
                       type="button"
@@ -463,16 +486,17 @@ export default function PortfolioChat({ open, setOpen }: { open: boolean; setOpe
                       onClick={() => sendPrompt(topic.prompt, true)}
                       className="flex min-h-11 w-full items-center justify-between gap-2 rounded-[11px] px-2.5 text-left text-[13px] text-ink-2 hover:bg-black/[0.04] hover:text-ink disabled:opacity-50"
                     >
-                      <span className="truncate">{topic.label}</span>
+                      <TopicIcon size={17} strokeWidth={1.75} className="shrink-0 text-ink-3" aria-hidden="true" /><span className="min-w-0 flex-1">{topic.label}</span>
                       <ArrowUpRight size={14} strokeWidth={1.75} className="shrink-0 text-ink-3" aria-hidden="true" />
                     </button>
                   </li>
-                ))}
+                  )
+                })}
               </ul>
             </div>
 
             <div className="border-t border-hairline p-3">
-              <div className="flex items-center gap-2.5 rounded-[14px] bg-white p-2.5 shadow-[0_1px_2px_rgb(0_0_0/0.05)]">
+              <div className="flex items-center gap-2.5 rounded-[18px] border border-black/[0.04] bg-white/80 p-3 shadow-[0_1px_2px_rgb(0_0_0/0.05)]">
                 <img
                   src={person.avatar.src}
                   width={36}
@@ -488,7 +512,7 @@ export default function PortfolioChat({ open, setOpen }: { open: boolean; setOpe
                   href={`mailto:${contact.email}`}
                   aria-label="Email Kshitiz"
                   title={`Email ${contact.email}`}
-                  className="grid size-10 shrink-0 place-items-center rounded-full text-brand hover:bg-brand/10"
+                  className="grid size-11 shrink-0 place-items-center rounded-full text-brand hover:bg-brand/10"
                 >
                   <ArrowUpRight size={16} strokeWidth={1.75} aria-hidden="true" />
                 </a>
@@ -497,8 +521,8 @@ export default function PortfolioChat({ open, setOpen }: { open: boolean; setOpe
           </aside>
 
           {/* Main conversation column */}
-          <div className="flex min-h-0 min-w-0 flex-col bg-canvas">
-            <header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-hairline px-3 sm:px-4">
+          <div className="portfolio-chat-surface relative flex min-h-0 min-w-0 flex-col">
+            <header className="flex min-h-[calc(3.5rem+env(safe-area-inset-top))] shrink-0 items-center pt-[env(safe-area-inset-top)] md:min-h-14 md:pt-0 justify-between gap-2 border-b border-black/[0.06] bg-white/75 px-3 sm:px-5">
               <div className="flex min-w-0 items-center gap-1.5">
                 <Button
                   type="button"
@@ -519,8 +543,8 @@ export default function PortfolioChat({ open, setOpen }: { open: boolean; setOpe
                       variant="ghost"
                       className="min-h-11 gap-2 rounded-[12px] px-2.5 text-[14px] font-semibold text-ink hover:bg-studio"
                     >
-                      <span>Kshitiz Assistant</span>
-                      <Badge variant="secondary" className="h-6 rounded-full px-2 text-[13px] font-medium text-ink-2">
+                      <span className="hidden sm:inline">Kshitiz Assistant</span><span className="sm:hidden">Assistant</span>
+                      <Badge variant="secondary" className="hidden h-6 rounded-full px-2 text-[13px] font-medium text-ink-2 sm:inline-flex">
                         {style === 'concise' ? 'Concise' : 'Detailed'}
                       </Badge>
                       <ChevronDown size={14} strokeWidth={1.75} className="text-ink-3" aria-hidden="true" />
@@ -578,38 +602,36 @@ export default function PortfolioChat({ open, setOpen }: { open: boolean; setOpe
               </div>
             </header>
 
-            <div ref={messagesRef} className="flex-1 overflow-y-auto overscroll-contain px-4 py-6 sm:px-8">
-              <div className="mx-auto flex w-full max-w-[780px] flex-col">
+            <div ref={messagesRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-6 sm:px-8">
+              <div className={`mx-auto flex w-full max-w-[780px] flex-col ${activeThread.messages.length === 0 ? 'min-h-full justify-center' : ''}`}>
                 {activeThread.messages.length === 0 ? (
-                  <div className="my-auto py-4 sm:py-8">
+                  <div className="py-3 sm:py-6">
                     <div className="flex flex-col items-center text-center">
-                      <img
-                        src={person.avatar.src}
-                        width={56}
-                        height={56}
-                        alt="Clay portrait of Kshitiz"
-                        className="size-14 rounded-full object-cover ring-1 ring-black/10"
-                      />
-                      <DialogTitle className="mt-4 text-[clamp(1.375rem,2.4vw,1.75rem)] font-semibold tracking-[-0.03em] text-ink">
-                        Ask anything about Kshitiz
-                      </DialogTitle>
-                      <DialogDescription className="mt-2 max-w-[46ch] text-[15px] leading-relaxed text-ink-2">
-                        Explore verified work, 4+ years of UI/UX &amp; React engineering experience, lecturing at PCPS &amp; Techspire, or how to get in touch.
-                      </DialogDescription>
+                      <div className="relative mb-5 rounded-[28px] bg-white/80 p-2 shadow-[0_8px_32px_-12px_#243e5f30] ring-1 ring-white">
+                        <img src={person.avatar.src} width={72} height={72} alt="Clay portrait of Kshitiz" className="size-16 rounded-[22px] object-cover sm:size-[72px]" />
+                        <span aria-hidden="true" className="absolute -right-1 -bottom-1 grid size-7 place-items-center rounded-full border-4 border-white bg-pastel-sky text-brand"><MessageSquareText size={13} strokeWidth={2} /></span>
+                      </div>
+                      <h2 className="max-w-[18ch] text-[clamp(1.75rem,3vw,2.5rem)] leading-[1.1] font-semibold tracking-[-0.045em] text-ink">
+                        What would you like to know?
+                      </h2>
+                      <p className="mt-4 max-w-[42ch] text-[16px] leading-relaxed text-ink-2">
+                        Explore Kshitiz’s work, experience, and approach to design. Pick a starting point or ask below.
+                      </p>
                     </div>
 
-                    <div className="mt-8 grid gap-2.5 sm:grid-cols-2">
-                      {STARTER_PROMPTS.map(item => (
-                        <button
-                          key={item.title}
-                          type="button"
-                          onClick={() => sendPrompt(item.prompt)}
-                          className="press flex min-h-11 flex-col items-start rounded-[16px] border border-hairline bg-studio/70 p-4 text-left transition-colors hover:border-black/15 hover:bg-studio focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-                        >
-                          <span className="text-[14px] font-semibold text-ink">{item.title}</span>
-                          <span className="mt-1 text-[13px] leading-snug text-ink-2">{item.description}</span>
-                        </button>
-                      ))}
+                    <div className="mt-7 grid gap-3 sm:mt-9 sm:grid-cols-2">
+                      {STARTER_PROMPTS.map((item, index) => {
+                        const StarterIcon = STARTER_ICONS[index]
+                        const [title, description] = STARTER_COPY[index]
+                        return (
+                          <button key={item.title} type="button" onClick={() => sendPrompt(item.prompt)}
+                            className="chat-starter group flex min-h-11 items-start gap-3 rounded-[20px] border border-black/[0.07] bg-white/85 p-4 text-left shadow-[0_2px_8px_-5px_#1d1d1f20] focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-focus sm:p-5">
+                            <span className={`grid size-10 shrink-0 place-items-center rounded-[13px] text-ink-2 ${STARTER_TINTS[index]}`}><StarterIcon size={20} strokeWidth={1.6} aria-hidden="true" /></span>
+                            <span className="min-w-0 flex-1"><span className="block text-[15px] font-semibold leading-snug text-ink">{title}</span><span className="mt-1 block text-[13px] leading-relaxed text-ink-2">{description}</span></span>
+                            <ArrowUpRight size={16} strokeWidth={1.75} className="mt-0.5 shrink-0 text-ink-3 transition-colors group-hover:text-brand" aria-hidden="true" />
+                          </button>
+                        )
+                      })}
                     </div>
                   </div>
                 ) : (
@@ -765,7 +787,7 @@ export default function PortfolioChat({ open, setOpen }: { open: boolean; setOpe
               </div>
             </div>
 
-            <div className="shrink-0 border-t border-hairline bg-canvas px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:px-8">
+            <div className="shrink-0 px-4 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:px-8 sm:pt-4 sm:pb-5">
               <form
                 className="mx-auto max-w-[780px]"
                 onSubmit={event => {
@@ -773,7 +795,7 @@ export default function PortfolioChat({ open, setOpen }: { open: boolean; setOpe
                   sendPrompt(draft)
                 }}
               >
-                <div className="flex items-end gap-2 rounded-[22px] border border-hairline bg-studio/70 p-2 pl-4 transition-colors duration-150 focus-within:border-brand focus-within:bg-canvas">
+                <div className="liquid-glass chat-composer flex items-end gap-3 rounded-[24px] p-2.5 pl-4 ring-1 ring-black/10 focus-within:ring-2 focus-within:ring-brand/60 sm:pl-5">
                   <textarea
                     ref={inputRef}
                     rows={1}
@@ -783,9 +805,9 @@ export default function PortfolioChat({ open, setOpen }: { open: boolean; setOpe
                       resizeInput(event.currentTarget)
                     }}
                     onKeyDown={onComposerKeyDown}
-                    placeholder="Ask about projects, experience, stack, or contact…"
+                    placeholder="Ask me something…"
                     aria-label="Message Kshitiz’s portfolio assistant"
-                    className="max-h-36 min-h-11 flex-1 resize-none bg-transparent py-2.5 text-[16px] leading-snug text-ink placeholder:text-ink-3 focus:outline-none"
+                    className="max-h-36 min-h-11 min-w-0 flex-1 resize-none bg-transparent py-2.5 text-[16px] leading-snug text-ink placeholder:text-ink-3 focus:outline-none"
                   />
                   {streamingMsgId ? (
                     <Button
@@ -810,7 +832,7 @@ export default function PortfolioChat({ open, setOpen }: { open: boolean; setOpe
                   )}
                 </div>
                 <p id={hintId} className="mt-2 text-center text-[13px] text-ink-3">
-                  Replies are generated locally from Kshitiz’s verified portfolio &amp; LinkedIn facts.
+                  Answers are based on Kshitiz’s portfolio.<span className="ml-2 hidden lg:inline">Enter to send · Shift + Enter for a new line</span>
                 </p>
               </form>
             </div>
