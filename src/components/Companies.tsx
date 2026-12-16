@@ -1,3 +1,4 @@
+import { scrollReveal } from '@/lib/scrollReveal'
 import { useRef, useState, type CSSProperties } from 'react'
 import { motion, useInView, useReducedMotion, useScroll, type MotionValue } from 'framer-motion'
 import { Code2, Ear, GraduationCap, Pause, PenTool, Play, type LucideIcon } from 'lucide-react'
@@ -186,7 +187,7 @@ export default function Companies({ variant = 'logos' }: { variant?: Variant }) 
       <div className="wrap">
         <motion.h2 id="companies-title" className="type-meta" initial={still ? false : { opacity: 0 }} whileInView={{ opacity: 1 }} viewport={{ once: true, amount: 0.2 }} transition={{ duration: still ? 0 : 0.18, ease: [0.2, 0, 0.38, 0.9] }}>Teams I've designed, built and taught with</motion.h2>
 
-        <div className={variant === 'logos' ? 'mt-5' : 'mt-6 flex flex-col gap-3'}>
+        <motion.div {...scrollReveal(still, 0.06)} className={variant === 'logos' ? 'mt-5' : 'mt-6 flex flex-col gap-3'}>
           {variant === 'logos' ? (
             <Marquee items={brands} still={still} variant="logos" />
           ) : (
@@ -195,7 +196,7 @@ export default function Companies({ variant = 'logos' }: { variant?: Variant }) 
               <Marquee items={rows[1]} reverse still={still} variant="pills" />
             </>
           )}
-        </div>
+        </motion.div>
       </div>
     </section>
     <section

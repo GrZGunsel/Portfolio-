@@ -72,9 +72,9 @@ export default function PortfolioChatLauncher() {
       <DialogTrigger asChild>
         <button
           type="button"
-          aria-label={loadState === 'error' ? 'Retry opening portfolio assistant chat' : 'Open portfolio assistant chat'}
+          aria-label={loadState === 'error' ? 'Retry opening chat with Kshitiz' : 'Chat with Kshitiz'}
           aria-busy={loadState === 'loading'}
-          title="Ask Kshitiz’s portfolio assistant"
+          title="Ask Kshitiz"
           className="portfolio-launcher"
           onFocus={warmChat}
           onPointerEnter={event => { if (event.pointerType === 'mouse') warmChat() }}
@@ -86,8 +86,8 @@ export default function PortfolioChatLauncher() {
         </button>
       </DialogTrigger>
       <span role="status" className="sr-only">
-        {loadState === 'loading' && 'Loading portfolio assistant…'}
-        {loadState === 'error' && 'The portfolio assistant could not load. Activate the chat button to retry.'}
+        {loadState === 'loading' && 'Opening chat…'}
+        {loadState === 'error' && 'Could not open chat right now. Activate the button to retry.'}
       </span>
       {Chat && <Chat open={open} setOpen={setOpen} />}
     </Dialog>

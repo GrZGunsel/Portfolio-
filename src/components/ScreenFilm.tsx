@@ -1,5 +1,7 @@
 import {
   lazy,
+  memo,
+  useDeferredValue,
   Suspense,
   useCallback,
   useEffect,
@@ -148,9 +150,39 @@ function animateWordWave(
   }
 }
 
+const Dashboard = memo(HomeScreen)
+const LegacyDashboard = memo(LegacyScreen)
+const Incidents = memo(IncidentsScreen)
+const Coverage = memo(CoverageScreen)
+
+function setActVisibility(node: HTMLDivElement, visible: boolean) {
+  const state = visible ? 'visible' : 'hidden'
+  if (node.style.visibility === state) return
+  node.style.visibility = state
+  node.style.contentVisibility = state
+  node.style.willChange = visible ? 'transform, opacity' : 'auto'
+}
+
 export default function ScreenFilm() {
   const still = useReducedMotion() ?? false
   const track = useRef<HTMLElement>(null)
+  // Keep the anchor and scroll distance stable while React prepares the film offscreen.
+  const nearby = useInView(track, { once: true, margin: '1800px 0px' })
+  const ready = useDeferredValue(nearby)
+  return (
+    <section
+      ref={track}
+      id="craft"
+      aria-labelledby="film-title"
+      className={still ? 'section-y scroll-mt-20 bg-canvas text-ink' : 'relative h-[740svh] scroll-mt-0 bg-canvas text-ink'}
+    >
+      {!still && <h2 id="film-title" className="sr-only">How I make a screen better.</h2>}
+      {(still || ready) && <FilmStage key={still ? 'static' : 'motion'} track={track} still={still} />}
+    </section>
+  )
+}
+
+function FilmStage({ track, still }: { track: RefObject<HTMLElement | null>; still: boolean }) {
   const box = useRef<HTMLDivElement>(null)
 
   const { w, h } = useSize(box)
@@ -276,8 +308,7 @@ export default function ScreenFilm() {
      * ================================================================= */
     const act1Visible = v < 0.19
     if (act1Ref.current) {
-      act1Ref.current.style.visibility = act1Visible ? 'visible' : 'hidden'
-      act1Ref.current.style.willChange = act1Visible ? 'transform, opacity' : 'auto'
+      setActVisibility(act1Ref.current, act1Visible)
       act1Ref.current.style.opacity = act1Visible ? (1 - seg(v, 0.182, 0.189)).toFixed(3) : '0'
     }
 
@@ -361,8 +392,7 @@ export default function ScreenFilm() {
      * ================================================================= */
     const act2Visible = v >= 0.183 && v <= 0.338
     if (act2Ref.current) {
-      act2Ref.current.style.visibility = act2Visible ? 'visible' : 'hidden'
-      act2Ref.current.style.willChange = act2Visible ? 'transform, opacity' : 'auto'
+      setActVisibility(act2Ref.current, act2Visible)
       act2Ref.current.style.opacity = act2Visible ? '1' : '0'
     }
 
@@ -407,8 +437,7 @@ export default function ScreenFilm() {
      * ================================================================= */
     const act3Visible = v >= 0.332 && v <= 0.565
     if (act3Ref.current) {
-      act3Ref.current.style.visibility = act3Visible ? 'visible' : 'hidden'
-      act3Ref.current.style.willChange = act3Visible ? 'transform, opacity' : 'auto'
+      setActVisibility(act3Ref.current, act3Visible)
       act3Ref.current.style.opacity = act3Visible ? '1' : '0'
     }
 
@@ -538,8 +567,7 @@ export default function ScreenFilm() {
      * ================================================================= */
     const act4Visible = v >= 0.558 && v <= 0.74
     if (act4Ref.current) {
-      act4Ref.current.style.visibility = act4Visible ? 'visible' : 'hidden'
-      act4Ref.current.style.willChange = act4Visible ? 'transform, opacity' : 'auto'
+      setActVisibility(act4Ref.current, act4Visible)
       act4Ref.current.style.opacity = act4Visible ? '1' : '0'
     }
 
@@ -623,8 +651,7 @@ export default function ScreenFilm() {
      * ================================================================= */
     const act5Visible = v >= 0.733 && v <= 0.86
     if (act5Ref.current) {
-      act5Ref.current.style.visibility = act5Visible ? 'visible' : 'hidden'
-      act5Ref.current.style.willChange = act5Visible ? 'transform, opacity' : 'auto'
+      setActVisibility(act5Ref.current, act5Visible)
       act5Ref.current.style.opacity = act5Visible ? '1' : '0'
     }
 
@@ -687,8 +714,7 @@ export default function ScreenFilm() {
      * ================================================================= */
     const act6Visible = v >= 0.85
     if (act6Ref.current) {
-      act6Ref.current.style.visibility = act6Visible ? 'visible' : 'hidden'
-      act6Ref.current.style.willChange = act6Visible ? 'transform, opacity' : 'auto'
+      setActVisibility(act6Ref.current, act6Visible)
       if (act6Visible) {
         const enter = easeOutExpo(seg(v, 0.852, 0.884))
         const y = (1 - enter) * 26
@@ -708,57 +734,33 @@ export default function ScreenFilm() {
 
   if (still) {
     return (
-      <section
-        id="craft"
-        aria-labelledby="film-title"
-        className="section-y scroll-mt-20 bg-canvas text-ink"
-      >
-        <div className="wrap">
-          <SectionHead
-            id="film-title"
-            title="How I make a screen better."
-            lead="Most screens start as pure noise. Compare the dense legacy log against the redesigned triage view."
-          />
+      <div className="wrap">
+        <SectionHead
+          id="film-title"
+          title="How I make a screen better."
+          lead="Most screens start as pure noise. So I strip it back. Start with the real signal. Hierarchy before decoration."
+        />
 
-          <div className="mt-12 grid items-center gap-10 lg:grid-cols-12">
-            <div className="space-y-4 lg:col-span-6">
-              <div className="rounded-[18px] border border-black/10 bg-white p-4 text-ink shadow-sm">
-                <ActivityCardContent />
-              </div>
-              <div className="rounded-[18px] border border-black/10 bg-white p-4 text-ink shadow-sm">
-                <KpiPairCardContent />
-              </div>
-            </div>
-
-            <div className="flex justify-center lg:col-span-6">
-              <PhoneBezel scale={0.9}>
-                <StaticComparison />
-              </PhoneBezel>
-            </div>
-          </div>
+        <div ref={box} className="mt-12 text-center">
+          <ComparisonStage paired={w >= 620} landscape={false} finaleScale={w ? Math.min(0.9, w / PHONE_W) : 0.8} isLightChrome finaleInteractive />
         </div>
-      </section>
+      </div>
     )
   }
 
-  const heroPhoneScale = w ? Math.max(0.75, Math.min(1.06, (w - 40) / PHONE_W)) : 0.95
+  const heroPhoneScale =
+    w && h ? Math.max(0.5, Math.min(0.86, (h - 200) / PHONE_H, (w - 64) / PHONE_W)) : 0.82
   const carouselPhoneScale =
-    w && h ? Math.max(0.56, Math.min(0.86, (h - 210) / PHONE_H, (w - 48) / PHONE_W)) : 0.8
-  const finaleScale =
-    w && h ? Math.max(0.28, Math.min(0.86, (h - 300) / PHONE_H, (w - 64) / PHONE_W)) : 0.72
+    w && h ? Math.max(0.5, Math.min(0.72, (h - 250) / PHONE_H, (w - 72) / PHONE_W)) : 0.7
+  const paired = w >= 680 && h >= 520
+  const landscape = h > 0 && h < 520 && w >= 540
+  const reserved = landscape ? 70 : paired ? 260 : 310
+  const finaleScale = w && h
+    ? Math.max(0.28, Math.min(0.86, (h - reserved) / PHONE_H, (w - 64) / PHONE_W))
+    : 0.72
   const isLightChrome = surfaceTone === 'light'
 
   return (
-    <section
-      ref={track}
-      id="craft"
-      aria-labelledby="film-title"
-      className="relative h-[740svh] scroll-mt-0 bg-canvas text-ink"
-    >
-      <h2 id="film-title" className="sr-only">
-        How I make a screen better.
-      </h2>
-
       <div
         ref={box}
         className={`h-stage sticky top-0 overflow-hidden transition-colors duration-300 ${
@@ -836,7 +838,7 @@ export default function ScreenFilm() {
                 ref={stripCopyRef}
                 className="text-[clamp(1.75rem,3.6vw,3rem)] font-medium tracking-[-0.035em] text-ink"
               >
-                So I strip it <span className="font-semibold text-[#0066cc]">back.</span>
+                So I strip it <span className="font-semibold text-brand">back.</span>
               </p>
 
               <div ref={stripVectorRef} aria-hidden="true" className="mt-8">
@@ -920,7 +922,7 @@ export default function ScreenFilm() {
 
               <div ref={act2PhoneMotionRef} className="shrink-0">
                 <PhoneBezel scale={heroPhoneScale}>
-                  <HomeScreen scrollOffsetRef={act2InnerScrollRef} />
+                  <Dashboard scrollOffsetRef={act2InnerScrollRef} />
                 </PhoneBezel>
               </div>
             </div>
@@ -969,7 +971,7 @@ export default function ScreenFilm() {
               </p>
             </div>
 
-            <div className="relative h-[300px] w-[min(90vw,430px)] sm:h-[325px]">
+            <div className="relative h-[300px] w-[min(90vw,430px)] scale-90 sm:h-[325px]">
               {DECK_CARDS.map((cardItem, idx) => (
                 <div
                   key={cardItem.id}
@@ -1061,7 +1063,7 @@ export default function ScreenFilm() {
                 className="invisible"
               >
                 <PhoneBezel scale={carouselPhoneScale}>
-                  <HomeScreen />
+                  <Dashboard />
                 </PhoneBezel>
               </div>
 
@@ -1072,7 +1074,7 @@ export default function ScreenFilm() {
                 className="invisible absolute"
               >
                 <PhoneBezel scale={carouselPhoneScale}>
-                  <IncidentsScreen />
+                  <Incidents />
                 </PhoneBezel>
               </div>
 
@@ -1083,7 +1085,7 @@ export default function ScreenFilm() {
                 className="invisible absolute"
               >
                 <PhoneBezel scale={carouselPhoneScale}>
-                  <CoverageScreen />
+                  <Coverage />
                 </PhoneBezel>
               </div>
             </div>
@@ -1133,22 +1135,18 @@ export default function ScreenFilm() {
            * =============================================================== */}
           <div
             ref={act6Ref}
-            className={`invisible absolute inset-0 flex flex-col items-center justify-center px-5 pt-12 pb-6 text-center ${
+            className={`invisible absolute inset-0 flex items-center justify-center px-4 text-center ${
               finaleInteractive ? 'pointer-events-auto' : 'pointer-events-none'
             }`}
           >
-            {/* A stage-wide veil keeps the bloom readable without boxed captions. */}
-            <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10"
-              style={{ background: `linear-gradient(to bottom, ${isLightChrome ? '#ffffff' : '#030408'} 0%, ${isLightChrome ? '#ffffff' : '#030408'} 14%, transparent 48%, transparent 76%, ${isLightChrome ? '#ffffff' : '#030408'} 100%)` }} />
-            <div className="max-w-xl">
-              <h3 className={`text-[clamp(1.75rem,3.4vw,2.6rem)] leading-[1.08] font-semibold tracking-[-0.04em] ${isLightChrome ? 'text-ink' : 'text-white'}`}>
-                Same screen.<br className="sm:hidden" /> A clearer view.
-              </h3>
-              <p className={`mx-auto mt-3 max-w-[34ch] text-[14px] leading-relaxed sm:text-[15px] ${isLightChrome ? 'text-ink-2' : 'text-white/80'}`}>
-                Slide to see what changes when clarity comes first.
-              </p>
-            </div>
-            <ComparisonStage finaleScale={finaleScale} isLightChrome={isLightChrome} finaleInteractive={finaleInteractive} />
+            <div aria-hidden="true" className={`pointer-events-none absolute inset-0 -z-10 ${isLightChrome ? 'bg-canvas/90' : 'bg-[#030408]/45'}`} />
+            <ComparisonStage
+              paired={paired}
+              landscape={landscape}
+              finaleScale={finaleScale}
+              isLightChrome={isLightChrome}
+              finaleInteractive={finaleInteractive}
+            />
           </div>
         </div>
 
@@ -1165,7 +1163,6 @@ export default function ScreenFilm() {
           />
         </div>
       </div>
-    </section>
   )
 }
 
@@ -1336,40 +1333,80 @@ function CoverageCardContent() {
 }
 
 
-function ComparisonStage({ finaleScale, isLightChrome, finaleInteractive }: { finaleScale: number; isLightChrome: boolean; finaleInteractive: boolean }) {
-  const [comparison, setComparison] = useState(50)
-  return (
-    <>
-      <div role="group" aria-label="Comparison split presets"
-        className={`mt-5 inline-flex gap-1 rounded-full p-1 ring-1 ${isLightChrome ? 'bg-white ring-black/15' : 'bg-[#0b1425] ring-white/20'}`}>
-        {([[0, 'Before'], [50, 'Compare'], [100, 'After']] as const).map(([value, label]) => (
-          <button key={label} type="button" aria-pressed={comparison === value} disabled={!finaleInteractive}
-            onClick={() => setComparison(value)}
-            className={`min-h-11 min-w-[76px] rounded-full px-4 text-[13px] font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none ${
-              comparison === value
-                ? isLightChrome ? 'bg-ink text-white' : 'bg-white text-ink'
-                : isLightChrome ? 'text-ink-2 hover:bg-studio' : 'text-white/80 hover:bg-white/10'
-            }`}>{label}</button>
-        ))}
-      </div>
-      {finaleScale > 0 && (
-        <div className="mt-5">
-          <PhoneBezel scale={finaleScale}>
-            <ScreenComparison value={comparison} onChange={setComparison} active={finaleInteractive} />
-          </PhoneBezel>
-        </div>
-      )}
-      <p className={`mt-5 flex items-center gap-2 text-[13px] font-medium ${isLightChrome ? 'text-ink-2' : 'text-white/80'}`}>
-        <ShieldCheck size={16} strokeWidth={1.75} aria-hidden="true" />
-        Less noise. Clearer priorities.
-      </p>
-    </>
-  )
-}
+function ComparisonStage({ paired, landscape, finaleScale, isLightChrome, finaleInteractive }: {
+  paired: boolean
+  landscape: boolean
+  finaleScale: number
+  isLightChrome: boolean
+  finaleInteractive: boolean
+}) {
+  const [comparison, setComparison] = useState(100)
+  const [overlay, setOverlay] = useState(false)
+  const sideBySide = paired && !overlay
+  const secondary = isLightChrome ? 'text-ink-2' : 'text-white/85'
+  const presets = paired
+    ? [[0, 'Side by side'], [1, 'Drag to compare']] as const
+    : [[0, 'Before'], [50, 'Compare'], [100, 'After']] as const
+  const selectedIndex = paired ? Number(overlay) : Math.round(comparison / 50)
 
-function StaticComparison() {
-  const [value, setValue] = useState(50)
-  return <ScreenComparison value={value} onChange={setValue} active />
+  return (
+    <div className={`flex min-w-0 items-center justify-center ${landscape ? 'w-full gap-8' : 'flex-col gap-5 max-md:pb-10'} ${isLightChrome ? 'text-ink' : 'text-white'}`}>
+      <div className={landscape ? 'max-w-[48%]' : 'max-w-2xl'}>
+        <h3 className="text-[clamp(1.55rem,3.8vw,2.75rem)] leading-[1.08] font-semibold tracking-[-0.045em] text-balance">
+          Same screen. A clearer view.
+        </h3>
+        <p className={`mx-auto mt-3 max-w-[53ch] text-[15px] leading-snug text-pretty sm:text-base ${secondary}`}>
+          I put open incidents first and grouped critical and high-priority cases so you can spot urgent issues without scanning the log.
+        </p>
+        <div role="group" aria-label="Dashboard comparison" className={`mt-4 inline-flex rounded-full p-1 ring-1 ${isLightChrome ? 'bg-studio ring-ink/10' : 'bg-white/8 ring-white/20'}`}>
+          <div className="relative isolate grid grid-flow-col auto-cols-fr">
+          <span aria-hidden="true" className={`pointer-events-none absolute inset-y-0 left-0 -z-10 rounded-full transition-transform duration-200 ease-(--ease-out) motion-reduce:transition-none ${isLightChrome ? 'bg-ink' : 'bg-white'}`}
+            style={{ width: `${100 / presets.length}%`, transform: `translateX(${selectedIndex * 100}%)` }} />
+            {presets.map(([value, label]) => {
+              const selected = paired ? Number(overlay) === value : value === selectedIndex * 50
+              return (
+                <button key={label} type="button" aria-pressed={selected} disabled={!finaleInteractive}
+                  onClick={() => {
+                    if (paired) {
+                      setOverlay(value === 1)
+                      if (!overlay) setComparison(50)
+                    } else setComparison(value)
+                  }}
+                  className={`min-h-11 rounded-full px-3 text-[13px] font-semibold transition-transform duration-150 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none sm:px-4 ${
+                    selected ? isLightChrome ? 'text-canvas' : 'text-[#1d1d1f]'
+                      : isLightChrome ? 'text-ink-2 hover:text-ink' : 'text-white/80 hover:text-white'
+                  }`}>{label}</button>
+              )
+            })}
+          </div>
+        </div>
+      </div>
+      <div key={sideBySide ? 'paired' : 'slider'} className="comparison-view">
+        {sideBySide ? (
+          <div role="group" aria-label="Security dashboard mockups" className="flex items-start justify-center gap-8 lg:gap-12">
+            {['Before', 'After'].map((label, index) => (
+              <figure key={label} className="flex flex-col items-center gap-3">
+                <figcaption className={`flex w-full items-center justify-between gap-2 border-b pb-2 text-left text-xs ${isLightChrome ? 'border-ink/15' : 'border-white/20'} ${secondary}`}>
+                  <strong className={`rounded-full px-2.5 py-1 ${index ? (isLightChrome ? 'bg-brand/10 text-brand' : 'bg-[#2997ff]/20 text-[#a9d5ff]') : (isLightChrome ? 'bg-ink/8' : 'bg-white/10')}`}>{label}</strong>
+                  {index ? 'Open incidents first' : 'Raw event log'}
+                </figcaption>
+                <div aria-hidden="true">
+                  <PhoneBezel scale={finaleScale}>{index ? <Dashboard /> : <LegacyDashboard />}</PhoneBezel>
+                </div>
+              </figure>
+            ))}
+          </div>
+        ) : (
+          <div className="flex flex-col items-center gap-3">
+            <p className={`border-b pb-2 text-xs leading-6 ${isLightChrome ? 'border-ink/15' : 'border-white/20'} ${secondary}`}>Drag the divider to compare</p>
+            <PhoneBezel scale={finaleScale}>
+              <ScreenComparison value={comparison} onChange={setComparison} active={finaleInteractive} />
+            </PhoneBezel>
+          </div>
+        )}
+      </div>
+    </div>
+  )
 }
 
 /* ---------- Phone bezel wrapper ---------- */
@@ -1383,7 +1420,7 @@ function PhoneBezel({ scale, children }: { scale: number; children: ReactNode })
       >
         <div
           role="group"
-          aria-label="Phone showing the redesigned security dashboard and before/after comparison"
+          aria-label="Security dashboard mockup"
           className="absolute inset-0 rounded-[50px] bg-[#1d1d1f] p-[10px] shadow-[0_40px_100px_-24px_rgba(0,0,0,0.85),0_0_0_1px_rgba(255,255,255,0.14)]"
         >
           <div className="relative grid size-full overflow-hidden rounded-[40px] bg-white">
@@ -1448,17 +1485,15 @@ function ScreenComparison({
         onChange(Math.max(0, Math.min(100, next)))
       }}>
       <div aria-hidden="true" className="pointer-events-none size-full select-none">
-        <HomeScreen />
-        <div className="absolute inset-0" style={{ clipPath: `inset(0 ${value}% 0 0)` }}><LegacyScreen /></div>
-        <div className="absolute inset-x-3 top-10 z-10 flex justify-between text-[12px] font-semibold text-ink">
-          <span className={`rounded-full bg-white px-2 py-1 shadow-sm ring-1 ring-black/10 ${value === 100 ? 'invisible' : ''}`}>Before</span>
-          <span className={`rounded-full bg-white px-2 py-1 shadow-sm ring-1 ring-black/10 ${value === 0 ? 'invisible' : ''}`}>After</span>
-        </div>
-        <span className="absolute inset-y-0 left-0 z-10 w-0.5 bg-brand shadow-[0_0_8px_#00000035]" style={{ transform: `translate3d(${Math.max(0, Math.min(SCREEN_W - 2, split - 1))}px,0,0)` }} />
-        <span className="absolute top-1/2 left-0 z-10 grid size-11 -translate-y-1/2 place-items-center rounded-full border border-black/10 bg-white text-brand shadow-lg"
-          style={{ transform: `translate3d(${Math.max(0, Math.min(SCREEN_W - 44, split - 22))}px,-50%,0)` }}>
-          <ChevronsLeftRight size={20} strokeWidth={2} />
-        </span>
+        <Dashboard />
+        <div className="absolute inset-0" style={{ clipPath: `inset(0 ${value}% 0 0)` }}><LegacyDashboard /></div>
+        {value > 0 && value < 100 && <>
+          <span className="absolute inset-y-0 left-0 z-10 w-0.5 bg-brand shadow-[0_0_8px_#00000035]" style={{ transform: `translate3d(${Math.max(0, Math.min(SCREEN_W - 2, split - 1))}px,0,0)` }} />
+          <span className="absolute top-1/2 left-0 z-10 grid size-11 -translate-y-1/2 place-items-center rounded-full border border-black/10 bg-white text-[#0066cc] shadow-lg"
+            style={{ transform: `translate3d(${Math.max(0, Math.min(SCREEN_W - 44, split - 22))}px,0,0)` }}>
+            <ChevronsLeftRight size={20} strokeWidth={2} />
+          </span>
+        </>}
       </div>
     </div>
   )

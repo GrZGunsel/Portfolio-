@@ -1,3 +1,4 @@
+import { scrollReveal } from '@/lib/scrollReveal'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { animate, motion, useDragControls, useMotionValue, useReducedMotion, useTransform } from 'framer-motion'
 import { ArrowLeft, ArrowRight, ArrowUpRight, Play, X } from 'lucide-react'
@@ -23,6 +24,7 @@ function useProjectDrawer() {
 }
 
 export default function SelectedWork() {
+  const still = useReducedMotion() ?? false
   const drawer = useProjectDrawer()
   return (
     <section id="work" aria-labelledby="work-title" className="section-y scroll-mt-20 bg-canvas text-ink">
@@ -30,7 +32,7 @@ export default function SelectedWork() {
         <div className="flex flex-col items-start gap-6 lg:flex-row lg:items-end lg:justify-between">
           <SectionHead id="work-title" title="Selected work" lead="A selection of my product designs. Open a project to explore the screens and the thinking behind them." />
           <Button asChild variant="outline" className="min-h-11 shrink-0 rounded-full px-5 font-semibold">
-            <a href="/projects/">View all projects<ArrowRight aria-hidden="true" strokeWidth={1.75} /></a>
+            <motion.a {...scrollReveal(still, 0.1)} href="/projects/">View all projects<ArrowRight aria-hidden="true" strokeWidth={1.75} /></motion.a>
           </Button>
         </div>
         <ul aria-label="Featured projects" className="mt-12 grid grid-cols-1 gap-8 md:grid-cols-2 lg:mt-16 lg:grid-cols-12 lg:gap-x-8 lg:gap-y-10">
@@ -184,8 +186,9 @@ function ProjectMedia({ project, className }: { project: PortfolioProject; class
 }
 
 function ProjectCard({ project, index, onOpen }: { project: PortfolioProject; index: number; onOpen: OpenProject }) {
+  const still = useReducedMotion() ?? false
   return (
-    <li id={`work-${project.id}`} className="scroll-mt-24">
+    <motion.li {...scrollReveal(still)} id={`work-${project.id}`} className="scroll-mt-24">
       <button type="button" aria-haspopup="dialog" aria-label={`${project.name}: open project details`} onClick={event => onOpen(project, event.currentTarget)}
         className="group block w-full rounded-[24px] text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus">
         <div className="relative flex aspect-[4/3] items-center justify-center overflow-hidden rounded-[24px] p-6 sm:p-8" style={{ background: `var(--pastel-${TINTS[index % TINTS.length]})` }}>
@@ -200,11 +203,12 @@ function ProjectCard({ project, index, onOpen }: { project: PortfolioProject; in
         </div>
         <p className="type-small mt-2 max-w-[56ch] text-ink-2">{project.description}</p>
       </button>
-    </li>
+    </motion.li>
   )
 }
 
 export function ProjectArchive() {
+  const still = useReducedMotion() ?? false
   const drawer = useProjectDrawer()
   const [category, setCategory] = useState('All')
   const categories = ['All', ...new Set(portfolioProjects.map(project => project.category))]
@@ -213,10 +217,10 @@ export function ProjectArchive() {
     <main aria-labelledby="archive-title" className="bg-canvas text-ink">
       <div className="wrap section-y">
         <AnimatedTitle as="h1" id="archive-title" title="All projects" className="text-[clamp(2.5rem,6vw,4.75rem)] leading-[0.98] font-bold tracking-[-0.05em]" />
-        <p className="type-body mt-5 max-w-[56ch]">Explore my product designs. Open a project for screens and a case-study overview.</p>
-        <div role="group" aria-label="Filter projects by category" className="mt-10 flex flex-wrap gap-2">
+        <motion.p {...scrollReveal(still, 0.08)} className="type-body mt-5 max-w-[56ch]">Explore my product designs. Open a project for screens and a case-study overview.</motion.p>
+        <motion.div {...scrollReveal(still, 0.14)} role="group" aria-label="Filter projects by category" className="mt-10 flex flex-wrap gap-2">
           {categories.map(item => <Button key={item} variant="outline" aria-pressed={category === item} aria-controls="project-list" onClick={() => setCategory(item)} className="min-h-11 rounded-full px-4 font-semibold aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-white">{item}</Button>)}
-        </div>
+        </motion.div>
         <p role="status" className="type-meta mt-6">Showing {projects.length} of {portfolioProjects.length} projects</p>
         <ul id="project-list" className="mt-8 grid gap-x-8 gap-y-12 md:grid-cols-2">
           {projects.map(project => <ProjectCard key={project.id} project={project} index={portfolioProjects.indexOf(project)} onOpen={drawer.open} />)}
@@ -358,14 +362,14 @@ function ProjectDrawer({ selected: project, setSelected, trigger }: ReturnType<t
 
               {!shipped && <>
               <div className="mt-12 grid gap-10 sm:grid-cols-2">
-                <section><h3 className="type-h3">The challenge</h3><p className="type-body mt-4">{story.challenge}</p></section>
-                <section><h3 className="type-h3">The goal</h3><p className="type-body mt-4">{story.goal}</p></section>
+                <motion.section {...scrollReveal(still)}><h3 className="type-h3">The challenge</h3><p className="type-body mt-4">{story.challenge}</p></motion.section>
+                <motion.section {...scrollReveal(still, 0.06)}><h3 className="type-h3">The goal</h3><p className="type-body mt-4">{story.goal}</p></motion.section>
               </div>
               <section className="mt-12">
                 <h3 className="type-h3">Design decisions</h3>
-                <ol className="mt-5 grid gap-4 sm:grid-cols-3">{story.decisions.map((decision, i) => <li key={decision} className="rounded-[20px] bg-studio p-6"><span className="type-meta">0{i + 1}</span><p className="mt-4 text-[15px] leading-relaxed">{decision}</p></li>)}</ol>
+                <ol className="mt-5 grid gap-4 sm:grid-cols-3">{story.decisions.map((decision, i) => <motion.li key={decision} {...scrollReveal(still, i * 0.04)} className="rounded-[20px] bg-studio p-6"><span className="type-meta">0{i + 1}</span><p className="mt-4 text-[15px] leading-relaxed">{decision}</p></motion.li>)}</ol>
               </section>
-              <section className="mt-10 rounded-[24px] bg-studio p-6 sm:p-8"><h3 className="type-h3">Proposed outcome</h3><p className="type-body mt-4 max-w-[65ch]">{story.outcome}</p></section>
+              <motion.section {...scrollReveal(still)} className="mt-10 rounded-[24px] bg-studio p-6 sm:p-8"><h3 className="type-h3">Proposed outcome</h3><p className="type-body mt-4 max-w-[65ch]">{story.outcome}</p></motion.section>
 
               </>}
 
@@ -374,19 +378,19 @@ function ProjectDrawer({ selected: project, setSelected, trigger }: ReturnType<t
                   <h3 className="type-h3">A closer look</h3>
                   <div className="mt-6 grid items-start gap-8 sm:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
                     {project.gallery.map(photo => (
-                      <figure key={photo.src}>
+                      <motion.figure {...scrollReveal(still)} key={photo.src}>
                         <img src={photo.src} alt={photo.alt} width={photo.width} height={photo.height} loading="lazy" decoding="async" className="h-auto w-full rounded-[12px] border border-hairline" />
                         <figcaption className="type-meta mt-3">{photo.caption}</figcaption>
-                      </figure>
+                      </motion.figure>
                     ))}
                   </div>
                 </section>
               )}
 
-              <nav aria-label="Project navigation" className="mt-12 flex items-center justify-between gap-5 border-t border-hairline pt-6">
+              <motion.nav {...scrollReveal(still)} aria-label="Project navigation" className="mt-12 flex flex-wrap items-center justify-between gap-3 border-t border-hairline pt-6">
                 <Button variant="outline" className="min-h-11 rounded-full" onClick={() => setSelected(portfolioProjects[(index - 1 + portfolioProjects.length) % portfolioProjects.length])}><ArrowLeft size={16} aria-hidden="true" />Previous project</Button>
                 <Button variant="outline" className="min-h-11 rounded-full" onClick={() => setSelected(portfolioProjects[(index + 1) % portfolioProjects.length])}>Next project<ArrowRight size={16} aria-hidden="true" /></Button>
-              </nav>
+              </motion.nav>
             </article>
           </div>
         )}

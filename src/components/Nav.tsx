@@ -12,6 +12,7 @@ import {
 import { Popover as PopoverPrimitive } from 'radix-ui'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import ClayAvatar from './ClayAvatar'
+import ThemeToggle from './ThemeToggle'
 import ContactSheet from './ContactSheet'
 import { nav, person } from '@/data/site'
 
@@ -143,7 +144,7 @@ export default function Nav({ docked, introActive, tucked = false, onContactOpen
     })
     const mounted = new Set(destinations.map(({ href }) => href))
     let raf = 0
-    let currentHref = '#top'
+    let currentHref: string | undefined
     let viewportLine = 0
 
     const mark = (href: string) => {
@@ -213,7 +214,7 @@ export default function Nav({ docked, introActive, tucked = false, onContactOpen
       className={`nav-tuck pointer-events-none fixed inset-x-0 top-0 flex justify-center px-3 pt-[calc(env(safe-area-inset-top)+0.625rem)] ${introActive ? 'z-[70]' : 'z-40'}`}
     >
       <div className={`relative isolate flex w-full max-w-max items-center gap-1 rounded-full p-1.5 text-ink sm:gap-2 ${introActive ? '' : 'pointer-events-auto'}`}>
-        <motion.div aria-hidden="true" className="liquid-glass absolute inset-0 -z-10 rounded-full [--glass-tint:rgb(255_255_255/0.66)]" {...fade(0)} />
+        <motion.div aria-hidden="true" className="liquid-glass nav-glass absolute inset-0 -z-10 rounded-full" {...fade(0)} />
         <a
           href="#top"
           className="press flex min-h-11 min-w-0 items-center gap-2 rounded-full pr-2 pl-1 sm:pr-3"
@@ -222,7 +223,7 @@ export default function Nav({ docked, introActive, tucked = false, onContactOpen
           <span className="relative size-8 shrink-0" data-spec="avatar · 32 × 32">
             {docked && <ClayAvatar className="size-8 ring-1 ring-black/10" />}
           </span>
-          <motion.span className="truncate text-[14px] font-semibold tracking-[-0.016em]" {...fade(0.3)}>
+          <motion.span className="hidden truncate text-[14px] font-semibold tracking-[-0.016em] min-[410px]:block" {...fade(0.3)}>
             {person.shortName}
           </motion.span>
         </a>
@@ -272,6 +273,7 @@ export default function Nav({ docked, introActive, tucked = false, onContactOpen
         </motion.nav>
 
         <motion.div className="flex shrink-0 items-center gap-0.5 sm:gap-1" {...fade(0.2)}>
+          <ThemeToggle />
           <ContactSheet variant="nav" onOpenChange={onContactOpenChange} />
           <MobileMenu available={available} current={current} onReplayIntro={onReplayIntro} />
         </motion.div>

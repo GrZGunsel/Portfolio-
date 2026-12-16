@@ -23,7 +23,7 @@ export async function sendContactMessage(values: ContactMessage, signal: AbortSi
       _replyto: email,
       _template: 'table',
       _honey: values.website,
-      _url: window.location.href.split('#')[0],
+      _url: `${window.location.origin}${window.location.pathname}`,
     }),
   })
   const result: unknown = await response.json()

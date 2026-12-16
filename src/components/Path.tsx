@@ -1,3 +1,4 @@
+import { scrollReveal } from '@/lib/scrollReveal'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   AnimatePresence,
@@ -302,9 +303,9 @@ export default function Path() {
           />
           <ol aria-label="Career chapters" className="space-y-12 border-t border-hairline pt-10">
             {CHAPTERS.map((chapter) => (
-              <li key={chapter.id} id={chapter.id === 'foundation' ? 'education' : undefined}>
+              <motion.li {...scrollReveal(still)} key={chapter.id} id={chapter.id === 'foundation' ? 'education' : undefined}>
                 <ChapterStatement chapter={chapter} still />
-              </li>
+              </motion.li>
             ))}
           </ol>
         </div>
@@ -332,14 +333,14 @@ export default function Path() {
 
         <div className="wrap relative z-10 flex w-full shrink-0 items-end justify-between gap-5 border-b border-hairline pb-4 sm:pb-5">
           <SectionHead id="path-title" title="The path so far." />
-          <div className="shrink-0 text-right">
+          <motion.div {...scrollReveal(still)} className="shrink-0 text-right">
             <p className="mb-1.5 text-[13px] font-medium tracking-[0.1em] text-ink-3 uppercase">Chapter</p>
             <p className="text-[20px] leading-none font-semibold tracking-[-0.04em] tabular-nums sm:text-[26px]">
               <span className="text-ink">{String(activeIndex + 1).padStart(2, '0')}</span>
               <span className="px-1.5 font-normal text-ink-3/60">/</span>
               <span className="text-ink-3">{String(CHAPTERS.length).padStart(2, '0')}</span>
             </p>
-          </div>
+          </motion.div>
         </div>
 
         {/* Center kinetic story beat */}
@@ -362,7 +363,7 @@ export default function Path() {
 
         {/* Bottom interactive chapter rail + hairline scroll progress */}
         <div className="wrap relative z-10 w-full space-y-3">
-          <nav aria-label="Career chapters" className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2">
+          <motion.nav {...scrollReveal(still, 0.08)} aria-label="Career chapters" className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2">
             {CHAPTERS.map((chapter, idx) => {
               const isCurrent = idx === activeIndex
               return (
@@ -381,7 +382,7 @@ export default function Path() {
                 </button>
               )
             })}
-          </nav>
+          </motion.nav>
 
           <div
             aria-hidden="true"

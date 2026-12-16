@@ -35,10 +35,7 @@ const BACKDROP_FRAG = /* glsl */ `
   void main() {
     vec2 uv = vUv;
 
-    // Pure canvas white (#ffffff) matching SelectedWork above and About below.
-    vec3 whiteCanvas = vec3(1.0, 1.0, 1.0);
-
-    // Hard cinematic cut at Act 2 (0.185) and smooth white bloom at end of Act 6 (0.935 -> 0.992).
+    // Let the page canvas show through before and after the cobalt scenes.
     float darkIn = sstep(0.182, 0.190, uProgress);
     float whiteOut = sstep(0.935, 0.992, uProgress);
     float darkMix = darkIn * (1.0 - whiteOut);
@@ -82,13 +79,21 @@ const BACKDROP_FRAG = /* glsl */ `
     darkStage = mix(darkStage, cobaltBright, innerCore * 0.44);
 
     // Subtle 1-LSB film-grain dithering on dark frames to avoid 8-bit gradient banding
-    float dither = (hash12(gl_FragCoord.xy + uProgress * 97.0) - 0.5) * (1.2 / 255.0);
+    float dither = (hash12(gl_FragCoord.xy) - 0.5) * (1.2 / 255.0);
     darkStage = clamp(darkStage + dither, 0.0, 1.0);
 
-    vec3 col = mix(whiteCanvas, darkStage, darkMix);
-    gl_FragColor = vec4(col, 1.0);
+    gl_FragColor = vec4(darkStage * darkMix, darkMix);
   }
 `
+
+// Match the shader's fade and hold intervals so stationary gradients reuse the last frame.
+function backdropProgress(v: number) {
+  if (v <= 0.182 || v >= 0.992) return 0
+  if (v >= 0.19 && v <= 0.32) return 0.19
+  if (v >= 0.75 && v <= 0.84) return 0.75
+  if (v >= 0.875 && v <= 0.935) return 0.875
+  return v
+}
 
 export default function CraftScene3D({ progressRef, progress, active }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -110,6 +115,7 @@ export default function CraftScene3D({ progressRef, progress, active }: Props) {
       renderer = new THREE.WebGLRenderer({
         canvas,
         antialias: false,
+        depth: false,
         alpha: true,
         powerPreference: 'high-performance',
       })
@@ -117,8 +123,6 @@ export default function CraftScene3D({ progressRef, progress, active }: Props) {
       return
     }
 
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5))
-    renderer.setSize(window.innerWidth, window.innerHeight, false)
     renderer.outputColorSpace = THREE.SRGBColorSpace
 
     const scene = new THREE.Scene()
@@ -150,7 +154,13 @@ export default function CraftScene3D({ progressRef, progress, active }: Props) {
     const onResize = () => {
       const w = window.innerWidth
       const h = Math.max(1, window.innerHeight)
-      renderer.setSize(w, h, false)
+      // Only the soft gradient uses this buffer. The foreground is native DOM.
+      const scale = Math.min(0.6, 960 / w, 720 / h)
+      const width = Math.ceil(w * scale)
+      const height = Math.ceil(h * scale)
+      if (canvas.width !== width || canvas.height !== height) {
+        renderer.setSize(width, height, false)
+      }
       backdropMat.uniforms.uAspect.value = w / h
       renderTickRef.current?.(true)
     }
@@ -162,13 +172,17 @@ export default function CraftScene3D({ progressRef, progress, active }: Props) {
     const renderFrame = () => {
       raf = 0
       if (lost) return
-      lastProgress = Math.max(0, Math.min(1, progressRef.current))
+      lastProgress = backdropProgress(progressRef.current)
+      if (!lastProgress) {
+        renderer.clear()
+        return
+      }
       backdropMat.uniforms.uProgress.value = lastProgress
       renderer.render(scene, camera)
     }
     renderTickRef.current = (force = false) => {
       if (lost || (!activeRef.current && !force)) return
-      if (!force && Number.isFinite(lastProgress) && Math.abs(progressRef.current - lastProgress) <= 1e-4) return
+      if (!force && Math.abs(backdropProgress(progressRef.current) - lastProgress) <= 1e-4) return
       if (!raf) raf = requestAnimationFrame(renderFrame)
     }
     const onContextLost = (event: Event) => {
@@ -185,7 +199,7 @@ export default function CraftScene3D({ progressRef, progress, active }: Props) {
     }
     canvas.addEventListener('webglcontextlost', onContextLost)
     canvas.addEventListener('webglcontextrestored', onContextRestored)
-    renderTickRef.current(true)
+    onResize()
 
     return () => {
       cancelAnimationFrame(raf)

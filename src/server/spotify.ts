@@ -1,9 +1,23 @@
 export type SpotifyEnv = { SPOTIFY_CLIENT_ID?: string; SPOTIFY_CLIENT_SECRET?: string }
 
+type WorkersCacheStorage = { default?: Cache }
+
 let tokenCache: { clientId: string; token: string; expires: number } | null = null
 
+function edgeCache(): Cache | undefined {
+  return (globalThis as { caches?: WorkersCacheStorage }).caches?.default
+}
+
 function json(body: unknown, status = 200, extraHeaders: Record<string, string> = {}) {
-  return Response.json(body, { status, headers: { 'Cache-Control': 'no-store', ...extraHeaders } })
+  return Response.json(body, {
+    status,
+    headers: {
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+      'Referrer-Policy': 'strict-origin-when-cross-origin',
+      ...extraHeaders,
+    },
+  })
 }
 
 async function accessToken(env: Required<SpotifyEnv>) {
@@ -28,14 +42,46 @@ type SpotifyTrack = {
 
 export async function searchSpotify(request: Request, env: SpotifyEnv): Promise<Response> {
   if (request.method !== 'GET') return json({ error: 'Method not allowed.' }, 405, { Allow: 'GET' })
-  const query = new URL(request.url).searchParams.get('q')?.trim() ?? ''
+
+  const requestUrl = new URL(request.url)
+  const fetchSite = request.headers.get('Sec-Fetch-Site')
+  if (fetchSite && fetchSite !== 'same-origin') {
+    return json({ error: 'Cross-site requests are not allowed.' }, 403)
+  }
+  const originHeader = request.headers.get('Origin')
+  if (originHeader) {
+    try {
+      if (new URL(originHeader).origin !== requestUrl.origin) {
+        return json({ error: 'Cross-origin requests are not allowed.' }, 403)
+      }
+    } catch {
+      return json({ error: 'Cross-origin requests are not allowed.' }, 403)
+    }
+  }
+
+  const query = requestUrl.searchParams.get('q')?.trim() ?? ''
   if (query.length < 2 || query.length > 120) return json({ error: 'Search with 2–120 characters.' }, 400)
   if (!env.SPOTIFY_CLIENT_ID || !env.SPOTIFY_CLIENT_SECRET) return json({ code: 'SPOTIFY_NOT_CONFIGURED', error: 'Song search is not available yet. You can paste a Spotify link instead.' }, 503)
+
+  const country = (request as Request & { cf?: { country?: string } }).cf?.country ?? 'NP'
+  const market = /^[A-Z]{2}$/.test(country) ? country : 'NP'
+  const cache = edgeCache()
+  const cacheKey = new Request(
+    `https://spotify-cache.internal/v1/search?q=${encodeURIComponent(query.toLowerCase())}&market=${market}`,
+    { method: 'GET' },
+  )
+  if (cache) {
+    try {
+      const cached = await cache.match(cacheKey)
+      if (cached) return cached
+    } catch {
+      /* Cache read failure falls through to live Spotify lookup. */
+    }
+  }
+
   const credentials = { SPOTIFY_CLIENT_ID: env.SPOTIFY_CLIENT_ID, SPOTIFY_CLIENT_SECRET: env.SPOTIFY_CLIENT_SECRET }
   try {
     const url = new URL('https://api.spotify.com/v1/search')
-    const country = (request as Request & { cf?: { country?: string } }).cf?.country ?? 'NP'
-    const market = /^[A-Z]{2}$/.test(country) ? country : 'NP'
     url.search = new URLSearchParams({ q: query, type: 'track', limit: '10', market }).toString()
     const search = async (token: string) => fetch(url, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(10000) })
     let response = await search(await accessToken(credentials))
@@ -60,7 +106,15 @@ export async function searchSpotify(request: Request, env: SpotifyEnv): Promise<
         url: `https://open.spotify.com/track/${track.id}`,
       }
     })
-    return json({ tracks })
+    const result = json({ tracks }, 200, { 'Cache-Control': 'public, max-age=300' })
+    if (cache) {
+      try {
+        await cache.put(cacheKey, result.clone())
+      } catch {
+        /* Cache write failures should not fail a valid response. */
+      }
+    }
+    return result
   } catch {
     return json({ error: 'Couldn’t reach Spotify. Please try again.' }, 502)
   }

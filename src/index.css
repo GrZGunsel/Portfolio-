@@ -2,7 +2,7 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
-/* Light-only site: dark: styles apply only under an explicit .dark class, never from the OS setting */
+/* Default to light and read the saved preference before first paint. */
 @custom-variant dark (&:is(.dark *));
 
 /* Touch screens fire fake hovers; only precise pointers get hover styles */
@@ -16,7 +16,9 @@
 
 /* Apple DESIGN.md palette (VoltAgent awesome-design-md / apple). One interactive blue, no gradients.
    shadcn's semantic variables below point at these. */
-:root {
+:root,
+:where([aria-label="Portfolio introduction"], [data-paper-note]) {
+  color-scheme: light;
   --canvas: #ffffff;
   --studio: #f5f5f7; /* parchment */
   --pearl: #fafafc;
@@ -61,6 +63,32 @@
   --input: rgb(0 0 0 / 0.08);
   --ring: var(--focus);
   --radius: 0.6875rem; /* md 11 */
+}
+
+:root.dark {
+  color-scheme: dark;
+  --canvas: #17181b;
+  --studio: #202226;
+  --pearl: #2a2d32;
+  --ink: #f5f4f1;
+  --ink-2: #d4d5d9;
+  --ink-3: #b1b5be;
+  --hairline: #41444c;
+  --card: var(--pearl);
+  --popover: var(--pearl);
+  --accent: rgb(255 255 255 / 0.09);
+  --input: #464b54;
+  --brand: #93c7ff;
+  --primary: #235fa8;
+  --focus: #8ec7ff;
+  --destructive: #ff8c85;
+  --pastel-sky: #243346;
+  --pastel-peach: #3a2d29;
+  --pastel-sand: #383328;
+  --pastel-sage: #263831;
+  --pastel-mist: #2e3037;
+  --pill-pink: #943e64;
+  --pill-lime: #b4cf92;
 }
 
 @theme inline {
@@ -222,6 +250,29 @@
   filter: drop-shadow(0 2px 2px rgb(0 0 0 / 0.18));
 }
 
+@keyframes reveal-theme {
+  from { clip-path: circle(24px at var(--theme-origin)); }
+  to { clip-path: circle(var(--theme-radius) at var(--theme-origin)); }
+}
+@keyframes turn-theme-icon {
+  from { transform: rotate(-60deg) scale(0.8); opacity: 0; }
+  to { transform: rotate(0) scale(1); opacity: 1; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .changing-theme .theme-icon { view-transition-name: theme-icon; }
+  .changing-theme::view-transition-old(root),
+  .changing-theme::view-transition-new(root) {
+    animation: none;
+    mix-blend-mode: normal;
+  }
+  .changing-theme::view-transition-new(root) {
+    animation: reveal-theme 480ms var(--ease-out) both;
+  }
+  .changing-theme::view-transition-new(theme-icon) {
+    animation: turn-theme-icon 300ms var(--ease-out) both;
+  }
+}
+
 @media (min-width: 64rem), (min-width: 40rem) and (max-height: 480px) {
   .intro-specimens {
     position: static;
@@ -275,11 +326,13 @@
   @keyframes hero-fly {
     0% { transform: translate(-50%, -50%) scale(0.55) rotate(0deg); opacity: 0; }
     28%, 70% { opacity: 1; }
-    100% { transform: translate(-50%, -50%) translate(var(--x), var(--y)) scale(1.12) rotate(var(--r)); opacity: 0; }
+    100% { transform: translate(-50%, -50%) translate(var(--flight-x), var(--y)) scale(1.12) rotate(var(--r)); opacity: 0; }
   }
 }
 
 .hero-fly {
+  /* Leave room for half the scaled word plus its rotation at either edge. */
+  --flight-x: clamp(calc(-50vw + 56% + 14px), var(--x), calc(50vw - 56% - 14px));
   position: absolute;
   inset: 0 auto auto 0;
 }
@@ -287,7 +340,7 @@
 @media (prefers-reduced-motion: reduce) {
   .hero-fly {
     opacity: 0.65;
-    transform: translate(-50%, -50%) translate(calc(var(--x) * 0.8), calc(var(--y) * 0.6)) rotate(var(--r));
+    transform: translate(-50%, -50%) translate(calc(var(--flight-x) * 0.8), calc(var(--y) * 0.6)) rotate(var(--r));
   }
 }
 
@@ -311,17 +364,17 @@
   to { transform: translateX(-50%); }
 }
 
-/* Nav tucks up while reading down, returns on scroll up or keyboard focus. Fast out, slightly slower back in. */
+/* Keep the bar reachable by keyboard and keep open menus anchored. */
 .nav-tuck {
-  transition: transform 320ms cubic-bezier(0.23, 1, 0.32, 1);
+  transform: translateY(0);
+  transition: transform 280ms var(--ease-out);
 }
-.nav-tuck[data-tucked]:not(:focus-within) {
-  transform: translateY(calc(-100% - 0.75rem));
+.nav-tuck[data-tucked]:not(:has(:focus-visible, [data-state='open'])) {
+  transform: translateY(calc(-100% - 1rem));
   transition-duration: 220ms;
 }
 @media (prefers-reduced-motion: reduce) {
-  .nav-tuck { transition-duration: 0ms; }
-  .nav-tuck[data-tucked]:not(:focus-within) { transition-duration: 0ms; }
+  .nav-tuck, .nav-tuck[data-tucked]:not(:has(:focus-visible, [data-state='open'])) { transition: none; }
 }
 
 /* Floating page scrollbar (PageScrollbar.tsx): the native one is hidden on desktop so it never takes a gutter,
@@ -477,10 +530,18 @@
     0 2px 6px rgb(0 0 0 / 0.06),
     0 28px 56px -20px rgb(20 20 40 / 0.38);
 }
-.nav-tuck > div > .liquid-glass {
-  -webkit-backdrop-filter: blur(10px) saturate(135%);
-  backdrop-filter: blur(10px) saturate(135%);
+:root .liquid-glass.nav-glass {
+  --nav-tint: rgb(246 249 255 / 0.63);
+  --nav-sheen: rgb(255 255 255 / 0.28);
+  --nav-edge: rgb(255 255 255 / 0.75);
+  background: linear-gradient(165deg, var(--nav-sheen), transparent 62%), var(--nav-tint);
+  -webkit-backdrop-filter: blur(10px) saturate(145%);
+  backdrop-filter: blur(10px) saturate(145%);
+  box-shadow: inset 0 0 0 1px var(--nav-edge), 0 0 0 1px rgb(20 28 42 / 0.10),
+    0 8px 24px -12px rgb(10 22 45 / 0.42);
 }
+.liquid-glass.nav-glass::before { opacity: 0.22; }
+.liquid-glass.nav-glass::after { opacity: 0.55; }
 
 /* Contact glass reuses the event-driven pointer highlight; no idle animation loop. */
 .contact-glass-ground::before {
@@ -613,4 +674,142 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .persistent-music-panel[data-state] { transition: none; transform: none; }
+}
+
+/* Soft studio lighting across the portrait, fading into the next section. */
+.dark #top {
+  background-image: linear-gradient(to bottom, transparent 32%, #25272d 73%, var(--canvas));
+}
+.dark #hero-portrait {
+  filter: drop-shadow(0 14px 18px rgb(0 0 0 / 0.22));
+  mask-image: linear-gradient(to bottom, #000 0% 80%, transparent 99%);
+}
+.dark .hero-fly { color: #8e96a6; }
+.dark #top .text-ink-3 { color: #babec8; }
+.dark #top h1 .text-ink-3 { color: #abaeb7; }
+.dark .portfolio-launcher {
+  background: var(--pearl);
+  box-shadow: inset 0 0 0 1px var(--hairline);
+}
+.dark .liquid-glass {
+  background: linear-gradient(175deg, rgb(55 58 66 / 0.91), rgb(31 33 39 / 0.94));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.13), inset 0 0 0 1px rgb(255 255 255 / 0.09),
+    0 3px 6px rgb(0 0 0 / 0.18), 0 14px 36px -12px rgb(0 0 0 / 0.52);
+}
+.dark .liquid-glass::before, .dark .liquid-glass::after { opacity: 0.12; }
+.dark .liquid-glass.nav-glass {
+  --nav-tint: rgb(23 29 40 / 0.76);
+  --nav-sheen: rgb(181 204 245 / 0.13);
+  --nav-edge: rgb(213 228 255 / 0.21);
+}
+.dark .liquid-glass.nav-glass::after { opacity: 0.28; }
+
+.contact-message {
+  color: #fff;
+  background-color: #0766c5;
+}
+.contact-message:hover { background-color: #0056ad; }
+.contact-bubble {
+  max-height: min(calc(100dvh - 1.5rem), var(--radix-popover-content-available-height, 100dvh));
+  transform-origin: var(--radix-popover-content-transform-origin);
+}
+.contact-bubble-trigger { position: relative; }
+.contact-bubble-trigger::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  border: 2px solid currentColor;
+  opacity: 0;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .contact-bubble[data-state='open'] { animation: contact-bubble-in 250ms var(--ease-out) both; }
+  .contact-bubble[data-state='closed'] { animation: glass-out 150ms var(--ease-out) both; }
+  .contact-bubble-trigger[data-state='open']::after { animation: contact-bubble-ring 360ms var(--ease-out) both; }
+  .comparison-view { animation: comparison-view-in 220ms var(--ease-out) both; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .contact-bubble { animation: none; }
+}
+@keyframes contact-bubble-in {
+  from { opacity: 0; transform: translateY(calc(-5px * var(--contact-side, 1))) scale(0.92); }
+  68% { opacity: 1; transform: translateY(0) scale(1.015); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.contact-bubble[data-side='top'] { --contact-side: -1; }
+@keyframes contact-bubble-ring {
+  from { opacity: 0.5; transform: scale(0.97); }
+  to { opacity: 0; transform: scale(1.15); }
+}
+@keyframes comparison-view-in {
+  from { opacity: 0.6; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root .liquid-glass.nav-glass { --nav-tint: var(--pearl); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root .liquid-glass.nav-glass {
+    --nav-tint: var(--pearl);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+.dark :is(.contact-glass-action, .glass-row):is(:active, :focus-visible, [data-pressed]) {
+  background: var(--accent);
+  box-shadow: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .dark :is(.contact-glass-action, .glass-row):hover { background: var(--accent); }
+  .dark .group:hover .group-hover\:bg-ink { color: var(--canvas); }
+  .dark .group:hover .group-hover\:bg-white { color: #101113; }
+  .dark .bg-ink.text-white:hover { background-color: #d1d4db; }
+}
+.dark :is(#contact, [role="dialog"], .liquid-glass, [aria-label="Companies"])
+  :is(.bg-white, .bg-white\/60, .bg-white\/75, .bg-white\/80, .bg-white\/85):not([aria-label="Portfolio introduction"] *) {
+  background-color: var(--pearl);
+}
+.dark :is(#contact, #about, [role="dialog"]) [class*="border-black/"] { border-color: var(--hairline); }
+.dark #contact :is(input, textarea) { background: var(--canvas); }
+.dark #contact :is(input, textarea):focus { border-color: var(--focus); }
+.dark #about .bg-\[\#f5f5f4\] { background-color: var(--studio); }
+.dark #about [class*="bg-[radial-gradient"] {
+  background-image: radial-gradient(#474952 1px, transparent 1px);
+}
+.dark #about :is(.rounded-\[12px\], .rounded-\[14px\], .rounded-full).bg-white { background-color: var(--pearl); }
+.dark #about .bg-white\/55 { background-color: rgb(42 45 50 / 0.74); }
+.dark [data-paper-note] { color: var(--ink); }
+.dark #about .text-\[\#9747ff\] { color: #c7a8ff; }
+.dark #about .text-ink\/55 { color: var(--ink-3); }
+.dark #about figure.bg-white figcaption,
+.dark #about [data-paper-note] .text-ink\/55 { color: #414147; }
+.dark [aria-label="What I do"] [class*="bg-[radial-gradient"] { --brand: #235fa8; }
+.dark #experience .bg-black\/\[0\.08\] { background: var(--hairline); }
+.dark :is(.bg-ink.text-white, .bg-pill-lime.text-ink, #contact .border-ink.text-white,
+  .aria-pressed\:text-white[aria-pressed="true"]):not(#craft *, [aria-label="Portfolio introduction"] *) {
+  color: #101113;
+}
+.dark .bg-brand.text-white:not(:hover) { background-color: var(--primary); }
+.dark .bg-brand.text-white:hover { background-color: #125aa9; }
+.dark :is(.bg-white\/85, .bg-white\/95, .bg-white\/65).text-ink:not([aria-label="Portfolio introduction"] *, #craft *) {
+  background-color: var(--pearl);
+}
+.dark :is(#experience, [aria-label="What I do"]) [class*="bg-[radial-gradient"] { --ink: #1d1d1f; }
+.dark [aria-labelledby="companies-title"] img.grayscale {
+  filter: grayscale(1) brightness(0) invert(1);
+  opacity: 0.78;
+}
+.dark .persistent-music-panel {
+  background-color: var(--studio);
+  border-color: var(--hairline);
+  color: var(--ink);
+}
+.dark .persistent-music-panel :is(.bg-white, .bg-\[\#e8edde\], .bg-\[\#e5e9df\]) { background: var(--pearl); }
+.dark .persistent-music-panel .text-\[\#697160\] { color: var(--ink-2); }
+.dark .page-scrollbar-thumb { background: rgb(255 255 255 / 0.45); }
+@media (hover: hover) and (pointer: fine) {
+  .dark .persistent-music-panel button[aria-label^="Load "]:hover { background: var(--accent); }
+  .dark .persistent-music-panel a:hover { color: var(--ink); }
 }

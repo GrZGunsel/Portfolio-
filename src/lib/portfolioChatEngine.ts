@@ -10,43 +10,50 @@ export type ChatAction = {
   kind: 'section' | 'page' | 'email' | 'link'
 }
 
+export type ChatItem = {
+  title: string
+  meta?: string
+  body: string
+}
+
 export type PortfolioReply = {
   thinkingLabel?: string
   text: string
   bullets?: string[]
+  items?: ChatItem[]
   actions?: ChatAction[]
   followUps: string[]
 }
 
 export const STARTER_PROMPTS = [
   {
-    title: 'Walk through selected projects',
-    description: 'Harmonia Desktop, LayaCut, fintech, retail & mobile builds',
-    prompt: 'What products has Kshitiz designed and built?',
+    title: 'What I’ve built',
+    description: 'Desktop apps, mobile products & Figma work',
+    prompt: 'What have you designed and built?',
   },
   {
-    title: 'Career timeline & teaching',
-    description: '4+ years across Code Himalaya, M3TACARD, PCPS & Techspire',
-    prompt: 'Tell me about Kshitiz’s experience and teaching background.',
+    title: 'My path & teaching',
+    description: '4+ years of design, code & lecturing',
+    prompt: 'Walk me through your experience and teaching.',
   },
   {
-    title: 'Tools & engineering stack',
-    description: 'Figma systems, React, TypeScript, Tauri and Rust workflows',
-    prompt: 'What tools and code stack does Kshitiz work with?',
+    title: 'Tools & stack',
+    description: 'How I go from Figma to working code',
+    prompt: 'What tools and code do you work with?',
   },
   {
-    title: 'Contact & availability',
-    description: 'Email, phone, timezone (Nepal UTC+5:45) & profiles',
-    prompt: 'How can I contact Kshitiz for a role or project?',
+    title: 'Say hello',
+    description: 'Email, phone, timezone & availability',
+    prompt: 'How can I get in touch with you?',
   },
 ] as const
 
 export const QUICK_TOPICS = [
-  { label: 'Selected work overview', prompt: 'What products has Kshitiz designed and built?' },
-  { label: 'Experience & lecturing', prompt: 'Tell me about Kshitiz’s experience and teaching background.' },
-  { label: 'Design process & stack', prompt: 'What tools and code stack does Kshitiz work with?' },
-  { label: 'Photography & gaming', prompt: 'What does Kshitiz do outside design work?' },
-  { label: 'Contact Kshitiz', prompt: 'How can I contact Kshitiz for a role or project?' },
+  { label: 'Work & projects', prompt: 'What have you designed and built?' },
+  { label: 'Experience & teaching', prompt: 'Walk me through your experience and teaching.' },
+  { label: 'Tools & process', prompt: 'What tools and code do you work with?' },
+  { label: 'Photography & games', prompt: 'What are you into outside of work?' },
+  { label: 'Get in touch', prompt: 'How can I get in touch with you?' },
 ] as const
 
 const PROJECT_MATCHERS: { id: string; terms: string[] }[] = [
@@ -67,28 +74,28 @@ function projectReply(project: PortfolioProject, style: ResponseStyle): Portfoli
   if (style === 'concise') {
     return {
       thinkingLabel: `Pulling up ${project.name}…`,
-      text: `${project.name} (${project.category} · ${kind}): ${project.description}`,
+      text: `${project.name} is a ${kind.toLowerCase()} project under ${project.category}. ${project.description}`,
       bullets: story ? [story.decisions[0], story.decisions[1]] : undefined,
       actions: [
         { label: `Jump to ${project.name}`, href: `#work-${project.id}`, kind: 'section' },
         { label: 'Browse all 8 projects', href: '/projects/', kind: 'page' },
       ],
       followUps: [
-        'What other projects has he shipped?',
-        'What tools and stack does he use?',
+        'What else have you shipped?',
+        'What tools and code do you work with?',
       ],
     }
   }
 
   return {
-    thinkingLabel: `Pulling up ${project.name} case study…`,
-    text: `${project.name} sits under ${project.category} (${kind}). ${project.description} Note: the case-study breakdown on the site uses sample framing while full project stories are being finalized.`,
-    bullets: story
+    thinkingLabel: `Opening ${project.name} notes…`,
+    text: `${project.name} (${project.category} · ${kind}) — ${project.description} Just to keep things honest: since most client work stays under NDA, the breakdown on the site uses sample framing while the visual studies speak for the screens.`,
+    items: story
       ? [
-          `Challenge: ${story.challenge}`,
-          `Goal: ${story.goal}`,
-          `Key decisions: ${story.decisions.join(' ')}`,
-          `Summary: ${story.outcome}`,
+          { title: 'The challenge', body: story.challenge },
+          { title: 'The goal', body: story.goal },
+          { title: 'Key decisions', body: story.decisions.join(' ') },
+          { title: 'Summary', body: story.outcome },
         ]
       : undefined,
     actions: [
@@ -96,8 +103,8 @@ function projectReply(project: PortfolioProject, style: ResponseStyle): Portfoli
       { label: 'Open /projects/ archive', href: '/projects/', kind: 'page' },
     ],
     followUps: [
-      'Show another project in the portfolio',
-      'How did Kshitiz build Harmonia and LayaCut?',
+      'What else have you designed and built?',
+      'Walk me through your experience and teaching.',
     ],
   }
 }
@@ -116,109 +123,268 @@ export function generatePortfolioReply(rawQuery: string, style: ResponseStyle): 
     }
   }
 
-  if (includesAny(q, ['contact', 'email', 'mail', 'phone', 'call', 'hire', 'available', 'reach', 'linkedin', 'github', 'instagram', 'location', 'timezone', 'nepal'])) {
+  if (
+    includesAny(q, [
+      'contact',
+      'email',
+      'mail',
+      'phone',
+      'call',
+      'hire',
+      'available',
+      'reach',
+      'get in touch',
+      'linkedin',
+      'github',
+      'instagram',
+      'location',
+      'timezone',
+      'nepal',
+    ])
+  ) {
     return {
-      thinkingLabel: 'Gathering contact details…',
+      thinkingLabel: 'Grabbing contact details…',
       text:
         style === 'concise'
-          ? `Kshitiz Moktan Tamang is based in ${person.location} (UTC+5:45) and is open to senior UI/UX roles, product builds, or design talks. Email ${contact.email} or call ${contact.phone}.`
-          : `Kshitiz Moktan Tamang (${person.role}, ${person.location} · UTC+5:45) is available for senior product design roles, end-to-end UI + front-end builds, and guest lectures or critiques for design students.`,
-      bullets:
+          ? `I’m based in ${person.location} (UTC+5:45) and open to senior UI/UX roles, hands-on product builds, or design talks. Drop me an email at ${contact.email} or call ${contact.phone}.`
+          : `I work out of ${person.location} (UTC+5:45). Whether you’re hiring for a senior product role, need design paired with front-end code, or want to run a UI/UX workshop for students, email is the fastest way to reach me.`,
+      items:
         style === 'detailed'
           ? [
-              `Email: ${contact.email}`,
-              `Phone: ${contact.phone}`,
-              `GitHub: github.com/${contact.github.handle}`,
-              `LinkedIn: linkedin.com/in/kshitiz-moktan-tamang-920bb4218`,
-              `Instagram: ${contact.instagram.handle}`,
+              { title: 'Email', body: contact.email },
+              { title: 'Phone', body: contact.phone },
+              { title: 'GitHub', body: `github.com/${contact.github.handle}` },
+              { title: 'LinkedIn', body: 'linkedin.com/in/kshitiz-moktan-tamang-920bb4218' },
+              { title: 'Instagram', body: contact.instagram.handle },
             ]
-          : [`${contact.email} · ${contact.phone}`],
+          : undefined,
+      bullets: style === 'concise' ? [`${contact.email} · ${contact.phone}`] : undefined,
       actions: [
-        { label: 'Email Kshitiz', href: `mailto:${contact.email}`, kind: 'email' },
+        { label: 'Email me', href: `mailto:${contact.email}`, kind: 'email' },
         { label: 'LinkedIn profile', href: contact.linkedin.href, external: true, kind: 'link' },
         { label: 'Go to Contact footer', href: '#contact', kind: 'section' },
       ],
       followUps: [
-        'What products has he designed and built?',
-        'Tell me about his teaching experience',
+        'What have you designed and built?',
+        'Walk me through your experience and teaching.',
       ],
     }
   }
 
-  if (includesAny(q, ['education', 'university', 'degree', 'qualification', 'school', 'aster', 'day college', 'first class'])) {
+  if (
+    includesAny(q, [
+      'tool',
+      'stack',
+      'code',
+      'tech',
+      'figma',
+      'react',
+      'typescript',
+      'vibe',
+      'tailwind',
+      'rust',
+      'design system',
+      'process',
+      'how do you build',
+    ])
+  ) {
     return {
-      thinkingLabel: 'Checking education…',
-      text: 'Kshitiz holds a bachelor’s degree in Computing from London Metropolitan University (2018–2021), awarded First Class Honour.',
-      bullets: education.map(item => `${item.dates} · ${item.org} · ${item.qualification} · ${item.grade === 'First Class Honour' ? item.grade : `Grade: ${item.grade}`}`),
-      actions: [{ label: 'View Education', href: '#education', kind: 'section' }],
-      followUps: ['Tell me about his experience and teaching', 'What tools and code stack does he use?'],
-    }
-  }
-
-  if (includesAny(q, ['experience', 'career', 'timeline', 'work history', 'teach', 'lecturer', 'college', 'pcps', 'techspire', 'code himalaya', 'university', 'education', 'years'])) {
-    return {
-      thinkingLabel: 'Checking verified timeline…',
+      thinkingLabel: 'Pulling up toolkit notes…',
       text:
         style === 'concise'
-          ? `Kshitiz brings ${person.years} (2020–2025) of UI/UX design, front-end implementation, and lecturing in Nepal, grounded in Computing at London Metropolitan University.`
-          : `Verified timeline for ${person.name} (${person.years}, ${person.projects} overall across client & personal work): he bridges product UI, design systems, shipped code, and mentoring new designers at PCPS College & Techspire College.`,
-      bullets: timeline.map(item => `${item.dates ? `${item.dates} · ` : ''}${item.role}, ${item.org}${item.duration ? ` · ${item.duration}` : ''} · ${item.employment}${item.mode ? ` · ${item.mode}` : ''}${style === 'detailed' ? ` · ${item.location}` : ''}`),
-      actions: [
-        { label: 'View Experience timeline', href: '#experience', kind: 'section' },
-        { label: 'View Education', href: '#education', kind: 'section' },
-        { label: 'Explore Selected work', href: '#work', kind: 'section' },
-      ],
-      followUps: [
-        'What tools and code stack does he use?',
-        'How can I contact Kshitiz?',
-      ],
-    }
-  }
-
-  if (includesAny(q, ['tool', 'stack', 'code', 'tech', 'figma', 'react', 'typescript', 'vibe', 'tailwind', 'rust', 'design system', 'process', 'how does he build'])) {
-    return {
-      thinkingLabel: 'Checking stack & tooling…',
-      text:
-        style === 'concise'
-          ? `Kshitiz designs in Figma and builds directly in ${teaching.stack.join(', ')}, TypeScript, Tailwind CSS, and Motion — and uses Next.js, Tauri, and Rust on desktop apps like Harmonia and LayaCut.`
-          : `Having started as a Junior UX/UI Developer with a Computing foundation at London Metropolitan University, Kshitiz designs component systems in Figma and carries them straight into working front-end code.`,
-      bullets:
+          ? `I think through systems in Figma and build directly in ${teaching.stack.join(', ')}, TypeScript, Tailwind CSS, and Motion — and for desktop apps like Harmonia and LayaCut, I ship with Next.js, Tauri, and Rust.`
+          : `I started out as a Junior UX/UI Developer after studying Computing at London Metropolitan University, so design and implementation have always gone hand in hand for me. I map screens and tokens in Figma, then carry them straight into working front-end code.`,
+      items:
         style === 'detailed'
           ? [
-              'Design & Prototyping: Figma, design tokens, multi-screen user flows, and developer handoff.',
-              'Web & UI Engineering: HTML, CSS, JavaScript, TypeScript, React, Tailwind CSS, and Framer Motion.',
-              'Desktop Builds: Harmonia Desktop and LayaCut use Next.js, React, TypeScript, Tauri, and Rust.',
-              'Focus areas visible in this portfolio: native-feeling motion, keyboard accessibility, WCAG contrast, and 60fps transitions.',
+              {
+                title: 'Design & systems',
+                meta: 'Figma',
+                body: 'User flows, reusable component libraries, design tokens, and practical handoff specs.',
+              },
+              {
+                title: 'Web & UI engineering',
+                meta: 'Front-end',
+                body: `${teaching.stack.join(', ')}, TypeScript, Tailwind CSS, and Framer Motion.`,
+              },
+              {
+                title: 'Desktop software',
+                meta: 'Harmonia & LayaCut',
+                body: 'Next.js, React, TypeScript, Tauri, and Rust.',
+              },
+              {
+                title: 'How it shows here',
+                body: 'Calm hierarchy, keyboard-friendly controls, 60fps transforms, and zero layout jump.',
+              },
             ]
           : [
-              'Design: Figma systems, flows, prototypes & dev handoff',
-              `Code: ${teaching.stack.join(', ')}, TypeScript, Tailwind CSS, Motion, Tauri & Rust`,
+              {
+                title: 'Design',
+                body: 'Figma systems, user flows, prototypes & dev handoff',
+              },
+              {
+                title: 'Code',
+                body: `${teaching.stack.join(', ')}, TypeScript, Tailwind CSS, Motion, Tauri & Rust`,
+              },
             ],
       actions: [
         { label: 'See Harmonia & LayaCut', href: '#work', kind: 'section' },
-        { label: 'View GitHub (@GrZGunsel)', href: contact.github.href, external: true, kind: 'link' },
+        { label: 'GitHub (@GrZGunsel)', href: contact.github.href, external: true, kind: 'link' },
       ],
       followUps: [
-        'Walk through LayaCut in detail',
-        'Tell me about his career timeline',
+        'Tell me more about LayaCut',
+        'Walk me through your experience and teaching.',
       ],
     }
   }
 
-  if (includesAny(q, ['project', 'portfolio', 'work', 'build', 'app', 'product', 'case stud'])) {
+  if (
+    includesAny(q, [
+      'education',
+      'university',
+      'degree',
+      'qualification',
+      'school',
+      'aster',
+      'day college',
+      'first class',
+    ])
+  ) {
     return {
-      thinkingLabel: 'Looking through selected work…',
+      thinkingLabel: 'Checking education…',
+      text: 'I graduated with a Bachelor’s degree in Computing from London Metropolitan University (2018–2021) with First Class Honour.',
+      items: education.map(item => ({
+        title: item.org,
+        meta: item.dates,
+        body: `${item.qualification} · ${item.grade === 'First Class Honour' ? item.grade : `Grade: ${item.grade}`}`,
+      })),
+      actions: [{ label: 'Jump to Path & foundation', href: '#experience', kind: 'section' }],
+      followUps: [
+        'Walk me through your experience and teaching.',
+        'What tools and code do you work with?',
+      ],
+    }
+  }
+
+  if (
+    includesAny(q, [
+      'experience',
+      'career',
+      'timeline',
+      'work history',
+      'path',
+      'teach',
+      'teaching',
+      'lecturer',
+      'college',
+      'pcps',
+      'techspire',
+      'code himalaya',
+      'years',
+    ])
+  ) {
+    return {
+      thinkingLabel: 'Looking through my timeline…',
       text:
         style === 'concise'
-          ? `This portfolio highlights 8 curated builds across desktop tools, mobile apps, fintech, productivity, and public-sector dashboards (out of ~40 total projects Kshitiz has worked on).`
-          : `Eight featured projects live in Selected Work and on the dedicated archive page. Two — Harmonia Desktop and LayaCut — include real desktop captures; the others preview Figma product work with honest sample case-study narratives.`,
-      bullets:
+          ? `I’ve spent ${person.years} (2020–2025) bridging UI/UX design, front-end code, and teaching — moving from Junior UX/UI Developer to Senior UI/UX Designer at Code Himalaya, designing at M3TACARD, and lecturing at PCPS and Techspire College.`
+          : `Over ${person.years} across roughly ${person.projects.replace('~', '')}, I started writing production HTML, CSS, and JS before moving full-time into product design, leading design systems at Code Himalaya, crafting wallet flows for M3TACARD, and teaching UI/UX at PCPS College and Techspire College.`,
+      items: timeline.map(item => ({
+        title: `${item.role} · ${item.org}`,
+        meta: [item.dates, item.duration].filter(Boolean).join(' · '),
+        body: [item.employment, item.mode, style === 'detailed' ? item.location : null]
+          .filter(Boolean)
+          .join(' · '),
+      })),
+      actions: [
+        { label: 'View Experience timeline', href: '#experience', kind: 'section' },
+        { label: 'See Selected work', href: '#work', kind: 'section' },
+      ],
+      followUps: [
+        'What tools and code do you work with?',
+        'How can I get in touch with you?',
+      ],
+    }
+  }
+
+  if (
+    includesAny(q, [
+      'about',
+      'hobby',
+      'hobbies',
+      'photo',
+      'camera',
+      'game',
+      'gamer',
+      'gaming',
+      'valorant',
+      'apex',
+      'cs',
+      'r6',
+      'gunsel',
+      'outside',
+      'into',
+    ])
+  ) {
+    return {
+      thinkingLabel: 'Pulling up life off-screen…',
+      text:
+        style === 'concise'
+          ? `When I step away from Figma and code, I take my camera out on trails and travels, and queue up tactical FPS matches — Apex Legends, Valorant, Counter-Strike, or Rainbow Six under ${person.handle}.`
+          : `Outside design and lecturing, most of my time goes into photography on the road, building little side ideas in code, and unwinding with competitive FPS games as ${person.handle}.`,
+      items: [
+        {
+          title: 'Photography',
+          body: 'Travel, mountain trails, and street shots — pinned right on the Studio Board in About.',
+        },
+        {
+          title: `Gaming · ${person.handle}`,
+          body: 'Apex Legends, Valorant, Counter-Strike, and Rainbow Six Siege.',
+        },
+        {
+          title: 'Home base',
+          meta: 'Since 2020',
+          body: `${person.location} (UTC+5:45).`,
+        },
+      ],
+      actions: [
+        { label: 'Open Studio Board', href: '#about', kind: 'section' },
+        { label: 'Instagram (@_Kshitiz_Moktan)', href: contact.instagram.href, external: true, kind: 'link' },
+      ],
+      followUps: [
+        'What have you designed and built?',
+        'How can I get in touch with you?',
+      ],
+    }
+  }
+
+  if (includesAny(q, ['project', 'portfolio', 'work', 'build', 'built', 'shipped', 'app', 'product', 'case stud'])) {
+    return {
+      thinkingLabel: 'Pulling up selected projects…',
+      text:
+        style === 'concise'
+          ? `Out of ${person.projects} I’ve worked on, I picked 8 to highlight here — 2 real desktop apps I built (Harmonia Desktop and LayaCut) and 6 mobile and web product designs.`
+          : `Eight featured builds sit in Selected Work and on the /projects/ page. Harmonia Desktop and LayaCut use real captures from the apps themselves; the other six show real Figma product design with honest sample writeups because client work is under NDA.`,
+      items:
         style === 'detailed'
-          ? portfolioProjects.map(p => `${p.name} (${p.category}): ${p.description}`)
+          ? portfolioProjects.map(p => ({
+              title: p.name,
+              meta: p.platform ?? p.category,
+              body: p.description,
+            }))
           : [
-              'Desktop software: Harmonia Desktop (music & 432 Hz retuning), LayaCut (video editor)',
-              'Mobile apps: Gym App, Retailer App, M3TA (crypto wallet)',
-              'Web platforms: Task Management System, Sasto Loan, Lumbini monitoring dashboard',
+              {
+                title: 'Desktop apps',
+                body: 'Harmonia Desktop (music player & 432 Hz retuner) and LayaCut (video editor).',
+              },
+              {
+                title: 'Mobile products',
+                body: 'Gym App, Retailer App, and M3TA (crypto wallet UI).',
+              },
+              {
+                title: 'Web platforms',
+                body: 'Task Management System, Sasto Loan, and Lumbini monitoring dashboard.',
+              },
             ],
       actions: [
         { label: 'Jump to Selected work', href: '#work', kind: 'section' },
@@ -232,66 +398,37 @@ export function generatePortfolioReply(rawQuery: string, style: ResponseStyle): 
     }
   }
 
-  if (includesAny(q, ['about', 'hobby', 'hobbies', 'photo', 'camera', 'game', 'gamer', 'valorant', 'apex', 'cs', 'r6', 'gunsel', 'who is', 'outside'])) {
+  if (/^(hi|hello|hey|namaste|yo)\b/.test(q) || /\b(hi|hello|hey|namaste)\b/.test(q)) {
     return {
-      thinkingLabel: 'Pulling up photography & gaming notes…',
-      text:
-        style === 'concise'
-          ? `Off-screen, Kshitiz (${person.handle}) carries a camera on trails and travels, and plays tactical FPS games — Apex Legends, Valorant, Counter-Strike, and Rainbow Six.`
-          : `Beyond client UI and lecturing, Kshitiz blends hands-on engineering ("vibe engineering"), landscape & wildlife photography, and competitive FPS gaming under the handle ${person.handle}.`,
-      bullets:
-        style === 'detailed'
-          ? [
-              'Photography: travel & trail shots showcased on the interactive Studio Board in About.',
-              'Gaming (@Gunsel): Apex Legends, Valorant, Counter-Strike, and Rainbow Six.',
-              'Based in Lalitpur, Nepal — designing and shipping digital products since 2020.',
-            ]
-          : [
-              'Photography: camera on the road & trail',
-              'Tactical FPS (@Gunsel): Apex Legends, Valorant, CS, Rainbow Six',
-            ],
-      actions: [
-        { label: 'Explore the About board', href: '#about', kind: 'section' },
-        { label: 'Instagram (@_Kshitiz_Moktan)', href: contact.instagram.href, external: true, kind: 'link' },
-      ],
-      followUps: [
-        'What products has he designed?',
-        'How can I reach Kshitiz?',
-      ],
-    }
-  }
-
-  if (includesAny(q, ['hi', 'hello', 'hey', 'namaste', 'yo'])) {
-    return {
-      text: `Hi there — I can answer questions using verified details from ${person.name}’s portfolio and LinkedIn history. Ask about a specific project (like Harmonia or LayaCut), his 4+ years of UI/UX & engineering experience, teaching, or how to get in touch.`,
+      text: `Hey! I put everything here using my real portfolio and LinkedIn timeline. Ask me about specific builds like Harmonia or LayaCut, my 4+ years across design and engineering, teaching UI/UX, or how to reach me.`,
       actions: [
         { label: 'See Selected work', href: '#work', kind: 'section' },
         { label: 'All projects', href: '/projects/', kind: 'page' },
       ],
       followUps: [
-        'What products has Kshitiz designed and built?',
-        'Tell me about his experience and teaching',
-        'How can I contact Kshitiz?',
+        'What have you designed and built?',
+        'Walk me through your experience and teaching.',
+        'How can I get in touch with you?',
       ],
     }
   }
 
   return {
-    thinkingLabel: 'Checking portfolio notes…',
-    text: `I don’t have verified details on that specific question inside the portfolio data yet. Rather than guessing, I can summarize Kshitiz’s 8 featured projects, 2020–2025 timeline, stack, or connect you with him directly at ${contact.email}.`,
-    bullets: [
-      `Role & Location: ${person.role} & Lecturer · ${person.location}`,
-      `Experience: ${person.years} (Code Himalaya, M3TACARD, PCPS & Techspire College)`,
-      `Direct contact: ${contact.email} · ${contact.phone}`,
+    thinkingLabel: 'Checking my notes…',
+    text: `I didn’t put an answer for that exact question in here yet — and I’d rather be straight with you than make anything up. I can walk you through my 8 featured projects, my 2020–2025 timeline, my stack, or you can email me directly at ${contact.email}.`,
+    items: [
+      { title: 'Role & home base', body: `${person.role} & Lecturer · ${person.location}` },
+      { title: 'Experience', body: `${person.years} (Code Himalaya, M3TACARD, PCPS & Techspire College)` },
+      { title: 'Direct contact', body: `${contact.email} · ${contact.phone}` },
     ],
     actions: [
-      { label: 'Email Kshitiz directly', href: `mailto:${contact.email}`, kind: 'email' },
+      { label: 'Email me directly', href: `mailto:${contact.email}`, kind: 'email' },
       { label: 'Browse all projects', href: '/projects/', kind: 'page' },
     ],
     followUps: [
-      'What products has Kshitiz designed and built?',
-      'Tell me about Kshitiz’s experience and teaching background.',
-      'What tools and code stack does Kshitiz work with?',
+      'What have you designed and built?',
+      'Walk me through your experience and teaching.',
+      'What tools and code do you work with?',
     ],
   }
 }

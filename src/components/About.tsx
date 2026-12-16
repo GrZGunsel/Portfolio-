@@ -1,5 +1,14 @@
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
-import { motion, useInView, useReducedMotion } from 'framer-motion'
+import {
+  motion,
+  useInView,
+  useMotionValueEvent,
+  useReducedMotion,
+  useScroll,
+  useSpring,
+  useTransform,
+  type MotionValue,
+} from 'framer-motion'
 import {
   Camera,
   Code2,
@@ -20,32 +29,68 @@ import { person, teaching } from '@/data/site'
 import { useMedia } from '@/lib/useMedia'
 import SectionHead from './SectionHead'
 
-type LandFrom = { x?: number; y?: number; rotate?: number; scale?: number }
+const EASE_OUT = [0.23, 1, 0.32, 1] as const
 
-/** A single viewport entrance keeps the notes still during subsequent scrolling and dragging. */
-function Land({
-  from,
-  lag = 0,
-  className,
-  children,
-}: {
-  from: LandFrom
-  lag?: number
+type ScrollFrom = {
+  x?: number
+  y?: number
+  rotate?: number
+  scale?: number
+  opacity?: number
+}
+
+type ScrollPieceProps = {
+  progress: MotionValue<number>
+  range: readonly [number, number]
+  from: ScrollFrom
+  zIndex?: number
   className?: string
+  disabled?: boolean
   children: ReactNode
-}) {
+}
+
+/** Early-completing native scroll assembly on desktop; one-shot whileInView fallback on smaller viewports. */
+function ScrollPiece(props: ScrollPieceProps) {
+  const { className, zIndex, disabled, children } = props
   const still = useReducedMotion() ?? false
-  if (still) return <div className={className}>{children}</div>
+
+  if (still) {
+    return (
+      <div className={className} style={zIndex !== undefined ? { zIndex } : undefined}>
+        {children}
+      </div>
+    )
+  }
+
+  if (disabled) {
+    return (
+      <motion.div
+        className={className}
+        style={zIndex !== undefined ? { zIndex } : undefined}
+        initial={{ opacity: 0, y: 20, scale: 0.96 }}
+        whileInView={{ opacity: 1, y: 0, scale: 1 }}
+        viewport={{ once: true, amount: 0.14 }}
+        transition={{ duration: 0.48, ease: EASE_OUT }}
+      >
+        {children}
+      </motion.div>
+    )
+  }
+
+  return <AnimatedScrollPiece {...props} />
+}
+
+function AnimatedScrollPiece({ progress, range, from, className, zIndex, children }: ScrollPieceProps) {
+  const x = useTransform(progress, [range[0], range[1]], [from.x ?? 0, 0], { clamp: true })
+  const y = useTransform(progress, [range[0], range[1]], [from.y ?? 0, 0], { clamp: true })
+  const rotate = useTransform(progress, [range[0], range[1]], [from.rotate ?? 0, 0], { clamp: true })
+  const scale = useTransform(progress, [range[0], range[1]], [from.scale ?? 1, 1], { clamp: true })
+  const opacity = useTransform(progress, [range[0], range[1]], [from.opacity ?? 0, 1], { clamp: true })
+
   return (
     <motion.div
       className={className}
-      initial={{
-        transform: `translate(${(from.x ?? 0) * 0.35}px, ${(from.y ?? 0) * 0.35}px) rotate(${(from.rotate ?? 0) * 0.5}deg) scale(${1 + ((from.scale ?? 1) - 1) * 0.4})`,
-        opacity: 0.78,
-      }}
-      whileInView={{ transform: 'translate(0px, 0px) rotate(0deg) scale(1)', opacity: 1 }}
-      viewport={{ once: true, amount: 0.12 }}
-      transition={{ delay: lag * 0.35, duration: 0.38, ease: [0.23, 1, 0.32, 1] }}
+      style={{ x, y, rotate, scale, opacity, ...(zIndex !== undefined ? { zIndex } : {}) }}
     >
       {children}
     </motion.div>
@@ -138,6 +183,30 @@ const LIFE_NOTES: readonly StudioNoteItem[] = [
 ] as const
 
 
+const CRAFT_RANGES: readonly (readonly [number, number])[] = [
+  [0.2, 0.56],
+  [0.3, 0.66],
+  [0.4, 0.74],
+]
+
+const CRAFT_FROM: readonly ScrollFrom[] = [
+  { x: -28, y: 32, rotate: -6, scale: 0.92, opacity: 0 },
+  { x: 22, y: 36, rotate: 5, scale: 0.92, opacity: 0 },
+  { x: -24, y: 38, rotate: -5, scale: 0.92, opacity: 0 },
+]
+
+const LIFE_RANGES: readonly (readonly [number, number])[] = [
+  [0.24, 0.6],
+  [0.34, 0.7],
+  [0.44, 0.78],
+]
+
+const LIFE_FROM: readonly ScrollFrom[] = [
+  { x: 28, y: 32, rotate: 6, scale: 0.92, opacity: 0 },
+  { x: -22, y: 36, rotate: -5, scale: 0.92, opacity: 0 },
+  { x: 24, y: 38, rotate: 5, scale: 0.92, opacity: 0 },
+]
+
 const STICKY_BG: Record<StickyColor, string> = {
   yellow: '#ffe8a3',
   green: '#c4ecc9',
@@ -170,6 +239,8 @@ const PHOTOS: PhotoItem[] = postcards.filter(
 )
 
 export default function About() {
+  const still = useReducedMotion() ?? false
+
   return (
     <section
       id="about"
@@ -190,11 +261,18 @@ export default function About() {
             { label: 'Foundation', value: 'Computing', detail: 'London Metropolitan University', icon: GraduationCap },
             { label: 'Off the clock', value: person.handle, detail: 'Camera out. Game on.', icon: Gamepad2 },
           ].map(({ label, value, detail, icon: Icon }, index) => (
-            <div key={label} className={`min-w-0 px-5 py-5 sm:px-6 sm:py-6 ${index > 1 ? 'border-t border-black/[0.06] lg:border-t-0' : ''} ${index % 2 ? 'border-l border-black/[0.06]' : ''} ${index === 2 ? 'lg:border-l lg:border-black/[0.06]' : ''}`}>
+            <motion.div
+              key={label}
+              initial={still ? false : { opacity: 0, y: 16 }}
+              whileInView={still ? undefined : { opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.2 }}
+              transition={{ delay: [0, 0.06, 0.12, 0.18][index], duration: 0.42, ease: EASE_OUT }}
+              className={`min-w-0 px-5 py-5 sm:px-6 sm:py-6 ${index > 1 ? 'border-t border-black/[0.06] lg:border-t-0' : ''} ${index % 2 ? 'border-l border-black/[0.06]' : ''} ${index === 2 ? 'lg:border-l lg:border-black/[0.06]' : ''}`}
+            >
               <dt className="flex items-center gap-2 text-[13px] font-medium text-ink-3"><Icon size={13} strokeWidth={1.6} aria-hidden="true" />{label}</dt>
               <dd className="mt-3 text-[clamp(1rem,1.7vw,1.375rem)] font-semibold leading-tight tracking-[-0.03em] text-ink">{value}</dd>
               <dd className="mt-1.5 text-[13px] leading-relaxed text-ink-3">{detail}</dd>
-            </div>
+            </motion.div>
           ))}
         </dl>
       </div>
@@ -204,11 +282,12 @@ export default function About() {
 
 type PlacedStamp = { key: number; kind: StampKind; x: number; y: number }
 
-/** Whiteboard canvas: sections of draggable stickies, a live cursor, and a stamp toolbar. */
+/** Whiteboard canvas: sections of draggable stickies that assemble smoothly on scroll, a live cursor, and a stamp toolbar. */
 function StudioBoard() {
   const isDesktop = useMedia('(min-width: 64rem)')
   const still = useReducedMotion() ?? false
   const canvasRef = useRef<HTMLDivElement>(null)
+  const zoomRef = useRef<HTMLSpanElement>(null)
   const stampKey = useRef(0)
   const [offsets, setOffsets] = useState<Record<string, { x: number; y: number }>>({})
   const [zOrder, setZOrder] = useState<string[]>([])
@@ -219,6 +298,35 @@ function StudioBoard() {
   const stamping = isDesktop && tool === 'stamp'
   const boardRef = useRef<HTMLDivElement>(null)
   const boardVisible = useInView(boardRef)
+
+  // Early-completing scroll choreography: assembles as the board enters view and locks at 1 while centered for dragging
+  const { scrollYProgress: rawAssemble } = useScroll({
+    target: boardRef,
+    offset: ['start 92%', 'start 26%'],
+  })
+  const assemble = useSpring(rawAssemble, {
+    stiffness: 130,
+    damping: 26,
+    mass: 0.4,
+  })
+
+  const frameScale = useTransform(assemble, [0, 0.34], [0.95, 1], { clamp: true })
+  const frameY = useTransform(assemble, [0, 0.34], [28, 0], { clamp: true })
+  const frameOpacity = useTransform(assemble, [0, 0.34], [0.7, 1], { clamp: true })
+
+  const chromeY = useTransform(assemble, [0.04, 0.34], [-12, 0], { clamp: true })
+  const chromeOpacity = useTransform(assemble, [0.04, 0.34], [0, 1], { clamp: true })
+
+  const arrowCurveLength = useTransform(assemble, [0.44, 0.78], [0, 1], { clamp: true })
+  const arrowHeadLength = useTransform(assemble, [0.72, 0.88], [0, 1], { clamp: true })
+
+  useMotionValueEvent(assemble, 'change', (v) => {
+    if (still || !isDesktop || !zoomRef.current) return
+    const t = Math.min(1, Math.max(0, v / 0.85))
+    const pct = Math.round(78 + t * 22)
+    const label = `${pct}%`
+    if (zoomRef.current.textContent !== label) zoomRef.current.textContent = label
+  })
 
   const hasChanges = stamps.length > 0 || Object.values(offsets).some(pos => pos.x !== 0 || pos.y !== 0)
 
@@ -268,214 +376,272 @@ function StudioBoard() {
     onMove: moveNote,
   })
 
-  const renderNote = (note: StudioNoteItem) => {
+  const renderNote = (
+    note: StudioNoteItem,
+    range: readonly [number, number],
+    from: ScrollFrom,
+  ) => {
     const Icon = note.icon
+    const props = noteProps(note.id)
     return (
-      <StickyNote key={note.id} {...noteProps(note.id)} label={`${note.title}: ${note.body}`}
-        color={note.color} tilt={note.tilt} stamp={note.stamp} meta={note.meta}>
-        <div className="flex items-center gap-2">
-          <Icon size={15} strokeWidth={1.75} className="shrink-0 text-ink/70" aria-hidden="true" />
-          <h3 className="text-[14px] font-semibold tracking-[-0.02em] text-ink">{note.title}</h3>
-        </div>
-        <p className="mt-2 text-[13px] leading-[1.55] text-ink/80">{note.body}</p>
-      </StickyNote>
+      <ScrollPiece
+        key={note.id}
+        progress={assemble}
+        range={range}
+        from={from}
+        zIndex={props.zIndex}
+        disabled={!isDesktop}
+        className="hover:z-30 focus-within:z-30"
+      >
+        <StickyNote {...props} label={`${note.title}: ${note.body}`}
+          color={note.color} tilt={note.tilt} stamp={note.stamp} meta={note.meta}>
+          <div className="flex items-center gap-2">
+            <Icon size={15} strokeWidth={1.75} className="shrink-0 text-ink/70" aria-hidden="true" />
+            <h3 className="text-[14px] font-semibold tracking-[-0.02em] text-ink">{note.title}</h3>
+          </div>
+          <p className="mt-2 text-[13px] leading-[1.55] text-ink/80">{note.body}</p>
+        </StickyNote>
+      </ScrollPiece>
     )
   }
 
   return (
-    <div
-      ref={boardRef}
-      className="isolate mx-4 mt-10 overflow-hidden rounded-[24px] border border-black/[0.07] bg-[#f5f5f4] shadow-[0_24px_60px_-40px_rgb(0_0_0/0.35)] sm:mx-8 lg:mx-auto lg:mt-12 lg:max-w-[1440px]">
-      {/* Canvas chrome */}
-      <div className="flex items-center justify-between gap-4 px-4 pt-4 sm:px-5 sm:pt-5">
-        <div className="flex items-center gap-3 rounded-[12px] bg-white px-3 py-2 shadow-[0_1px_3px_rgb(0_0_0/0.08),0_0_0_1px_rgb(0_0_0/0.04)]">
-          <span aria-hidden="true" className="grid size-7 place-items-center rounded-[8px] bg-[#9747ff] text-white">
-            <Layers size={15} strokeWidth={2} />
-          </span>
-          <span className="flex flex-col leading-tight">
-            <span className="text-[13px] font-semibold text-ink">The studio board</span>
-            <span className="text-[11px] text-ink/55">Work, life & little things</span>
-          </span>
-        </div>
-        <div className="flex items-center gap-2 rounded-[12px] bg-white px-2.5 py-1.5 shadow-[0_1px_3px_rgb(0_0_0/0.08),0_0_0_1px_rgb(0_0_0/0.04)]">
-          <span className="flex -space-x-2" aria-hidden="true">
-            <img src="/assets/nav-clay-avatar.jpg" alt="" width={28} height={28} className="size-7 rounded-full object-cover ring-2 ring-[#9747ff]" />
-            <span className="grid size-7 place-items-center rounded-full bg-[#14ae5c] text-[11px] font-semibold text-white ring-2 ring-white">You</span>
-          </span>
-          <span className="hidden pl-1 text-[12px] font-medium text-ink/55 tabular-nums sm:inline">100%</span>
-        </div>
-      </div>
-
-      {/* Canvas */}
-      <div
-        ref={canvasRef}
-        onClick={dropStamp}
-        className="relative bg-[radial-gradient(#c9c9c6_1px,transparent_1px)] bg-size-[22px_22px] bg-position-[11px_11px] px-6 pt-8 pb-12 sm:px-8 sm:pt-10 lg:px-10 lg:pt-8 lg:pb-24"
-        style={{ cursor: stamping ? 'copy' : undefined }}
+    <div ref={boardRef} className="mx-4 mt-10 sm:mx-8 lg:mx-auto lg:mt-12 lg:max-w-[1440px]">
+      <motion.div
+        style={still ? undefined : { scale: frameScale, y: frameY, opacity: frameOpacity }}
+        className="isolate overflow-hidden rounded-[24px] border border-black/[0.07] bg-[#f5f5f4] shadow-[0_24px_60px_-40px_rgb(0_0_0/0.35)]"
       >
-        <div className="mx-auto grid w-full max-w-[1320px] gap-12 lg:grid-cols-[240px_minmax(0,1fr)_240px] lg:items-center lg:gap-8 xl:grid-cols-[minmax(0,1fr)_360px_minmax(0,1fr)] xl:gap-10">
-          <Land from={{ x: -60, y: 30 }} className="order-2 lg:order-1">
-          <BoardSection label="Craft" color="#9747ff">
-            <div className="grid gap-5 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-2 xl:items-start xl:[&>*:nth-child(2)]:mt-10 xl:[&>*:nth-child(3)]:-mt-6">
-              {CRAFT_NOTES.map(renderNote)}
-            </div>
-          </BoardSection>
-          </Land>
-
-          {/* Centre: portrait, intro, prints */}
-          <div id="photography" tabIndex={-1} aria-label="Photography and life outside work" className="order-1 flex scroll-mt-24 flex-col items-center text-center outline-none lg:order-2">
-            <div className="relative w-full max-w-[230px]">
-              <Land from={{ y: 70, rotate: -7, scale: 0.9 }}>
-              <div className="relative rotate-[-1deg] rounded-[4px] bg-white p-2.5 pb-6 shadow-[0_1px_3px_rgb(0_0_0/0.1),0_14px_32px_-16px_rgb(0_0_0/0.3)]">
-                <WashiTape className="-top-3 left-1/2 w-20 -translate-x-1/2 rotate-[-4deg]" />
-                <img
-                  src="/assets/about/lobby-portrait.jpg"
-                  width={900}
-                  height={1200}
-                  loading="lazy"
-                  decoding="async"
-                  alt="Kshitiz in a black suit"
-                  className="aspect-[4/5] w-full rounded-[2px] bg-studio object-cover object-[50%_35%]"
-                />
-              </div>
-              </Land>
-              {/* Prints tucked beside the portrait */}
-              {[PHOTOS[1], PHOTOS[3]].filter(Boolean).map((photo, idx) => (
-                <Land key={photo.src} lag={0.3 + idx * 0.08}
-                  from={{ x: idx ? -100 : 100, rotate: idx ? -6 : 7, scale: 0.85 }}
-                  className={`absolute bottom-[-18px] z-[1] hidden w-[112px] sm:block ${idx ? '-right-[84px] rotate-[6deg]' : '-left-[84px] rotate-[-7deg]'}`}>
-                <figure className="relative rounded-[3px] bg-white p-1.5 pb-2 shadow-[0_1px_3px_rgb(0_0_0/0.12),0_14px_30px_-16px_rgb(0_0_0/0.35)]">
-                  <WashiTape className={`-top-2 w-12 ${idx ? 'right-3 rotate-[10deg]' : 'left-3 rotate-[-10deg]'}`} tone={idx ? 'pink' : 'blue'} />
-                  <img src={photo.src} alt={photo.alt} width={photo.width} height={photo.height} loading="lazy" decoding="async" className="aspect-[4/5] w-full rounded-[2px] object-cover" />
-                  <figcaption className="mt-1.5 flex items-center gap-1 px-0.5 text-[9px] font-medium text-ink-2"><Camera size={11} strokeWidth={1.75} aria-hidden="true" />{idx ? 'The little things.' : 'Off-screen.'}</figcaption>
-                </figure>
-                </Land>
-              ))}
-              {/* Connector annotation */}
-              <Land from={{ x: -24, rotate: -10 }} lag={0.45} className="pointer-events-none absolute -top-2 -right-[118px] hidden w-28 xl:block">
-              <div aria-hidden="true">
-                <span className="block rotate-[4deg] pl-6 text-left text-[12px] font-semibold text-[#9747ff]">that’s me</span>
-                <svg viewBox="0 0 120 70" className="mt-0.5 h-12 w-20" fill="none" stroke="#9747ff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M100 6 C 92 44, 54 62, 12 54" />
-                  <path d="M22 46 L 12 54 L 23 62" />
-                </svg>
-              </div>
-              </Land>
-            </div>
-
-            <Land from={{ y: 28 }}>
-            <h3 className="mt-9 text-[clamp(1.625rem,2.4vw,2.25rem)] leading-tight font-semibold tracking-[-0.04em]">
-              I’m Kshitiz.
-            </h3>
-            </Land>
-            <Land from={{ y: 24 }} lag={0.1}>
-            <p className="mt-2.5 max-w-[36ch] text-[15px] leading-[1.65] text-pretty text-ink-2">
-              I design, build and teach product UI. Based in {person.location}. Usually carrying a camera.
-            </p>
-            </Land>
-
-            <Land from={{ y: 20, scale: 0.95 }} lag={0.2}>
-            <div className="mt-5 flex flex-wrap justify-center gap-2">
-              {([[Layers, 'Designer', '#9747ff'], [Code2, 'Builder', '#14ae5c'], [GraduationCap, 'Lecturer', '#f5a524']] as const).map(([Icon, label, dot]) => (
-                <span key={label} className="inline-flex items-center gap-2 rounded-full bg-white px-3.5 py-2 text-[12px] font-medium text-ink-2 shadow-[0_1px_2px_rgb(0_0_0/0.06),0_0_0_1px_rgb(0_0_0/0.06)]">
-                  <span className="size-2 rounded-full" style={{ background: dot }} aria-hidden="true" />
-                  <Icon size={15} strokeWidth={1.75} aria-hidden="true" />{label}
-                </span>
-              ))}
-            </div>
-            </Land>
-
-            {/* Phones: the prints beside the portrait don't fit, so they sit here as a pair. */}
-            <div className="mt-7 grid w-full max-w-[300px] grid-cols-2 gap-4 sm:hidden">
-              {[PHOTOS[1], PHOTOS[3]].filter(Boolean).map((photo, idx) => (
-                <figure key={photo.src} className={`relative rounded-[3px] bg-white p-1.5 pb-2 shadow-[0_1px_3px_rgb(0_0_0/0.12),0_14px_30px_-16px_rgb(0_0_0/0.35)] ${idx ? 'rotate-[3deg]' : 'rotate-[-3deg]'}`}>
-                  <WashiTape className={`-top-2 w-12 ${idx ? 'right-3 rotate-[10deg]' : 'left-3 rotate-[-10deg]'}`} tone={idx ? 'pink' : 'blue'} />
-                  <img src={photo.src} alt={photo.alt} width={photo.width} height={photo.height} loading="lazy" decoding="async" className="aspect-[4/5] w-full rounded-[2px] object-cover" />
-                  <figcaption className="mt-1.5 flex items-center gap-1 px-0.5 text-[11px] font-medium text-ink-2"><Camera size={12} strokeWidth={1.75} aria-hidden="true" />{idx ? 'The little things.' : 'Off-screen.'}</figcaption>
-                </figure>
-              ))}
-            </div>
-
-          </div>
-
-          <Land from={{ x: 60, y: 30 }} lag={0.06} className="order-3">
-          <BoardSection label="Beyond the screen" color="#14ae5c">
-            <div className="grid gap-5 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-2 xl:items-start xl:[&>*:nth-child(2)]:mt-10 xl:[&>*:nth-child(3)]:-mt-6">
-              {LIFE_NOTES.map(renderNote)}
-            </div>
-          </BoardSection>
-          </Land>
-        </div>
-
-        {/* Collaborator cursor with cursor chat (desktop) */}
-        {isDesktop && (
-          <Land from={{ x: -80, y: -40 }} lag={0.35} className="pointer-events-none absolute top-[14%] left-[30%] z-50">
-          <div aria-hidden="true" className={still ? '' : 'board-cursor'} style={{ animationPlayState: boardVisible ? 'running' : 'paused' }}>
-            <svg width="20" height="22" viewBox="0 0 20 22" className="drop-shadow-[0_1px_2px_rgb(0_0_0/0.25)]">
-              <path d="M2 1.5 L18 11 L10.5 12.6 L7 20 Z" fill="#9747ff" stroke="#fff" strokeWidth="1.5" strokeLinejoin="round" />
-            </svg>
-            <span className="ml-4 -mt-1 block w-max rounded-[4px_12px_12px_12px] bg-[#9747ff] px-2.5 py-1.5 text-[12px] leading-tight font-medium text-white shadow-[0_2px_6px_rgb(0_0_0/0.15)]">
-              Kshitiz
-              <span className="block text-[12px] font-normal text-white/85">Grab a note, or drop a stamp</span>
+        {/* Canvas chrome */}
+        <motion.div
+          style={still ? undefined : { y: chromeY, opacity: chromeOpacity }}
+          className="flex items-center justify-between gap-4 px-4 pt-4 sm:px-5 sm:pt-5"
+        >
+          <div className="flex items-center gap-3 rounded-[12px] bg-white px-3 py-2 shadow-[0_1px_3px_rgb(0_0_0/0.08),0_0_0_1px_rgb(0_0_0/0.04)]">
+            <span aria-hidden="true" className="grid size-7 place-items-center rounded-[8px] bg-[#9747ff] text-white">
+              <Layers size={15} strokeWidth={2} />
+            </span>
+            <span className="flex flex-col leading-tight">
+              <span className="text-[13px] font-semibold text-ink">The studio board</span>
+              <span className="text-[11px] text-ink/55">Work, life &amp; little things</span>
             </span>
           </div>
-          </Land>
-        )}
+          <div className="flex items-center gap-2 rounded-[12px] bg-white px-2.5 py-1.5 shadow-[0_1px_3px_rgb(0_0_0/0.08),0_0_0_1px_rgb(0_0_0/0.04)]">
+            <span className="flex -space-x-2" aria-hidden="true">
+              <img src="/assets/nav-clay-avatar.jpg" alt="" width={28} height={28} className="size-7 rounded-full object-cover ring-2 ring-[#9747ff]" />
+              <span className="grid size-7 place-items-center rounded-full bg-[#14ae5c] text-[11px] font-semibold text-white ring-2 ring-white">You</span>
+            </span>
+            <span ref={zoomRef} className="hidden pl-1 text-[12px] font-medium text-ink/55 tabular-nums sm:inline">100%</span>
+          </div>
+        </motion.div>
 
-        {/* Visitor stamps */}
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-[60]">
-          {stamps.map(s => (
-            <StampBadge key={s.key} kind={s.kind} still={still} className="absolute -translate-x-1/2 -translate-y-1/2" style={{ left: s.x, top: s.y }} />
-          ))}
-        </div>
+        {/* Canvas */}
+        <div
+          ref={canvasRef}
+          onClick={dropStamp}
+          className="relative bg-[radial-gradient(#c9c9c6_1px,transparent_1px)] bg-size-[22px_22px] bg-position-[11px_11px] px-6 pt-8 pb-12 sm:px-8 sm:pt-10 lg:px-10 lg:pt-8 lg:pb-24"
+          style={{ cursor: stamping ? 'copy' : undefined }}
+        >
+          <div className="mx-auto grid w-full max-w-[1320px] gap-12 lg:grid-cols-[240px_minmax(0,1fr)_240px] lg:items-center lg:gap-8 xl:grid-cols-[minmax(0,1fr)_360px_minmax(0,1fr)] xl:gap-10">
+            <ScrollPiece
+              progress={assemble}
+              range={[0.12, 0.44]}
+              from={{ x: -44, y: 22, scale: 0.96, opacity: 0.35 }}
+              disabled={!isDesktop}
+              className="order-2 lg:order-1"
+            >
+              <BoardSection label="Craft" color="#9747ff">
+                <div className="grid gap-5 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-2 xl:items-start xl:[&>*:nth-child(2)]:mt-10 xl:[&>*:nth-child(3)]:-mt-6">
+                  {CRAFT_NOTES.map((note, idx) =>
+                    renderNote(note, CRAFT_RANGES[idx], CRAFT_FROM[idx]),
+                  )}
+                </div>
+              </BoardSection>
+            </ScrollPiece>
 
-        {/* Toolbar (desktop) */}
-        {isDesktop && (
-          <div className="absolute bottom-6 left-1/2 z-[70] -translate-x-1/2">
-          <Land from={{ y: 48, scale: 0.9 }} lag={0.2}>
-          <div
-            role="toolbar"
-            aria-label="Board tools"
-            onClick={e => e.stopPropagation()}
-            className="flex items-center gap-1 rounded-[14px] bg-white p-1.5 shadow-[0_2px_8px_rgb(0_0_0/0.1),0_0_0_1px_rgb(0_0_0/0.05)]"
-          >
-            <ToolButton label="Move notes" active={tool === 'select'} onClick={() => setTool('select')}>
-              <MousePointer2 size={18} strokeWidth={1.75} />
-            </ToolButton>
-            <ToolButton label="Stamp" active={tool === 'stamp'} onClick={() => setTool('stamp')}>
-              <Stamp size={18} strokeWidth={1.75} />
-            </ToolButton>
-            {tool === 'stamp' && (
-              <>
-                <span className="mx-1 h-6 w-px bg-black/10" aria-hidden="true" />
-                {(Object.keys(STAMPS) as StampKind[]).map(kind => (
-                  <button
-                    key={kind}
-                    type="button"
-                    aria-label={`${STAMPS[kind].label} stamp`}
-                    aria-pressed={stampKind === kind}
-                    onClick={() => setStampKind(kind)}
-                    className={`grid size-11 place-items-center rounded-[10px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus ${stampKind === kind ? 'bg-black/[0.06]' : 'hover:bg-black/[0.04]'}`}
+            {/* Centre: portrait, intro, prints */}
+            <div id="photography" tabIndex={-1} aria-label="Photography and life outside work" className="order-1 flex scroll-mt-24 flex-col items-center text-center outline-none lg:order-2">
+              <div className="relative w-full max-w-[230px]">
+                <ScrollPiece
+                  progress={assemble}
+                  range={[0.06, 0.44]}
+                  from={{ y: 56, rotate: -5, scale: 0.92, opacity: 0 }}
+                >
+                  <div className="relative rotate-[-1deg] rounded-[4px] bg-white p-2.5 pb-6 shadow-[0_1px_3px_rgb(0_0_0/0.1),0_14px_32px_-16px_rgb(0_0_0/0.3)]">
+                    <WashiTape className="-top-3 left-1/2 w-20 -translate-x-1/2 rotate-[-4deg]" />
+                    <img
+                      src="/assets/about/lobby-portrait.jpg"
+                      width={900}
+                      height={1200}
+                      loading="lazy"
+                      decoding="async"
+                      alt="Kshitiz in a black suit"
+                      className="aspect-[4/5] w-full rounded-[2px] bg-studio object-cover object-[50%_35%]"
+                    />
+                  </div>
+                </ScrollPiece>
+                {/* Prints tucked beside the portrait */}
+                {[PHOTOS[1], PHOTOS[3]].filter(Boolean).map((photo, idx) => (
+                  <ScrollPiece
+                    key={photo.src}
+                    progress={assemble}
+                    range={idx ? [0.28, 0.68] : [0.22, 0.62]}
+                    from={{ x: idx ? -86 : 86, y: 16, rotate: idx ? -8 : 8, scale: 0.92, opacity: 0 }}
+                    className={`absolute bottom-[-18px] z-[1] hidden w-[112px] sm:block ${idx ? '-right-[84px]' : '-left-[84px]'}`}
                   >
-                    <StampBadge kind={kind} still size="sm" />
-                  </button>
+                    <figure className={`relative rounded-[3px] bg-white p-1.5 pb-2 shadow-[0_1px_3px_rgb(0_0_0/0.12),0_14px_30px_-16px_rgb(0_0_0/0.35)] ${idx ? 'rotate-[6deg]' : 'rotate-[-7deg]'}`}>
+                      <WashiTape className={`-top-2 w-12 ${idx ? 'right-3 rotate-[10deg]' : 'left-3 rotate-[-10deg]'}`} tone={idx ? 'pink' : 'blue'} />
+                      <img src={photo.src} alt={photo.alt} width={photo.width} height={photo.height} loading="lazy" decoding="async" className="aspect-[4/5] w-full rounded-[2px] object-cover" />
+                      <figcaption className="mt-1.5 flex items-center gap-1 px-0.5 text-[9px] font-medium text-ink-2"><Camera size={11} strokeWidth={1.75} aria-hidden="true" />{idx ? 'The little things.' : 'Off-screen.'}</figcaption>
+                    </figure>
+                  </ScrollPiece>
                 ))}
-              </>
-            )}
-            <span className="mx-1 h-6 w-px bg-black/10" aria-hidden="true" />
-            <span className="px-2 text-[12px] font-medium text-ink/55">
-              {tool === 'stamp' ? 'Click anywhere to stamp · Esc to stop' : 'Drag notes, or focus one and use arrow keys'}
-            </span>
-            {hasChanges && (
-              <ToolButton label="Reset board" onClick={resetBoard}>
-                <RotateCcw size={16} strokeWidth={1.75} />
-              </ToolButton>
-            )}
+                {/* Connector annotation */}
+                <ScrollPiece
+                  progress={assemble}
+                  range={[0.38, 0.66]}
+                  from={{ y: -8, rotate: -6, opacity: 0 }}
+                  className="pointer-events-none absolute -top-2 -right-[118px] hidden w-28 xl:block"
+                >
+                  <div aria-hidden="true">
+                    <span className="block rotate-[4deg] pl-6 text-left text-[12px] font-semibold text-[#9747ff]">that’s me</span>
+                    <svg viewBox="0 0 120 70" className="mt-0.5 h-12 w-20" fill="none" stroke="#9747ff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                      <motion.path d="M100 6 C 92 44, 54 62, 12 54" style={still ? undefined : { pathLength: arrowCurveLength }} />
+                      <motion.path d="M22 46 L 12 54 L 23 62" style={still ? undefined : { pathLength: arrowHeadLength }} />
+                    </svg>
+                  </div>
+                </ScrollPiece>
+              </div>
+
+              <ScrollPiece progress={assemble} range={[0.18, 0.5]} from={{ y: 24, scale: 0.96, opacity: 0 }}>
+                <h3 className="mt-9 text-[clamp(1.625rem,2.4vw,2.25rem)] leading-tight font-semibold tracking-[-0.04em]">
+                  I’m Kshitiz.
+                </h3>
+              </ScrollPiece>
+              <ScrollPiece progress={assemble} range={[0.24, 0.56]} from={{ y: 20, opacity: 0 }}>
+                <p className="mt-2.5 max-w-[36ch] text-[15px] leading-[1.65] text-pretty text-ink-2">
+                  I design, build and teach product UI. Based in {person.location}. Usually carrying a camera.
+                </p>
+              </ScrollPiece>
+
+              <ScrollPiece progress={assemble} range={[0.32, 0.64]} from={{ y: 16, scale: 0.95, opacity: 0 }}>
+                <div className="mt-5 flex flex-wrap justify-center gap-2">
+                  {([[Layers, 'Designer', '#9747ff'], [Code2, 'Builder', '#14ae5c'], [GraduationCap, 'Lecturer', '#f5a524']] as const).map(([Icon, label, dot]) => (
+                    <span key={label} className="inline-flex items-center gap-2 rounded-full bg-white px-3.5 py-2 text-[12px] font-medium text-ink-2 shadow-[0_1px_2px_rgb(0_0_0/0.06),0_0_0_1px_rgb(0_0_0/0.06)]">
+                      <span className="size-2 rounded-full" style={{ background: dot }} aria-hidden="true" />
+                      <Icon size={15} strokeWidth={1.75} aria-hidden="true" />{label}
+                    </span>
+                  ))}
+                </div>
+              </ScrollPiece>
+
+              {/* Phones: the prints beside the portrait don't fit, so they sit here as a pair. */}
+              <div className="mt-7 grid w-full max-w-[300px] grid-cols-2 gap-4 sm:hidden">
+                {[PHOTOS[1], PHOTOS[3]].filter(Boolean).map((photo, idx) => (
+                  <figure key={photo.src} className={`relative rounded-[3px] bg-white p-1.5 pb-2 shadow-[0_1px_3px_rgb(0_0_0/0.12),0_14px_30px_-16px_rgb(0_0_0/0.35)] ${idx ? 'rotate-[3deg]' : 'rotate-[-3deg]'}`}>
+                    <WashiTape className={`-top-2 w-12 ${idx ? 'right-3 rotate-[10deg]' : 'left-3 rotate-[-10deg]'}`} tone={idx ? 'pink' : 'blue'} />
+                    <img src={photo.src} alt={photo.alt} width={photo.width} height={photo.height} loading="lazy" decoding="async" className="aspect-[4/5] w-full rounded-[2px] object-cover" />
+                    <figcaption className="mt-1.5 flex items-center gap-1 px-0.5 text-[11px] font-medium text-ink-2"><Camera size={12} strokeWidth={1.75} aria-hidden="true" />{idx ? 'The little things.' : 'Off-screen.'}</figcaption>
+                  </figure>
+                ))}
+              </div>
+            </div>
+
+            <ScrollPiece
+              progress={assemble}
+              range={[0.12, 0.44]}
+              from={{ x: 44, y: 22, scale: 0.96, opacity: 0.35 }}
+              disabled={!isDesktop}
+              className="order-3"
+            >
+              <BoardSection label="Beyond the screen" color="#14ae5c">
+                <div className="grid gap-5 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-2 xl:items-start xl:[&>*:nth-child(2)]:mt-10 xl:[&>*:nth-child(3)]:-mt-6">
+                  {LIFE_NOTES.map((note, idx) =>
+                    renderNote(note, LIFE_RANGES[idx], LIFE_FROM[idx]),
+                  )}
+                </div>
+              </BoardSection>
+            </ScrollPiece>
           </div>
-          </Land>
+
+          {/* Collaborator cursor with cursor chat (desktop) */}
+          {isDesktop && (
+            <ScrollPiece
+              progress={assemble}
+              range={[0.5, 0.84]}
+              from={{ x: -60, y: -30, scale: 0.92, opacity: 0 }}
+              className="pointer-events-none absolute top-[14%] left-[30%] z-50"
+            >
+              <div aria-hidden="true" className={still ? '' : 'board-cursor'} style={{ animationPlayState: boardVisible ? 'running' : 'paused' }}>
+                <svg width="20" height="22" viewBox="0 0 20 22" className="drop-shadow-[0_1px_2px_rgb(0_0_0/0.25)]">
+                  <path d="M2 1.5 L18 11 L10.5 12.6 L7 20 Z" fill="#9747ff" stroke="#fff" strokeWidth="1.5" strokeLinejoin="round" />
+                </svg>
+                <span className="ml-4 -mt-1 block w-max rounded-[4px_12px_12px_12px] bg-[#9747ff] px-2.5 py-1.5 text-[12px] leading-tight font-medium text-white shadow-[0_2px_6px_rgb(0_0_0/0.15)]">
+                  Kshitiz
+                  <span className="block text-[12px] font-normal text-white/85">Grab a note, or drop a stamp</span>
+                </span>
+              </div>
+            </ScrollPiece>
+          )}
+
+          {/* Visitor stamps */}
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-[60]">
+            {stamps.map(s => (
+              <StampBadge key={s.key} kind={s.kind} still={still} className="absolute -translate-x-1/2 -translate-y-1/2" style={{ left: s.x, top: s.y }} />
+            ))}
           </div>
-        )}
-      </div>
+
+          {/* Toolbar (desktop) */}
+          {isDesktop && (
+            <div className="absolute bottom-6 left-1/2 z-[70] -translate-x-1/2">
+              <ScrollPiece
+                progress={assemble}
+                range={[0.56, 0.9]}
+                from={{ y: 32, scale: 0.94, opacity: 0 }}
+              >
+                <div
+                  role="toolbar"
+                  aria-label="Board tools"
+                  onClick={e => e.stopPropagation()}
+                  className="flex items-center gap-1 rounded-[14px] bg-white p-1.5 shadow-[0_2px_8px_rgb(0_0_0/0.1),0_0_0_1px_rgb(0_0_0/0.05)]"
+                >
+                  <ToolButton label="Move notes" active={tool === 'select'} onClick={() => setTool('select')}>
+                    <MousePointer2 size={18} strokeWidth={1.75} />
+                  </ToolButton>
+                  <ToolButton label="Stamp" active={tool === 'stamp'} onClick={() => setTool('stamp')}>
+                    <Stamp size={18} strokeWidth={1.75} />
+                  </ToolButton>
+                  {tool === 'stamp' && (
+                    <>
+                      <span className="mx-1 h-6 w-px bg-black/10" aria-hidden="true" />
+                      {(Object.keys(STAMPS) as StampKind[]).map(kind => (
+                        <button
+                          key={kind}
+                          type="button"
+                          aria-label={`${STAMPS[kind].label} stamp`}
+                          aria-pressed={stampKind === kind}
+                          onClick={() => setStampKind(kind)}
+                          className={`grid size-11 place-items-center rounded-[10px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus ${stampKind === kind ? 'bg-black/[0.06]' : 'hover:bg-black/[0.04]'}`}
+                        >
+                          <StampBadge kind={kind} still size="sm" />
+                        </button>
+                      ))}
+                    </>
+                  )}
+                  <span className="mx-1 h-6 w-px bg-black/10" aria-hidden="true" />
+                  <span className="px-2 text-[12px] font-medium text-ink/55">
+                    {tool === 'stamp' ? 'Click anywhere to stamp · Esc to stop' : 'Drag notes, or focus one and use arrow keys'}
+                  </span>
+                  {hasChanges && (
+                    <ToolButton label="Reset board" onClick={resetBoard}>
+                      <RotateCcw size={16} strokeWidth={1.75} />
+                    </ToolButton>
+                  )}
+                </div>
+              </ScrollPiece>
+            </div>
+          )}
+        </div>
+      </motion.div>
     </div>
   )
 }
@@ -640,6 +806,7 @@ function StickyNote({
 
   return (
     <div
+      data-paper-note=""
       role={isDesktop ? 'group' : undefined}
       aria-roledescription={isDesktop ? 'movable note' : undefined}
       tabIndex={isDesktop ? 0 : undefined}
