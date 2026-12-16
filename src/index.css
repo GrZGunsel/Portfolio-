@@ -367,14 +367,31 @@
 /* Keep the bar reachable by keyboard and keep open menus anchored. */
 .nav-tuck {
   transform: translateY(0);
-  transition: transform 280ms var(--ease-out);
+  transition: transform 380ms var(--ease-out), opacity 300ms var(--ease-out);
 }
 .nav-tuck[data-tucked]:not(:has(:focus-visible, [data-state='open'])) {
   transform: translateY(calc(-100% - 1rem));
-  transition-duration: 220ms;
+  opacity: 0;
+  transition-duration: 320ms, 280ms;
 }
 @media (prefers-reduced-motion: reduce) {
   .nav-tuck, .nav-tuck[data-tucked]:not(:has(:focus-visible, [data-state='open'])) { transition: none; }
+}
+
+/* Phone: the music + chat dock covers cards and form fields, so it slides away with the nav while reading down. */
+@media (max-width: 767px) {
+  .dock-tuck {
+    transition: transform 380ms var(--ease-out), opacity 300ms var(--ease-out);
+  }
+  .dock-tuck[data-tucked]:not(:has(:focus-visible, [data-state='open'])) {
+    transform: translateY(calc(100% + 1.25rem + env(safe-area-inset-bottom)));
+    opacity: 0;
+    pointer-events: none;
+    transition-duration: 320ms, 280ms;
+  }
+}
+@media (max-width: 767px) and (prefers-reduced-motion: reduce) {
+  .dock-tuck { transition: none; }
 }
 
 /* Floating page scrollbar (PageScrollbar.tsx): the native one is hidden on desktop so it never takes a gutter,

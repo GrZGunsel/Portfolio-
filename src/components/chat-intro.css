@@ -1,0 +1,95 @@
+.chat-intro-typing,
+.chat-intro-hello {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.chat-intro-typing i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .chat-intro-film {
+    animation: chat-film 2200ms var(--ease-out) both;
+  }
+
+  .chat-intro-title {
+    animation: chat-title 460ms 180ms var(--ease-out) both;
+  }
+
+  .chat-intro-subtitle {
+    animation: chat-caption 320ms 480ms var(--ease-out) both;
+  }
+
+  .chat-intro-portrait {
+    animation: chat-portrait 480ms var(--ease-out) both;
+  }
+
+  .chat-intro-typing {
+    transform-origin: bottom right;
+    animation: chat-typing 660ms 120ms var(--ease-out) both;
+  }
+
+  .chat-intro-typing i {
+    animation: chat-dot-lift 290ms 245ms var(--ease-out) both;
+  }
+
+  .chat-intro-typing i:nth-child(2) { animation-delay: 320ms; }
+  .chat-intro-typing i:nth-child(3) { animation-delay: 380ms; }
+
+  .chat-intro-hello {
+    transform-origin: bottom left;
+    animation: chat-hello 1050ms 640ms var(--ease-out) both;
+  }
+
+  .chat-intro-badge {
+    animation: chat-badge 320ms 1520ms var(--ease-out) both;
+  }
+}
+
+@keyframes chat-film {
+  0%, 90% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes chat-title {
+  from { clip-path: inset(0 0 100%); transform: translateY(12px); }
+  to { clip-path: inset(0); transform: none; }
+}
+
+@keyframes chat-caption {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes chat-portrait {
+  from { opacity: 0; transform: translateY(10px) rotate(-8deg) scale(.92); }
+  65% { opacity: 1; transform: translateY(-2px) rotate(2deg) scale(1.04); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes chat-typing {
+  from, to { opacity: 0; transform: translate(8px, 4px) scale(.92); }
+  28%, 78% { opacity: 1; transform: none; }
+}
+
+@keyframes chat-dot-lift {
+  0%, 100% { transform: none; }
+  42% { transform: translateY(-4px); }
+}
+
+@keyframes chat-hello {
+  from { opacity: 0; transform: translate(-10px, 5px) rotate(-5deg) scale(.92); }
+  22% { opacity: 1; transform: translateY(-2px) rotate(3deg) scale(1.05); }
+  38%, 82% { opacity: 1; transform: none; }
+  to { opacity: 0; transform: translate(-26px, 4px) scale(.7); }
+}
+
+@keyframes chat-badge {
+  from { opacity: 0; transform: translate(5px, -3px) scale(.92); }
+  60% { opacity: 1; transform: scale(1.1); }
+  to { opacity: 1; transform: none; }
+}

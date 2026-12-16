@@ -101,7 +101,7 @@ function BentoTile({ project, index, onOpen }: { project: PortfolioProject; inde
         className={`group relative flex h-[440px] w-full flex-col overflow-hidden rounded-[28px] text-left ring-1 ring-black/[0.04] transition-shadow duration-300 hover:shadow-[0_24px_48px_-28px_rgb(0_0_0/0.35)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus motion-reduce:transition-none sm:h-[480px] ${slot.height}`}
       >
         {/* Copy */}
-        <div className="relative z-10 flex items-start justify-between gap-4 p-8 pb-8 sm:p-8 sm:pb-8 lg:p-10 lg:pb-10">
+        <div className="relative z-10 flex items-start justify-between gap-2 p-5 pb-6 sm:gap-4 sm:p-8 lg:p-10">
           <div className="min-w-0">
             <span className={`flex flex-wrap items-center gap-2 text-[13px] font-medium tracking-[0.02em] ${dark ? 'text-white/75' : 'text-ink-2'}`}>
               {project.category}
@@ -111,7 +111,7 @@ function BentoTile({ project, index, onOpen }: { project: PortfolioProject; inde
             <h3 className={`mt-3 font-semibold tracking-[-0.035em] ${dark ? 'text-white' : 'text-ink'} ${slot.feature ? 'text-[clamp(1.5rem,2.4vw,2.125rem)] leading-[1.1]' : 'type-title'}`}>{project.name}</h3>
             <p className={`mt-3 max-w-[42ch] text-[14px] leading-[1.65] ${dark ? 'text-white/65' : 'text-ink-2'}`}>{TILE_COPY[project.id] ?? project.description}</p>
           </div>
-          <span aria-hidden="true" className={`grid size-10 shrink-0 place-items-center rounded-full border transition-colors duration-300 motion-reduce:transition-none ${dark ? 'border-white/15 bg-white/5 text-white group-hover:bg-white group-hover:text-ink' : 'border-black/5 bg-white/65 text-ink group-hover:bg-ink group-hover:text-white'}`}>
+          <span aria-hidden="true" className={`grid size-8 shrink-0 place-items-center rounded-full border transition-colors duration-300 motion-reduce:transition-none sm:size-10 ${dark ? 'border-white/15 bg-white/5 text-white group-hover:bg-white group-hover:text-ink' : 'border-black/5 bg-white/65 text-ink group-hover:bg-ink group-hover:text-white'}`}>
             <ArrowUpRight size={18} strokeWidth={1.75} />
           </span>
         </div>

@@ -25,37 +25,6 @@ export type PortfolioReply = {
   followUps: string[]
 }
 
-export const STARTER_PROMPTS = [
-  {
-    title: 'What I’ve built',
-    description: 'Desktop apps, mobile products & Figma work',
-    prompt: 'What have you designed and built?',
-  },
-  {
-    title: 'My path & teaching',
-    description: '4+ years of design, code & lecturing',
-    prompt: 'Walk me through your experience and teaching.',
-  },
-  {
-    title: 'Tools & stack',
-    description: 'How I go from Figma to working code',
-    prompt: 'What tools and code do you work with?',
-  },
-  {
-    title: 'Say hello',
-    description: 'Email, phone, timezone & availability',
-    prompt: 'How can I get in touch with you?',
-  },
-] as const
-
-export const QUICK_TOPICS = [
-  { label: 'Work & projects', prompt: 'What have you designed and built?' },
-  { label: 'Experience & teaching', prompt: 'Walk me through your experience and teaching.' },
-  { label: 'Tools & process', prompt: 'What tools and code do you work with?' },
-  { label: 'Photography & games', prompt: 'What are you into outside of work?' },
-  { label: 'Get in touch', prompt: 'How can I get in touch with you?' },
-] as const
-
 const PROJECT_MATCHERS: { id: string; terms: string[] }[] = [
   { id: 'harmonia', terms: ['harmonia', '432', 'music app', 'audio', 'playlist'] },
   { id: 'layacut', terms: ['layacut', 'video editor', 'montage', 'timeline', 'tauri'] },
@@ -100,7 +69,7 @@ function projectReply(project: PortfolioProject, style: ResponseStyle): Portfoli
       : undefined,
     actions: [
       { label: `Open ${project.name} section`, href: `#work-${project.id}`, kind: 'section' },
-      { label: 'Open /projects/ archive', href: '/projects/', kind: 'page' },
+      { label: 'View all projects', href: '/projects/', kind: 'page' },
     ],
     followUps: [
       'What else have you designed and built?',
@@ -132,6 +101,7 @@ export function generatePortfolioReply(rawQuery: string, style: ResponseStyle): 
       'call',
       'hire',
       'available',
+      'availability',
       'reach',
       'get in touch',
       'linkedin',
@@ -274,7 +244,7 @@ export function generatePortfolioReply(rawQuery: string, style: ResponseStyle): 
       'work history',
       'path',
       'teach',
-      'teaching',
+      'taught',
       'lecturer',
       'college',
       'pcps',
@@ -287,7 +257,7 @@ export function generatePortfolioReply(rawQuery: string, style: ResponseStyle): 
       thinkingLabel: 'Looking through my timeline…',
       text:
         style === 'concise'
-          ? `I’ve spent ${person.years} (2020–2025) bridging UI/UX design, front-end code, and teaching — moving from Junior UX/UI Developer to Senior UI/UX Designer at Code Himalaya, designing at M3TACARD, and lecturing at PCPS and Techspire College.`
+          ? `I’ve spent ${person.years} (2021–2025) bridging UI/UX design, front-end code, and teaching — moving from Junior UX/UI Developer to Senior UI/UX Designer at Code Himalaya, designing at M3TACARD, and lecturing at PCPS and Techspire College.`
           : `Over ${person.years} across roughly ${person.projects.replace('~', '')}, I started writing production HTML, CSS, and JS before moving full-time into product design, leading design systems at Code Himalaya, crafting wallet flows for M3TACARD, and teaching UI/UX at PCPS College and Techspire College.`,
       items: timeline.map(item => ({
         title: `${item.role} · ${item.org}`,
@@ -388,7 +358,7 @@ export function generatePortfolioReply(rawQuery: string, style: ResponseStyle): 
             ],
       actions: [
         { label: 'Jump to Selected work', href: '#work', kind: 'section' },
-        { label: 'Open /projects/ archive', href: '/projects/', kind: 'page' },
+        { label: 'View all projects', href: '/projects/', kind: 'page' },
       ],
       followUps: [
         'Tell me more about Harmonia Desktop',
@@ -415,7 +385,7 @@ export function generatePortfolioReply(rawQuery: string, style: ResponseStyle): 
 
   return {
     thinkingLabel: 'Checking my notes…',
-    text: `I didn’t put an answer for that exact question in here yet — and I’d rather be straight with you than make anything up. I can walk you through my 8 featured projects, my 2020–2025 timeline, my stack, or you can email me directly at ${contact.email}.`,
+    text: `I didn’t put an answer for that exact question in here yet — and I’d rather be straight with you than make anything up. I can walk you through my 8 featured projects, my 2021–2025 timeline, my stack, or you can email me directly at ${contact.email}.`,
     items: [
       { title: 'Role & home base', body: `${person.role} & Lecturer · ${person.location}` },
       { title: 'Experience', body: `${person.years} (Code Himalaya, M3TACARD, PCPS & Techspire College)` },

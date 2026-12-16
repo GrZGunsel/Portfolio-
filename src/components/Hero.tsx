@@ -15,8 +15,10 @@ const words = [
 // Spread the flight paths across the sides and below the head, never upward: words must not cross the headline (polish, 2026-12-10).
 const flights = words.map((text, i) => {
   // (i * 7) % 16 walks the circle in big steps, so words launched one after another never share a path.
-  // -8° (just above right) through straight down to 188° (just above left); angles grow clockwise because screen y points down.
-  const angle = ((-8 + (((i * 7) % words.length) / (words.length - 1)) * 196 + ((i * 37) % 11) - 5) * Math.PI) / 180
+  // -8° (just above right) through straight down to ~188° (just above left); angles grow clockwise because screen y points down.
+  // 122–176° is skipped: on 16:9–4:3 screens that path (stretched by the vw/vh flight) crosses the signature beside the portrait.
+  const deg = -8 + (((i * 7) % words.length) / (words.length - 1)) * 142 + ((i * 37) % 11) - 5
+  const angle = ((deg > 122 ? deg + 54 : deg) * Math.PI) / 180
   const reach = 0.78 + ((i * 53) % 9) / 40 // 0.78–1.0
   return {
     text,
@@ -116,8 +118,9 @@ export default function Hero({ showAvatar, entered, actionsReady, onWorkClick }:
         <div className="relative mx-auto w-[clamp(14rem,45svh,26rem)] max-w-[88%]">
           {/* Decorative; the headline carries the facts. Origin sits on the head; the words pass behind the figure. */}
           <motion.div aria-hidden="true" className="pointer-events-none absolute top-[36%] left-1/2 size-0 select-none" style={still ? undefined : { opacity: wordsOpacity }}>
-            {flights.map(({ text, style }) => (
-              <span key={text} className="hero-fly whitespace-nowrap font-mono text-[13px] font-medium text-ink/30" style={style}>
+            {flights.map(({ text, style }, i) => (
+              // Phone: the portrait fills the width, so half the words keep the thought cloud readable.
+              <span key={text} className={`hero-fly ${i % 2 ? 'max-sm:hidden' : ''} whitespace-nowrap font-mono text-[13px] font-medium text-ink/30`} style={style}>
                 {text}
               </span>
             ))}

@@ -246,8 +246,8 @@ function ChapterStatement({ chapter, still }: { chapter: CareerChapter; still: b
 
 export default function Path() {
   const still = useReducedMotion() ?? false
-  const shortViewport = useMedia('(max-height: 600px)')
-  const staticLayout = still || shortViewport
+  const compactViewport = useMedia('(max-width: 639px), (max-height: 600px)')
+  const staticLayout = still || compactViewport
   const runwayRef = useRef<HTMLElement>(null)
   const [activeIndex, setActiveIndex] = useState(0)
   const previousIndex = useRef(0)

@@ -206,7 +206,8 @@ export default function Companies({ variant = 'logos' }: { variant?: Variant }) 
     >
       <motion.div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 mx-auto max-w-[104rem] [background-image:radial-gradient(ellipse_closest-side,var(--studio)_12%,color-mix(in_srgb,var(--studio)_60%,transparent)_54%,transparent_96%)]"
+        // will-change keeps the gradient at one raster scale; without it the scroll-driven scaleY repaints it every frame.
+        className="pointer-events-none absolute inset-0 mx-auto max-w-[104rem] will-change-transform [background-image:radial-gradient(ellipse_closest-side,var(--studio)_12%,color-mix(in_srgb,var(--studio)_60%,transparent)_54%,transparent_96%)]"
         style={still ? undefined : { opacity: roomTint, scaleY: roomScale }}
       />
       <div className="wrap relative z-10">

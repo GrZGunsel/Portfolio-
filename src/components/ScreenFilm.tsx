@@ -168,7 +168,31 @@ export default function ScreenFilm() {
   const track = useRef<HTMLElement>(null)
   // Keep the anchor and scroll distance stable while React prepares the film offscreen.
   const nearby = useInView(track, { once: true, margin: '1800px 0px' })
-  const ready = useDeferredValue(nearby)
+  // Mounting the stage is one long commit. Do it while the page sits still, where a busy frame can't be seen,
+  // instead of mid-scroll above the film. Visitors who scroll straight here still get the `nearby` mount.
+  const [idle, setIdle] = useState(false)
+  useEffect(() => {
+    if (!('requestIdleCallback' in window)) return
+    let handle = 0
+    let timer = 0
+    let busySince = performance.now()
+    const onScroll = () => { busySince = performance.now() }
+    const schedule = () => { handle = window.requestIdleCallback(tryMount) }
+    const tryMount = () => {
+      // The intro (and any open overlay) holds the scroll lock; the hero entrance plays in the first ~1.5s after it.
+      if (document.documentElement.style.overflow === 'hidden') busySince = performance.now()
+      if (performance.now() - busySince < 2000) timer = window.setTimeout(schedule, 500)
+      else setIdle(true)
+    }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    schedule()
+    return () => {
+      window.removeEventListener('scroll', onScroll)
+      window.cancelIdleCallback(handle)
+      window.clearTimeout(timer)
+    }
+  }, [])
+  const ready = useDeferredValue(nearby || idle)
   return (
     <section
       ref={track}

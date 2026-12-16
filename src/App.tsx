@@ -171,7 +171,7 @@ export default function App() {
         {footer}
         <PageScrollbar />
         {phase === 'done' && (
-          <div className="fixed right-[max(1.25rem,env(safe-area-inset-right))] bottom-[max(1.25rem,env(safe-area-inset-bottom))] z-40 flex items-center gap-2 md:flex-col">
+          <div data-tucked={tucked || undefined} className="dock-tuck fixed right-[max(1.25rem,env(safe-area-inset-right))] bottom-[max(1.25rem,env(safe-area-inset-bottom))] z-40 flex items-center gap-2 md:flex-col">
             <PortfolioMusic music={music} />
             <PortfolioChatLauncher />
           </div>

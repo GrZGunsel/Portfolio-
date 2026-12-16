@@ -124,6 +124,8 @@ export default function CraftScene3D({ progressRef, progress, active }: Props) {
     }
 
     renderer.outputColorSpace = THREE.SRGBColorSpace
+    // Act 1 only calls clear(); before the first render() three's GL clear value is opaque black, which blacked out the white opener.
+    renderer.setClearColor(0x000000, 0)
 
     const scene = new THREE.Scene()
     const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 10)
