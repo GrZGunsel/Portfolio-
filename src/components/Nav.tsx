@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
 import { ChevronDown, ChevronRight, Menu, Play } from 'lucide-react'
 import { useContainWheel } from '@/lib/useContainWheel'
+import { useBackdropTone } from '@/lib/useBackdropTone'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -141,6 +142,8 @@ export default function Nav({ docked, introActive, tucked = false, onContactOpen
 }) {
   const [available, setAvailable] = useState<ReadonlySet<string>>(() => new Set(page ? [...sections, ...secondary].map(({ href }) => href) : ['#top']))
   const [current, setCurrent] = useState(page ?? '#top')
+  const bar = useRef<HTMLDivElement>(null)
+  const tone = useBackdropTone(bar, typeof document !== 'undefined' && document.documentElement.classList.contains('dark') ? 'dark' : 'light')
   const toHref = (href: string) => (page ? `/${href === '#top' ? '' : href}` : href)
 
   useEffect(() => {
@@ -220,7 +223,7 @@ export default function Nav({ docked, introActive, tucked = false, onContactOpen
       data-tucked={tucked || undefined}
       className={`nav-tuck pointer-events-none fixed inset-x-0 top-0 flex justify-center px-3 pt-[calc(env(safe-area-inset-top)+0.625rem)] ${introActive ? 'z-[70]' : 'z-40'}`}
     >
-      <div className={`relative isolate flex w-full max-w-max items-center gap-1 rounded-full p-1.5 text-ink sm:gap-2 ${introActive ? '' : 'pointer-events-auto'}`}>
+      <div ref={bar} data-tone={tone} className={`nav-bar relative isolate flex w-full max-w-max items-center gap-1 rounded-full p-1.5 text-ink sm:gap-2 ${introActive ? '' : 'pointer-events-auto'}`}>
         <motion.div aria-hidden="true" className="liquid-glass nav-glass absolute inset-0 -z-10 rounded-full" {...fade(0)} />
         <a
           href={toHref('#top')}

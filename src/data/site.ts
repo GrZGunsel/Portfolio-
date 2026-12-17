@@ -6,7 +6,7 @@ export const person = {
   handle: '@Gunsel',
   role: 'Senior UI/UX Designer',
   location: 'Lalitpur, Nepal',
-  years: '4+ Years',
+  years: '4+ years',
   projects: '~40 Projects', // from PLAN.md, stated by Kshitiz
   avatar: { src: '/assets/nav-clay-avatar.jpg', width: 288, height: 288 },
 }

@@ -26,3 +26,6 @@ dist/
 /PLAN.md
 /PRODUCT.md
 /skills-lock.json
+
+# Notes, plans and reviews stay local (no Markdown on main)
+*.md

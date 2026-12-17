@@ -3,7 +3,7 @@ import { contact, education, person, teaching, timeline } from '@/data/site'
 
 export type ResponseStyle = 'concise' | 'detailed'
 
-export type ChatAction = {
+export type ChatAction = { label: string; kind: 'cv' } | {
   label: string
   href: string
   external?: boolean
@@ -16,11 +16,35 @@ export type ChatItem = {
   body: string
 }
 
+export type ChatExperience = Pick<(typeof timeline)[number], 'id' | 'role' | 'org' | 'dates' | 'duration'> & {
+  details: string
+}
+
+const PROJECT_PLATFORMS = [
+  { kind: 'desktop', label: 'Desktop apps', prefix: 'Desktop' },
+  { kind: 'mobile', label: 'Mobile products', prefix: 'Mobile' },
+  { kind: 'web', label: 'Web platforms', prefix: 'Web' },
+] as const
+
+export type ChatProjectGroup = Pick<(typeof PROJECT_PLATFORMS)[number], 'kind' | 'label'> & {
+  projects: Pick<PortfolioProject, 'id' | 'name' | 'category' | 'navigationIcon' | 'illustration'>[]
+}
+
+const selectedProjectGroups: ChatProjectGroup[] = PROJECT_PLATFORMS.map(({ kind, label, prefix }) => ({
+  kind,
+  label,
+  projects: portfolioProjects.filter(project =>
+    featuredProjectIds.includes(project.id) && project.details.platform.startsWith(prefix),
+  ),
+})).filter(group => group.projects.length > 0)
+
 export type PortfolioReply = {
   thinkingLabel?: string
   text: string
   bullets?: string[]
   items?: ChatItem[]
+  experience?: ChatExperience[]
+  projectGroups?: ChatProjectGroup[]
   actions?: ChatAction[]
   followUps: string[]
 }
@@ -260,17 +284,20 @@ export function generatePortfolioReply(rawQuery: string, style: ResponseStyle): 
       thinkingLabel: 'Looking through my timeline…',
       text:
         style === 'concise'
-          ? `I’ve spent ${person.years} (2021–2025) bridging UI/UX design, front-end code, and teaching — moving from Junior UX/UI Developer to Senior UI/UX Designer at Code Himalaya, designing at M3TACARD, and lecturing at PCPS and Techspire College.`
+          ? `I’ve spent ${person.years} (2020–2025) bridging UI/UX design, front-end code, and teaching — moving from Junior UX/UI Developer to Senior UI/UX Designer at Code Himalaya, designing at M3TACARD, and lecturing at PCPS and Techspire College.`
           : `Over ${person.years} across roughly ${person.projects.replace('~', '')}, I started writing production HTML, CSS, and JS before moving full-time into product design, leading design systems at Code Himalaya, crafting wallet flows for M3TACARD, and teaching UI/UX at PCPS College and Techspire College.`,
-      items: timeline.map(item => ({
-        title: `${item.role} · ${item.org}`,
-        meta: [item.dates, item.duration].filter(Boolean).join(' · '),
-        body: [item.employment, item.mode, style === 'detailed' ? item.location : null]
+      experience: timeline.map(({ id, role, org, dates, duration, employment, mode, location }) => ({
+        id,
+        role,
+        org,
+        dates,
+        duration,
+        details: [employment, mode, style === 'detailed' ? location : null]
           .filter(Boolean)
           .join(' · '),
       })),
       actions: [
-        { label: 'View Experience timeline', href: '#experience', kind: 'section' },
+        { label: 'View CV', kind: 'cv' },
         { label: 'See Selected work', href: '#work', kind: 'section' },
       ],
       followUps: [
@@ -336,7 +363,7 @@ export function generatePortfolioReply(rawQuery: string, style: ResponseStyle): 
       thinkingLabel: 'Pulling up selected projects…',
       text:
         style === 'concise'
-          ? `Selected work highlights ${featuredProjectIds.length} projects, including the desktop apps Harmonia and LayaCut and the Love The Padel website design.`
+          ? `Here are ${featuredProjectIds.length} projects I’ve designed or built across desktop, mobile, and web.`
           : `The archive includes ${portfolioProjects.length} projects across desktop, mobile, and web. Harmonia Desktop and LayaCut include app captures, and Love The Padel includes an animated intro and a link to the Figma design.`,
       items:
         style === 'detailed'
@@ -345,22 +372,10 @@ export function generatePortfolioReply(rawQuery: string, style: ResponseStyle): 
               meta: p.platform ?? p.category,
               body: p.description,
             }))
-          : [
-              {
-                title: 'Desktop apps',
-                body: 'Harmonia Desktop (music player & 432 Hz retuner) and LayaCut (video editor).',
-              },
-              {
-                title: 'Mobile products',
-                body: 'Gym App, Retailer App, and M3TA (crypto wallet UI).',
-              },
-              {
-                title: 'Web platforms',
-                body: 'Task Management System, Sasto Loan, and Love The Padel.',
-              },
-            ],
+          : undefined,
+      projectGroups: style === 'concise' ? selectedProjectGroups : undefined,
       actions: [
-        { label: 'Jump to Selected work', href: '#work', kind: 'section' },
+        ...(style === 'detailed' ? [{ label: 'Jump to Selected work', href: '#work', kind: 'section' } as const] : []),
         { label: 'View all projects', href: '/projects/', kind: 'page' },
       ],
       followUps: [

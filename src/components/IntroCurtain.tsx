@@ -484,7 +484,7 @@ export default function IntroCurtain({ docked, onDock, onDone, soundOn, onToggle
         onClick={onDone}
         className={`absolute right-5 bottom-[calc(1.25rem+env(safe-area-inset-bottom))] z-30 min-h-11 rounded-full px-4 text-[13px] font-medium transition-colors duration-300  ${skipClass}`}
       >
-        Skip <Kbd className="bg-studio text-[13px] text-ink-2">Esc</Kbd>
+        Skip intro <Kbd className="bg-studio text-[13px] text-ink-2">Esc</Kbd>
       </Button>
     </motion.div>
   )

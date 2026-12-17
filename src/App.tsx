@@ -9,7 +9,6 @@ import About from './components/About'
 import Path from './components/Path'
 import Contact from './components/Contact'
 import PageScrollbar from './components/PageScrollbar'
-import PortfolioMusic from './components/PortfolioMusic'
 import Nav from './components/Nav'
 import { usePortfolioAudio } from './lib/usePortfolioAudio'
 import PortfolioChatLauncher from './components/PortfolioChatLauncher'
@@ -172,7 +171,6 @@ export default function App() {
         <PageScrollbar />
         {phase === 'done' && (
           <div data-tucked={tucked || undefined} className="dock-tuck fixed right-[max(1.25rem,env(safe-area-inset-right))] bottom-[max(1.25rem,env(safe-area-inset-bottom))] z-40 flex items-center gap-2 md:flex-col">
-            <PortfolioMusic music={music} />
             <PortfolioChatLauncher />
           </div>
         )}

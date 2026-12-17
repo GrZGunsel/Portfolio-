@@ -26,11 +26,34 @@ export default function CvViewer({ url, title }: { url: string; title: string })
         if (cancelled) return
         const canvases: HTMLCanvasElement[] = []
         for (let n = 1; n <= doc.numPages; n++) {
+          const sheet = document.createElement('div')
+          sheet.className = 'relative'
           const canvas = document.createElement('canvas')
           canvas.setAttribute('aria-hidden', 'true')
           canvas.className = 'block h-auto w-full rounded-[4px] bg-white shadow-[0_1px_2px_rgb(0_0_0/0.06),0_20px_40px_-24px_rgb(0_0_0/0.35)]'
           canvases.push(canvas)
-          el.appendChild(canvas)
+          sheet.appendChild(canvas)
+          // The PDF's own links (GitHub, LinkedIn, email…), laid over the drawn page in percentages so they track any width.
+          const page = await doc.getPage(n)
+          const [, , pageW, pageH] = page.view
+          for (const a of await page.getAnnotations()) {
+            const href: unknown = a.url
+            if (a.subtype !== 'Link' || typeof href !== 'string' || !/^(https?:|mailto:|tel:)/.test(href)) continue
+            const [x1, y1, x2, y2] = a.rect as number[]
+            const link = document.createElement('a')
+            link.href = href
+            if (href.startsWith('http')) { link.target = '_blank'; link.rel = 'noreferrer' }
+            link.setAttribute('aria-label', href.replace(/^(https?:\/\/(www\.)?|mailto:|tel:)/, '').replace(/\/$/, ''))
+            link.className = 'absolute rounded-[2px] outline-offset-2 hover:bg-brand/10 focus-visible:outline-2 focus-visible:outline-brand'
+            Object.assign(link.style, {
+              left: `${(Math.min(x1, x2) / pageW) * 100}%`,
+              top: `${((pageH - Math.max(y1, y2)) / pageH) * 100}%`,
+              width: `${(Math.abs(x2 - x1) / pageW) * 100}%`,
+              height: `${(Math.abs(y2 - y1) / pageH) * 100}%`,
+            })
+            sheet.appendChild(link)
+          }
+          el.appendChild(sheet)
         }
         let lastWidth = 0
         let job = 0

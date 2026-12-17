@@ -60,10 +60,26 @@ export default function ProjectDetail({ id }: { id: string | null }) {
 }
 
 /** A small floating button, top left, back to the home page's work section. */
+/** Tucks away while the visitor scrolls down to read and comes back as soon as they scroll up, like the main nav. */
 function BackButton() {
+  const [tucked, setTucked] = useState(false)
+  useEffect(() => {
+    let last = window.scrollY
+    let raf = 0
+    const update = () => {
+      raf = 0
+      const y = window.scrollY
+      if (Math.abs(y - last) < 6) return
+      setTucked(y > last && y > 160)
+      last = y
+    }
+    const onScroll = () => { if (!raf) raf = requestAnimationFrame(update) }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => { window.removeEventListener('scroll', onScroll); if (raf) cancelAnimationFrame(raf) }
+  }, [])
   return (
-    <a href="/#work" aria-label="Back to home"
-      className="press fixed top-[calc(env(safe-area-inset-top)+1rem)] left-4 z-50 grid size-11 place-items-center rounded-full bg-canvas/90 text-ink shadow-[0_6px_20px_-8px_rgb(0_0_0/0.35)] ring-1 ring-hairline backdrop-blur-md transition-transform duration-150 ease-out active:scale-[0.96] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus sm:left-6">
+    <a href="/#work" aria-label="Back to home" data-tucked={tucked || undefined}
+      className="press fixed top-[calc(env(safe-area-inset-top)+1rem)] left-4 z-50 grid size-11 place-items-center rounded-full bg-canvas/90 text-ink shadow-[0_6px_20px_-8px_rgb(0_0_0/0.35)] ring-1 ring-hairline backdrop-blur-md transition-[transform,opacity] duration-200 ease-out active:scale-[0.96] focus-visible:translate-y-0 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus data-tucked:-translate-y-[calc(100%+2rem)] data-tucked:opacity-0 motion-reduce:transition-none sm:left-6">
       <ArrowLeft size={19} strokeWidth={2} aria-hidden="true" />
     </a>
   )
@@ -261,7 +277,7 @@ function Screens({ shots }: { shots: Shot[] }) {
   const track = useRef<HTMLDivElement>(null)
   const tabs = useRef<(HTMLButtonElement | null)[]>([])
   const n = shots.length
-  const { scrollYProgress } = useScroll({ target: track, offset: ['start 15%', 'end 85%'] })
+  const { scrollYProgress } = useScroll({ target: track, offset: ['start start', 'end end'] })
   useMotionValueEvent(scrollYProgress, 'change', p => {
     const next = Math.min(n - 1, Math.max(0, Math.floor(p * n)))
     setActive(current => (current === next ? current : next))
@@ -274,8 +290,8 @@ function Screens({ shots }: { shots: Shot[] }) {
     const el = track.current
     if (!el) return
     const rect = el.getBoundingClientRect()
-    const start = window.scrollY + rect.top - window.innerHeight * 0.15
-    const distance = rect.height - window.innerHeight * 0.7
+    const start = window.scrollY + rect.top
+    const distance = rect.height - window.innerHeight
     window.scrollTo({ top: start + distance * ((i + 0.5) / n), behavior: still ? 'auto' : 'smooth' })
   }
   const onKeyDown = (event: React.KeyboardEvent) => {
@@ -290,8 +306,10 @@ function Screens({ shots }: { shots: Shot[] }) {
   return (
     <>
       {/* Desktop: a pinned list and stage, advanced by scrolling */}
-      <div ref={track} className="relative mt-10 hidden lg:block" style={{ height: `calc(${n} * 55vh + 30vh)` }}>
-        <div className="sticky top-[12vh] grid gap-10 lg:grid-cols-[minmax(0,17rem)_minmax(0,1fr)]">
+      <div ref={track} className="relative mt-10 hidden lg:block" style={{ height: `calc(${n} * 38vh + 100svh)` }}>
+        {/* Pinned for the whole stretch and centred in the window (clear of the nav), so no empty band shows beneath it. */}
+        <div className="sticky top-0 flex h-svh items-center pt-20 pb-8">
+        <div className="grid w-full items-center gap-10 lg:grid-cols-[minmax(0,17rem)_minmax(0,1fr)]">
           <div role="tablist" aria-label="Screens" aria-orientation="vertical" onKeyDown={onKeyDown} className="flex flex-col gap-1">
             {shots.map((s, i) => {
               const { title, body } = splitCaption(s.caption)
@@ -317,14 +335,27 @@ function Screens({ shots }: { shots: Shot[] }) {
               <motion.span className="block h-full origin-left bg-(--accent)" style={{ scaleX: scrollYProgress }} />
             </div>
           </div>
-          <div id="screen-stage" role="tabpanel" aria-labelledby={`screen-tab-${active}`} className="relative grid aspect-[16/10] max-h-[76vh] place-items-center overflow-hidden rounded-2xl bg-studio p-6 xl:p-8">
+          <div id="screen-stage" role="tabpanel" aria-labelledby={`screen-tab-${active}`} className="relative grid aspect-[16/10] max-h-[calc(100svh-8rem)] place-items-center overflow-hidden rounded-2xl bg-studio p-6 xl:p-8">
             <AnimatePresence mode="popLayout" initial={false}>
-              <motion.img key={shot.src} src={shot.src} alt={shot.alt} width={shot.width} height={shot.height} decoding="async"
-                initial={still ? false : { opacity: 0, y: 24, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={still ? undefined : { opacity: 0, y: -24, scale: 0.98 }}
-                transition={{ duration: 0.35, ease }}
-                className={`max-h-full w-auto max-w-full rounded-xl object-contain shadow-[0_24px_48px_-24px_rgb(0_0_0/0.4)] ring-1 ring-black/[0.06] ${tall(shot) ? 'h-full' : ''}`} />
+              {tall(shot) ? (
+                // Phone screens sit in a phone, full height, so they read as phone screens and not as a zoomed crop.
+                <motion.div key={shot.src}
+                  initial={still ? false : { opacity: 0, y: 24, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={still ? undefined : { opacity: 0, y: -24, scale: 0.98 }}
+                  transition={{ duration: 0.35, ease }}
+                  className="absolute inset-6 flex justify-center xl:inset-8">
+                  <div style={{ aspectRatio: `${shot.width} / ${shot.height}` }} className="h-full max-w-full rounded-[36px] bg-[#1c1c1e] p-[6px] shadow-[0_24px_48px_-24px_rgb(0_0_0/0.45)]">
+                    <img src={shot.src} alt={shot.alt} width={shot.width} height={shot.height} decoding="async" className="size-full rounded-[30px] bg-black object-cover object-top" />
+                  </div>
+                </motion.div>
+              ) : (
+                <motion.img key={shot.src} src={shot.src} alt={shot.alt} width={shot.width} height={shot.height} decoding="async"
+                  initial={still ? false : { opacity: 0, y: 24, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={still ? undefined : { opacity: 0, y: -24, scale: 0.98 }}
+                  transition={{ duration: 0.35, ease }}
+                  className="max-h-full w-auto max-w-full rounded-xl object-contain shadow-[0_24px_48px_-24px_rgb(0_0_0/0.4)] ring-1 ring-black/[0.06]" />
+              )}
             </AnimatePresence>
           </div>
+        </div>
         </div>
         {/* preload the rest so each change is instant */}
         <div aria-hidden="true" className="hidden">{shots.map(s => <img key={s.src} src={s.src} alt="" loading="lazy" />)}</div>
@@ -383,7 +414,7 @@ function WorkStage({ project }: { project: PortfolioProject }) {
 function ReadAlong({ text }: { text: string }) {
   const still = useReducedMotion() ?? false
   const ref = useRef<HTMLHeadingElement>(null)
-  const { scrollYProgress } = useScroll({ target: ref, offset: ['start 0.85', 'end 0.45'] })
+  const { scrollYProgress } = useScroll({ target: ref, offset: ['start 0.85', 'end 0.6'] })
   const words = text.split(/\s+/)
   return (
     <h2 ref={ref} aria-label={text} className="max-w-[24ch] text-[clamp(1.9rem,4.2vw,3.6rem)] leading-[1.14] font-bold tracking-[-0.03em] text-balance">
@@ -395,7 +426,7 @@ function ReadAlong({ text }: { text: string }) {
 }
 
 function Word({ children, progress, range, still }: { children: string; progress: MotionValue<number>; range: [number, number]; still: boolean }) {
-  const opacity = useTransform(progress, range, still ? [1, 1] : [0.18, 1])
+  const opacity = useTransform(progress, range, still ? [1, 1] : [0.55, 1])
   return <><motion.span aria-hidden="true" style={{ opacity }}>{children}</motion.span>{' '}</>
 }
 
@@ -605,8 +636,15 @@ function PromoStage({ project }: { project: PortfolioProject }) {
   const { scrollYProgress } = useScroll({ target: stage, offset: ['start start', 'end start'] })
   const scale = useTransform(scrollYProgress, [0, 1], still ? [1, 1] : [1, 0.82])
   const radius = useTransform(scrollYProgress, [0, 0.5], still ? [0, 0] : [0, 16])
-  const opacity = useTransform(scrollYProgress, [0, 0.9], still ? [1, 1] : [1, 0.25])
+  // Gone entirely by the time the title reaches the top, so no shrunken strip is left above it.
+  const opacity = useTransform(scrollYProgress, [0, 0.6], still ? [1, 1] : [1, 0])
   const y = useTransform(scrollYProgress, [0, 1], still ? [0, 0] : [0, 120])
+  const [scrolled, setScrolled] = useState(false)
+  const [gone, setGone] = useState(false)
+  useMotionValueEvent(scrollYProgress, 'change', p => {
+    setScrolled(p > 0.04)
+    setGone(!still && p >= 0.6)
+  })
 
   useEffect(() => {
     const el = ref.current
@@ -630,8 +668,8 @@ function PromoStage({ project }: { project: PortfolioProject }) {
   const toDetails = () => document.getElementById('details')?.scrollIntoView({ behavior: still ? 'auto' : 'smooth' })
 
   return (
-    <section ref={stage} aria-label={`${project.name} ${label}`} className="relative h-svh min-h-[460px] bg-canvas">
-      <motion.div style={{ scale, borderRadius: radius, opacity, y }} className="absolute inset-0 origin-top overflow-hidden bg-black text-white will-change-transform">
+    <section ref={stage} aria-label={`${project.name} ${label}`} className="relative h-[min(100svh,calc(62.5vw+9rem))] bg-canvas sm:h-svh sm:min-h-[460px]">
+      <motion.div style={{ scale, borderRadius: radius, opacity, y }} className={`absolute inset-0 origin-top overflow-hidden bg-black text-white will-change-transform ${gone ? 'invisible' : ''}`}>
         <video
           ref={ref}
           muted
@@ -651,7 +689,7 @@ function PromoStage({ project }: { project: PortfolioProject }) {
         <AnimatePresence>
           {intro && !ended && (
             <motion.p key="intro" initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.5, ease }}
-              className="absolute top-6 left-6 rounded-full bg-black/45 px-3.5 py-2 text-[13px] font-medium text-white/85 backdrop-blur-md sm:top-8 sm:left-8">
+              className="absolute top-6 left-20 rounded-full bg-black/45 px-3.5 py-2 text-[13px] font-medium text-white/85 backdrop-blur-md sm:top-8 sm:left-24">
               Now playing · {project.name} {label}
             </motion.p>
           )}
@@ -659,9 +697,9 @@ function PromoStage({ project }: { project: PortfolioProject }) {
 
         {/* While it plays: one quiet way out */}
         <AnimatePresence>
-          {!ended && (
+          {!ended && !scrolled && (
             <motion.button key="skip" type="button" onClick={toDetails}
-              initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 10 }} transition={{ delay: still ? 0 : 1.2, duration: 0.5, ease }}
+              initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0, transition: { delay: still ? 0 : 1.2, duration: 0.5, ease } }} exit={{ opacity: 0, y: 10, transition: { duration: 0.2, ease } }}
               className="press absolute bottom-6 left-1/2 inline-flex min-h-11 -translate-x-1/2 items-center gap-2 rounded-full bg-black/45 px-5 text-[14px] font-semibold text-white ring-1 ring-white/20 backdrop-blur-md hover:bg-black/60 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white sm:bottom-8">
               Skip to details<ArrowDown size={16} aria-hidden="true" className="case-nudge" />
             </motion.button>

@@ -721,6 +721,51 @@
 }
 .dark .liquid-glass.nav-glass::after { opacity: 0.28; }
 
+/* The nav reads what is behind it (lib/useBackdropTone) and takes the matching tone, whatever the site theme:
+   dark glass with light text over dark sections, light glass with dark text over light ones. */
+.nav-bar[data-tone='light'] {
+  --ink: #1d1d1f;
+  --ink-2: #333333;
+  --ink-3: #6e6e73;
+  --hairline: rgb(0 0 0 / 0.12);
+  --accent: rgb(0 0 0 / 0.05);
+  --brand: #0066cc;
+  --focus: #0071e3;
+}
+.nav-bar[data-tone='dark'] {
+  --ink: #f5f4f1;
+  --ink-2: #e4e5e9;
+  --ink-3: #b1b5be;
+  --hairline: rgb(255 255 255 / 0.2);
+  --accent: rgb(255 255 255 / 0.1);
+  --brand: #93c7ff;
+  --focus: #8ec7ff;
+}
+.nav-bar[data-tone='light'] .liquid-glass.nav-glass {
+  --nav-tint: rgb(246 249 255 / 0.7);
+  --nav-sheen: rgb(255 255 255 / 0.28);
+  --nav-edge: rgb(255 255 255 / 0.75);
+}
+.nav-bar[data-tone='light'] .liquid-glass.nav-glass::after { opacity: 0.55; }
+.nav-bar[data-tone='dark'] .liquid-glass.nav-glass {
+  --nav-tint: rgb(20 25 36 / 0.62);
+  --nav-sheen: rgb(181 204 245 / 0.12);
+  --nav-edge: rgb(213 228 255 / 0.2);
+}
+.nav-bar[data-tone='dark'] .liquid-glass.nav-glass::after { opacity: 0.28; }
+/* Phones: content scrolls right under the bar, so the glass is more solid there and headings don't read through it. */
+@media (max-width: 639px) {
+  :root .liquid-glass.nav-glass {
+    -webkit-backdrop-filter: blur(18px) saturate(150%);
+    backdrop-filter: blur(18px) saturate(150%);
+  }
+  .nav-bar[data-tone='light'] .liquid-glass.nav-glass { --nav-tint: rgb(248 250 255 / 0.9); }
+  .nav-bar[data-tone='dark'] .liquid-glass.nav-glass { --nav-tint: rgb(20 25 36 / 0.86); }
+}
+/* "Say hello" is the one filled button: ink-on-light normally, light-on-dark here. */
+.nav-bar[data-tone='dark'] .contact-bubble-trigger { color: #1d1d1f; }
+.nav-bar[data-tone='dark'] .contact-bubble-trigger:hover { background-color: #ffffff; }
+
 .contact-message {
   color: #fff;
   background-color: #0766c5;

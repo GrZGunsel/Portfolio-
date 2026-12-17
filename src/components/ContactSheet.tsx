@@ -1,9 +1,9 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
-import { ArrowUpRight, Check, Copy, Download, Github, Hand, Instagram, Linkedin, X } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { ArrowUpRight, Check, Copy, Github, Hand, Instagram, Linkedin, X } from 'lucide-react'
 import { Popover as PopoverPrimitive } from 'radix-ui'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import CvPreview from '@/components/CvPreview'
 import { contact } from '@/data/site'
 import { useContainWheel } from '@/lib/useContainWheel'
 
@@ -18,11 +18,7 @@ function useLocalTime() {
   return time
 }
 
-const CvViewer = lazy(() => import('./CvViewer'))
-
-const cvUrl = '/assets/kshitiz-moktan-tamang-cv.pdf'
 const cvThumb = '/assets/kshitiz-moktan-tamang-cv-thumb.webp'
-const cvFile = 'Kshitiz-Moktan-Tamang-CV.pdf'
 
 /** Left panel: the CV page itself. Hover it for "View CV"; click to read it here (download lives in the reader). */
 function CvPanel({ onRead }: { onRead: () => void }) {
@@ -87,7 +83,7 @@ function ContactPanel({ onCompose }: { onCompose: () => void }) {
       </p>
 
       <div className="mt-7 flex items-center justify-between gap-3">
-        <a href={`mailto:${contact.email}`} className="min-w-0 truncate text-[17px] font-semibold tracking-[-0.02em] text-ink transition-colors duration-150 hover:text-brand">{contact.email}</a>
+        <a href={`mailto:${contact.email}`} className="min-w-0 text-[15px] font-semibold break-all sm:truncate sm:text-[17px] sm:break-normal tracking-[-0.02em] text-ink transition-colors duration-150 hover:text-brand">{contact.email}</a>
         <CopyEmail />
       </div>
       <div className="mt-2 flex items-center justify-between gap-3">
@@ -173,34 +169,5 @@ export default function ContactSheet({ variant = 'primary', onOpenChange }: {
       </Popover>
       <CvPreview open={cvOpen} onOpenChange={setCvOpen} />
     </>
-  )
-}
-
-/** The CV, read in our own plain viewer: the pages on a quiet background, download in the footer. */
-function CvPreview({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex h-[min(calc(100dvh-2rem),62rem)] max-w-[min(calc(100%-1.5rem),52rem)] flex-col gap-0 overflow-hidden p-0 text-ink sm:max-w-[min(calc(100%-2rem),52rem)]">
-        <DialogHeader className="border-b border-hairline py-4 pr-16 pl-5 text-left sm:pl-6">
-          <DialogTitle className="text-lg">Curriculum vitae</DialogTitle>
-          <DialogDescription className="text-[13px]">Kshitiz Moktan Tamang · Senior UI/UX Designer & Lecturer</DialogDescription>
-        </DialogHeader>
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-studio px-4 py-6 sm:px-10 sm:py-10">
-          {open && (
-            <Suspense fallback={<div aria-hidden="true" className="mx-auto aspect-[1/1.414] max-w-[46rem] rounded-[4px] bg-white/80" />}>
-              <CvViewer url={cvUrl} title="Kshitiz Moktan Tamang CV" />
-            </Suspense>
-          )}
-        </div>
-        <div className="flex items-center justify-between gap-3 border-t border-hairline px-5 py-3 sm:px-6">
-          <a href={cvUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-1 text-[13px] font-semibold text-ink-2 hover:text-ink">
-            Open in new tab <ArrowUpRight size={14} strokeWidth={1.75} aria-hidden="true" />
-          </a>
-          <Button asChild className="h-11 rounded-full px-5 text-[14px] font-semibold">
-            <a href={cvUrl} download={cvFile}><Download size={16} strokeWidth={1.75} aria-hidden="true" />Download PDF</a>
-          </Button>
-        </div>
-      </DialogContent>
-    </Dialog>
   )
 }

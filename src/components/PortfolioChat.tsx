@@ -11,12 +11,16 @@ import {
   Code2,
   Copy,
   CornerDownRight,
+  FileText,
+  Globe,
   GraduationCap,
   LoaderCircle,
   Mail,
   MessageCircleMore,
+  Monitor,
   History,
   RotateCcw,
+  Smartphone,
   Square,
   SquarePen,
   ThumbsDown,
@@ -24,30 +28,28 @@ import {
   Trash2,
   X,
 } from 'lucide-react'
+import CvPreview from '@/components/CvPreview'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { DialogClose, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Kbd } from '@/components/ui/kbd'
+import { projectDetailUrl } from '@/data/projects'
 import { person } from '@/data/site'
 import {
   generatePortfolioReply,
   type ChatAction,
-  type ChatItem,
+  type ChatProjectGroup,
   type PortfolioReply,
   type ResponseStyle,
 } from '@/lib/portfolioChatEngine'
 import { useScrollLock } from '@/lib/useScrollLock'
 
-type ChatMessage = {
+type ChatMessage = Partial<Pick<PortfolioReply, 'bullets' | 'items' | 'experience' | 'projectGroups' | 'actions' | 'followUps'>> & {
   id: string
   role: 'user' | 'assistant'
   query?: string
   text: string
-  bullets?: string[]
-  items?: ChatItem[]
-  actions?: ChatAction[]
-  followUps?: string[]
   feedback?: 'up' | 'down'
   thinking?: boolean
   thinkingLabel?: string
@@ -84,17 +86,17 @@ function PromptRow({ children, hint, lead, disabled, onClick }: {
       disabled={disabled}
       onClick={onClick}
       // Inset hairline starts after the icon; it hides around the hovered row so the fill reads as one shape.
-      className="group relative flex w-full items-center gap-3.5 rounded-2xl px-3 py-3 text-left transition-[transform,background-color] duration-150 ease-(--ease-out) not-first:before:absolute not-first:before:inset-x-3 not-first:before:top-0 not-first:before:left-[3.875rem] not-first:before:h-px not-first:before:bg-hairline hover:bg-studio hover:before:opacity-0 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-40 motion-reduce:transition-none [&:hover+button]:before:opacity-0"
+      className="prompt-row group relative flex w-full items-center gap-3.5 rounded-2xl px-3 py-3 text-left transition-[transform,background-color,box-shadow] duration-200 ease-(--ease-out) not-first:before:absolute not-first:before:inset-x-3 not-first:before:top-0 not-first:before:left-[3.875rem] not-first:before:h-px not-first:before:bg-hairline hover:bg-studio not-first:hover:before:opacity-0 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-40 motion-reduce:transition-none [&:hover+button]:before:opacity-0"
     >
       {lead}
       <span className="min-w-0 flex-1">
-        <span className="block text-[15px] leading-snug font-medium text-ink">{children}</span>
-        {hint && <span className="mt-0.5 block truncate text-[13px] leading-snug text-ink-3">{hint}</span>}
+        <span className="block text-[15px] leading-snug font-medium text-ink transition-transform duration-200 ease-(--ease-out) group-hover:translate-x-1 motion-reduce:transition-none">{children}</span>
+        {hint && <span className="mt-0.5 block truncate text-[13px] leading-snug text-ink-3 transition-[transform,color] delay-[25ms] duration-200 ease-(--ease-out) group-hover:translate-x-1 group-hover:text-ink-2 motion-reduce:transition-none">{hint}</span>}
       </span>
       <ArrowUpRight
         size={17}
         strokeWidth={1.75}
-        className="shrink-0 text-ink-3 transition-transform duration-150 ease-(--ease-out) group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-ink motion-reduce:transition-none"
+        className="shrink-0 text-ink-3 transition-[transform,color] duration-200 ease-(--ease-out) group-hover:translate-x-1 group-hover:-translate-y-1 group-hover:text-brand group-focus-visible:text-brand motion-reduce:transition-none"
         aria-hidden="true"
       />
     </button>
@@ -109,6 +111,74 @@ const createEmptyThread = (): ChatThread => ({
   updatedAt: Date.now(),
   messages: [],
 })
+
+function ExperienceTimeline({ entries }: { entries: NonNullable<PortfolioReply['experience']> }) {
+  return (
+    <ol role="list" aria-label="Work and teaching timeline" className="rounded-2xl border border-hairline bg-pearl px-3.5 sm:px-4">
+      {entries.map(entry => (
+        <li key={entry.id} className="relative pl-4 before:absolute before:top-[23px] before:-bottom-[23px] before:left-[3.5px] before:w-px before:bg-hairline last:before:hidden after:absolute after:top-[19px] after:left-0 after:size-2 after:rounded-full after:border after:border-ink-3 after:bg-pearl first:after:border-brand first:after:bg-brand sm:pl-5">
+          <div className="border-b border-hairline/70 py-3.5 [li:last-child>&]:border-0 sm:grid sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-x-4">
+            <div className="min-w-0">
+              <p className="text-[15px] leading-5 font-semibold tracking-[-0.015em] text-ink">{entry.role}</p>
+              <p className="mt-1 text-[13px] leading-[18px] text-ink-3">
+                <span className="font-medium text-ink-2">{entry.org}</span>{' · '}{entry.details}
+              </p>
+            </div>
+            <div className="mt-1 flex flex-wrap items-baseline gap-x-2 text-xs leading-[18px] tabular-nums text-ink-3 sm:mt-0 sm:block sm:text-right">
+              <span className="font-medium text-ink-2 sm:block sm:leading-5">{entry.dates}</span>
+              <span className="sm:mt-1 sm:block">{entry.duration}</span>
+            </div>
+          </div>
+        </li>
+      ))}
+    </ol>
+  )
+}
+
+const projectGroupStyles = {
+  desktop: { Icon: Monitor, tint: 'bg-pastel-sky' },
+  mobile: { Icon: Smartphone, tint: 'bg-pastel-sage' },
+  web: { Icon: Globe, tint: 'bg-pastel-sand' },
+}
+
+function SelectedProjectCards({ groups }: { groups: ChatProjectGroup[] }) {
+  return (
+    <div className="@container">
+      <div className="grid gap-2.5 @min-[33rem]:grid-cols-3">
+        {groups.map(({ kind, label, projects }) => {
+          const { Icon, tint } = projectGroupStyles[kind]
+
+          return (
+            <section key={kind} className="min-w-0 overflow-hidden rounded-2xl border border-hairline bg-pearl">
+              <h3 className={`flex items-center gap-2 px-3.5 py-2.5 text-[13px] leading-5 font-semibold text-ink ${tint}`}>
+                <Icon size={16} strokeWidth={1.75} aria-hidden="true" />
+                {label}
+              </h3>
+              <ul role="list" className="p-1.5">
+                {projects.map(project => (
+                  <li key={project.id}>
+                    <a
+                      href={projectDetailUrl(project)}
+                      className="group flex min-h-11 items-center gap-2 rounded-[10px] px-1.5 py-1 text-[13px] leading-snug font-medium text-ink transition-colors hover:bg-canvas hover:text-brand focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none"
+                    >
+                      <span className="grid size-8 shrink-0 place-items-center overflow-hidden rounded-[8px] bg-studio">
+                        {(project.navigationIcon || project.illustration) && (
+                          <img src={project.navigationIcon ?? project.illustration} alt="" width={32} height={32} loading="lazy" className="size-full object-contain" />
+                        )}
+                      </span>
+                      <span className="min-w-0 flex-1">{project.name}</span>
+                      <ArrowUpRight size={14} strokeWidth={1.75} className="shrink-0 text-ink-3 group-hover:text-brand group-focus-visible:text-brand" aria-hidden="true" />
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
 
 function ChatIntro({ onFinish }: { onFinish: () => void }) {
   return (
@@ -250,6 +320,8 @@ export default function PortfolioChat({ open, setOpen }: { open: boolean; setOpe
                     text: reply.text,
                     bullets: reply.bullets,
                     items: reply.items,
+                    experience: reply.experience,
+                    projectGroups: reply.projectGroups,
                     actions: reply.actions,
                     followUps: reply.followUps,
                     streaming: false,
@@ -319,6 +391,8 @@ export default function PortfolioChat({ open, setOpen }: { open: boolean; setOpe
                           text: partial,
                           bullets: finished ? reply.bullets : undefined,
                           items: finished ? reply.items : undefined,
+                          experience: finished ? reply.experience : undefined,
+                          projectGroups: finished ? reply.projectGroups : undefined,
                           actions: finished ? reply.actions : undefined,
                           followUps: finished ? reply.followUps : undefined,
                           streaming: !finished,
@@ -407,6 +481,12 @@ export default function PortfolioChat({ open, setOpen }: { open: boolean; setOpe
       msg.text,
       ...(msg.bullets ?? []).map(b => `• ${b}`),
       ...itemLines,
+      ...(msg.experience ?? []).map(entry =>
+        `• ${entry.role} · ${entry.org} (${entry.dates} · ${entry.duration}): ${entry.details}`,
+      ),
+      ...(msg.projectGroups ?? []).map(group =>
+        `• ${group.label}: ${group.projects.map(project => `${project.name} (${project.category})`).join(', ')}`,
+      ),
     ].join('\n')
     try {
       await navigator.clipboard.writeText(body)
@@ -583,8 +663,8 @@ export default function PortfolioChat({ open, setOpen }: { open: boolean; setOpe
                         hint={hint}
                         onClick={() => sendPrompt(prompt)}
                         lead={
-                          <span className={`grid size-9 shrink-0 place-items-center rounded-xl text-ink ${tint}`}>
-                            <Icon size={18} strokeWidth={1.75} aria-hidden="true" />
+                          <span className={`grid size-9 shrink-0 place-items-center rounded-xl text-ink transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:-translate-y-0.5 group-hover:scale-110 group-hover:-rotate-6 motion-reduce:transition-none ${tint}`}>
+                            <Icon size={18} strokeWidth={1.75} aria-hidden="true" className="transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:rotate-6 motion-reduce:transition-none" />
                           </span>
                         }
                       >
@@ -658,6 +738,9 @@ export default function PortfolioChat({ open, setOpen }: { open: boolean; setOpe
                             </ul>
                           )}
 
+                          {msg.experience && <ExperienceTimeline entries={msg.experience} />}
+                          {msg.projectGroups && <SelectedProjectCards groups={msg.projectGroups} />}
+
                           {msg.items && msg.items.length > 0 && (
                             <ul className="overflow-hidden rounded-[18px] bg-studio">
                               {msg.items.map(item => (
@@ -682,7 +765,17 @@ export default function PortfolioChat({ open, setOpen }: { open: boolean; setOpe
 
                           {msg.actions && msg.actions.length > 0 && (
                             <div className="flex flex-wrap gap-2">
-                              {msg.actions.map(action => (
+                              {msg.actions.map(action => action.kind === 'cv' ? (
+                                <CvPreview
+                                  key={action.label}
+                                  trigger={
+                                    <Button type="button" className="h-11 gap-2 rounded-full px-4 text-[13px] font-semibold">
+                                      <FileText size={15} strokeWidth={1.75} aria-hidden="true" />
+                                      {action.label}
+                                    </Button>
+                                  }
+                                />
+                              ) : (
                                 <a
                                   key={action.label}
                                   href={action.href}
