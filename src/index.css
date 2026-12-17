@@ -830,3 +830,15 @@
   .dark .persistent-music-panel button[aria-label^="Load "]:hover { background: var(--accent); }
   .dark .persistent-music-panel a:hover { color: var(--ink); }
 }
+
+/* Case-study pages: the project's accent reaches the parts the browser draws. */
+[data-case] ::selection { background: color-mix(in oklab, var(--accent) 28%, transparent); }
+[data-case] { caret-color: var(--accent); }
+/* A small downward nudge on "scroll for details" arrows: eases out, never bounces. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-case] .case-nudge { animation: case-nudge 1.6s cubic-bezier(0.23, 1, 0.32, 1) infinite; }
+}
+@keyframes case-nudge {
+  0%, 100% { transform: translateY(0); }
+  40% { transform: translateY(4px); }
+}

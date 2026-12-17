@@ -22,6 +22,8 @@ const sections = [
 ]
 const secondary = nav.more.flatMap(({ label, href }) => (href ? [{ label, href }] : []))
 const planned = nav.more.filter(({ href }) => !href)
+type NavLists = { sections: { label: string; href: string }[]; secondary: { label: string; href: string }[]; planned: { label: string }[] }
+const homeLists: NavLists = { sections, secondary, planned }
 const iconProps = { strokeWidth: 1.75, 'aria-hidden': true } as const
 
 /** The section on screen when the menu opens (the hash alone goes stale as the visitor scrolls). */
@@ -41,7 +43,8 @@ function useSectionInView(active: boolean, hrefs: string[], fallback: string) {
   return href
 }
 
-function MobileMenu({ available, current, onReplayIntro }: { available: ReadonlySet<string>; current: string; onReplayIntro?: () => void }) {
+function MobileMenu({ available, current, onReplayIntro, toHref = href => href, lists = homeLists }: { available: ReadonlySet<string>; current: string; onReplayIntro?: () => void; toHref?: (href: string) => string; lists?: NavLists }) {
+  const { sections, secondary, planned } = lists
   const [open, setOpen] = useState(false)
   const contentRef = useRef<HTMLDivElement>(null)
   useContainWheel(contentRef, open)
@@ -73,7 +76,7 @@ function MobileMenu({ available, current, onReplayIntro }: { available: Readonly
             return (
               <PopoverPrimitive.Close asChild key={href}>
                 <a
-                  href={href}
+                  href={toHref(href)}
                   aria-current={isHere ? 'location' : undefined}
                   className="group flex min-h-[54px] items-center gap-3.5 rounded-[16px] px-3.5 text-[17px] tracking-[-0.01em] text-ink transition-colors duration-150 select-none active:bg-ink/[0.06] data-pressed:bg-ink/[0.06] aria-[current=location]:bg-brand/[0.07] aria-[current=location]:font-medium aria-[current=location]:text-brand focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus [@media(hover:hover)]:hover:bg-ink/[0.035]"
                 >
@@ -127,17 +130,21 @@ function MobileMenu({ available, current, onReplayIntro }: { available: Readonly
 
 /** The intro avatar docks into the portfolio's floating navigation. */
 /** tucked: slid up out of view while the visitor reads downward; keyboard focus brings it back (see .nav-tuck). */
-export default function Nav({ docked, introActive, tucked = false, onContactOpenChange, onReplayIntro }: {
+/** page: on a page other than the homepage, the homepage section it belongs to (e.g. '#work'). Links then lead back to the homepage. */
+export default function Nav({ docked, introActive, tucked = false, onContactOpenChange, onReplayIntro, page }: {
   docked: boolean
   introActive: boolean
   tucked?: boolean
   onContactOpenChange?: (open: boolean) => void
   onReplayIntro?: () => void
+  page?: string
 }) {
-  const [available, setAvailable] = useState<ReadonlySet<string>>(() => new Set(['#top']))
-  const [current, setCurrent] = useState('#top')
+  const [available, setAvailable] = useState<ReadonlySet<string>>(() => new Set(page ? [...sections, ...secondary].map(({ href }) => href) : ['#top']))
+  const [current, setCurrent] = useState(page ?? '#top')
+  const toHref = (href: string) => (page ? `/${href === '#top' ? '' : href}` : href)
 
   useEffect(() => {
+    if (page) return
     const destinations = [...sections, ...secondary].flatMap(({ href }) => {
       const element = document.getElementById(href.slice(1))
       return element ? [{ href, element, top: 0 }] : []
@@ -197,7 +204,7 @@ export default function Nav({ docked, introActive, tucked = false, onContactOpen
       window.removeEventListener('scroll', scheduleUpdate)
       if (raf) cancelAnimationFrame(raf)
     }
-  }, [])
+  }, [page])
 
   const fade = (delay: number) => ({
     initial: false as const,
@@ -216,7 +223,7 @@ export default function Nav({ docked, introActive, tucked = false, onContactOpen
       <div className={`relative isolate flex w-full max-w-max items-center gap-1 rounded-full p-1.5 text-ink sm:gap-2 ${introActive ? '' : 'pointer-events-auto'}`}>
         <motion.div aria-hidden="true" className="liquid-glass nav-glass absolute inset-0 -z-10 rounded-full" {...fade(0)} />
         <a
-          href="#top"
+          href={toHref('#top')}
           className="press flex min-h-11 min-w-0 items-center gap-2 rounded-full pr-2 pl-1 sm:pr-3"
           aria-label={`${person.shortName}, back to top`}
         >
@@ -232,7 +239,7 @@ export default function Nav({ docked, introActive, tucked = false, onContactOpen
           {sections.filter(({ href }) => href !== '#top' && available.has(href)).map(({ label, href }) => (
               <a
                 key={href}
-                href={href}
+                href={toHref(href)}
                 aria-current={current === href ? 'location' : undefined}
                 className={`${linkClass} press aria-[current=location]:bg-brand/10 aria-[current=location]:text-brand`}
               >
@@ -259,7 +266,7 @@ export default function Nav({ docked, introActive, tucked = false, onContactOpen
               )}
               {secondary.map(({ label, href }) => (
                 <DropdownMenuItem key={href} asChild className="min-h-11 rounded-[11px] px-2.5">
-                  <a href={href} aria-current={current === href ? 'location' : undefined}>{label}</a>
+                  <a href={toHref(href)} aria-current={current === href ? 'location' : undefined}>{label}</a>
                 </DropdownMenuItem>
               ))}
               {upcoming.map(({ label }) => (
@@ -275,7 +282,7 @@ export default function Nav({ docked, introActive, tucked = false, onContactOpen
         <motion.div className="flex shrink-0 items-center gap-0.5 sm:gap-1" {...fade(0.2)}>
           <ThemeToggle />
           <ContactSheet variant="nav" onOpenChange={onContactOpenChange} />
-          <MobileMenu available={available} current={current} onReplayIntro={onReplayIntro} />
+          <MobileMenu available={available} current={current} onReplayIntro={onReplayIntro} toHref={toHref} />
         </motion.div>
       </div>
     </header>

@@ -1,0 +1,1724 @@
+{
+  "featured": [
+    "harmonia",
+    "gym-app",
+    "retailer-app",
+    "layacut",
+    "task-management",
+    "m3ta",
+    "sasto-loan",
+    "love-the-padel"
+  ],
+  "projects": [
+    {
+      "id": "harmonia",
+      "name": "Harmonia Desktop",
+      "category": "Music & audio",
+      "description": "A desktop music app for audio extraction, playback and playlists, with optional 432 Hz retuning. Built with Next.js, React, TypeScript, Tauri and Rust.",
+      "preview": "/assets/projects/harmonia/00-harmonia-tile.webp",
+      "previewWidth": 1800,
+      "previewHeight": 878,
+      "previewMode": "desktop",
+      "platform": "Desktop app · Windows & macOS",
+      "previewCaption": "Harmonia promo · desktop and phone",
+      "video": {
+        "src": "/assets/projects/harmonia/harmonia-promo.mp4",
+        "webm": "/assets/projects/harmonia/harmonia-promo.webm",
+        "poster": "/assets/projects/harmonia/harmonia-promo-poster.webp"
+      },
+      "gallery": [
+        {
+          "src": "/assets/projects/harmonia/02-favorites.webp",
+          "alt": "Harmonia Favorites playlist with its track list, the sidebar and playback controls",
+          "caption": "Playlists. Favorites sits in the sidebar and plays from the bar below.",
+          "width": 1365,
+          "height": 1000
+        },
+        {
+          "src": "/assets/projects/harmonia/04-sign-up.webp",
+          "alt": "Harmonia set-up screen asking for a name, email and password to create the owner account",
+          "caption": "Sign up. The first run creates an owner account on this computer.",
+          "width": 1800,
+          "height": 1125
+        },
+        {
+          "src": "/assets/projects/harmonia/05-jam.webp",
+          "alt": "A Harmonia Jam with two listeners, a join code and QR code, and the song playing now",
+          "caption": "Jam. Share a code or QR and friends listen along, even mid-song.",
+          "width": 1800,
+          "height": 1125
+        },
+        {
+          "src": "/assets/projects/harmonia/06-lyrics.webp",
+          "alt": "Harmonia synced lyrics view with the current line highlighted in gold",
+          "caption": "Lyrics. The current line lights up as the song plays.",
+          "width": 1800,
+          "height": 1125
+        },
+        {
+          "src": "/assets/projects/harmonia/07-jam-phone.webp",
+          "alt": "The same Jam on a phone, with the join code and the song playing",
+          "caption": "Jam on a phone. The same session in the phone layout.",
+          "width": 775,
+          "height": 1300
+        }
+      ],
+      "details": {
+        "role": "Design & development",
+        "platform": "Desktop app · Windows & macOS",
+        "deliverables": "Desktop application",
+        "tools": [
+          "Next.js",
+          "React",
+          "TypeScript",
+          "Tauri",
+          "Rust"
+        ]
+      },
+      "story": {
+        "sample": false,
+        "challenge": "Adding music, managing a local library and controlling playback need to feel like parts of one listening experience.",
+        "goal": "Create a focused desktop workspace for importing tracks, organizing playlists and listening, with optional retuning clearly separated from standard playback.",
+        "decisions": [
+          "Keep library, playlists and music tools in a persistent sidebar.",
+          "Keep playback controls available while moving between views.",
+          "Present multi-link playlist imports as a sequence users can review before processing."
+        ],
+        "outcome": "A desktop music workspace connecting audio extraction, local playback, playlists and optional 432 Hz retuning."
+      },
+      "stats": [
+        {
+          "value": 31.77,
+          "decimals": 2,
+          "suffix": " cents",
+          "label": "Optional retune",
+          "note": "From an assumed A=440 Hz down to 432 Hz; tempo and length stay the same."
+        },
+        {
+          "value": 50,
+          "suffix": "",
+          "label": "Links per import",
+          "note": "Paste up to 50 YouTube links or song names; Harmonia builds the playlist in your order."
+        },
+        {
+          "value": 7,
+          "suffix": "",
+          "label": "Rust core modules",
+          "note": "Audio, media, lyrics, jam, quota, desktop and backend, under one Tauri app."
+        },
+        {
+          "value": 2,
+          "suffix": "",
+          "label": "Layouts",
+          "note": "A desktop workspace and a phone layout share one library."
+        }
+      ],
+      "flow": {
+        "title": "From a link to your library",
+        "steps": [
+          {
+            "label": "Paste",
+            "detail": "A YouTube link, a song name, or a playlist screenshot."
+          },
+          {
+            "label": "Find",
+            "detail": "Library first, YouTube when needed."
+          },
+          {
+            "label": "Review",
+            "detail": "Check each match before anything is added."
+          },
+          {
+            "label": "Save",
+            "detail": "Stored on this computer, ready offline."
+          },
+          {
+            "label": "Listen",
+            "detail": "Playlists, favorites, lyrics and optional 432 Hz."
+          }
+        ]
+      },
+      "architecture": {
+        "title": "How it is built",
+        "layers": [
+          {
+            "name": "Interface",
+            "items": [
+              "Next.js",
+              "React",
+              "TypeScript",
+              "Responsive phone layout"
+            ]
+          },
+          {
+            "name": "Desktop shell",
+            "items": [
+              "Tauri",
+              "Windows & macOS"
+            ]
+          },
+          {
+            "name": "Rust core",
+            "items": [
+              "audio-core",
+              "media-core",
+              "lyrics-core",
+              "jam-core",
+              "quota-core"
+            ]
+          },
+          {
+            "name": "Storage",
+            "items": [
+              "Saved on this computer",
+              "Shared audio files"
+            ]
+          }
+        ]
+      },
+      "features": [
+        {
+          "title": "Screenshot to playlist",
+          "body": "Paste a playlist screenshot; text is recognised on the device and turned into editable song rows to review.",
+          "icon": "scan-text"
+        },
+        {
+          "title": "Listen together",
+          "body": "Start a Jam and share a code. Friends join from their phone, even mid-song.",
+          "icon": "users"
+        },
+        {
+          "title": "Lyrics in time",
+          "body": "Synced lyrics follow the song on desktop and phone.",
+          "icon": "mic-vocal"
+        },
+        {
+          "title": "Optional 432 Hz",
+          "body": "Retune a song on purpose, with the A=440 Hz assumption and the shared-file change spelled out first.",
+          "icon": "audio-waveform"
+        }
+      ],
+      "charts": [
+        {
+          "type": "radial",
+          "title": "How far 432 Hz moves a song",
+          "value": 31.77,
+          "max": 100,
+          "unit": "cents",
+          "center": "cents lower",
+          "caption": "Retuning from an assumed A=440 Hz to 432 Hz lowers the pitch by 31.77 cents, about a third of a semitone (100 cents). Tempo and length stay the same."
+        },
+        {
+          "type": "bar",
+          "layout": "horizontal",
+          "title": "Where the Rust code lives",
+          "unit": "lines",
+          "caption": "Non-blank lines of Rust per module, counted from the repository on 16 Dec 2026.",
+          "data": [
+            {
+              "label": "backend-rs",
+              "value": 13734
+            },
+            {
+              "label": "media-core",
+              "value": 2336
+            },
+            {
+              "label": "jam-core",
+              "value": 624
+            },
+            {
+              "label": "quota-core",
+              "value": 475
+            },
+            {
+              "label": "lyrics-core",
+              "value": 406
+            },
+            {
+              "label": "desktop-core",
+              "value": 176
+            },
+            {
+              "label": "audio-core",
+              "value": 164
+            }
+          ]
+        }
+      ],
+      "accent": "#b8893a",
+      "illustration": "/assets/projects/harmonia/clay.webp",
+      "process": {
+        "title": "How I built it",
+        "sample": false,
+        "steps": [
+          {
+            "label": "Prototype as a web app",
+            "detail": "The listening flow was built first in Next.js, React and TypeScript, so every screen could be tried in a browser.",
+            "tool": "Next.js"
+          },
+          {
+            "label": "Move the engine to Rust",
+            "detail": "The backend moved from Node to Rust modules for audio, media, lyrics, jam and quotas, with a cutover plan and a security review.",
+            "tool": "Rust"
+          },
+          {
+            "label": "Ship it on the desktop",
+            "detail": "Tauri wraps the app for Windows and macOS, with music saved on the computer and ready offline.",
+            "tool": "Tauri"
+          },
+          {
+            "label": "Check every screen",
+            "detail": "Scripted QA runs capture each feature flow at 1365, 390 and 320 px wide, so layout breaks show up before release.",
+            "tool": "QA scripts"
+          }
+        ]
+      }
+    },
+    {
+      "id": "layacut",
+      "name": "LayaCut",
+      "category": "Creative tools",
+      "description": "A desktop video editor with music-synced montage generation and a multitrack timeline, built with React, TypeScript, Tauri and Rust.",
+      "preview": "/assets/projects/layacut/00-layacut-tile.webp",
+      "previewWidth": 1800,
+      "previewHeight": 792,
+      "previewMode": "desktop",
+      "platform": "Desktop app · macOS & Windows",
+      "previewCaption": "LayaCut promo · real Valorant and Apex footage, cut at 128 BPM",
+      "video": {
+        "src": "/assets/projects/layacut/layacut-promo.mp4",
+        "webm": "/assets/projects/layacut/layacut-promo.webm",
+        "poster": "/assets/projects/layacut/layacut-promo-poster.webp"
+      },
+      "gallery": [
+        {
+          "src": "/assets/projects/layacut/02-multitrack-timeline.webp",
+          "alt": "LayaCut multitrack timeline with gameplay filmstrips, beat markers and a music waveform",
+          "caption": "Multitrack timeline · beat grid at 128 BPM",
+          "width": 1800,
+          "height": 428
+        },
+        {
+          "src": "/assets/projects/layacut/03-sequence-inspector.webp",
+          "alt": "LayaCut Highlights panel listing detected kills with scores and keep or reject controls",
+          "caption": "Detected highlights · keep or reject each moment",
+          "width": 760,
+          "height": 836
+        }
+      ],
+      "details": {
+        "role": "Design & development",
+        "platform": "Desktop app · macOS & Windows",
+        "deliverables": "Desktop application",
+        "tools": [
+          "React",
+          "TypeScript",
+          "Tauri",
+          "Rust",
+          "FFmpeg"
+        ]
+      },
+      "story": {
+        "sample": false,
+        "challenge": "Editing a short montage involves coordinating footage, music and titles while keeping track of sequence settings.",
+        "goal": "Bring the preview, media library, timeline and sequence controls into one focused editing workspace.",
+        "decisions": [
+          "Keep the video preview central, with media and sequence settings on either side.",
+          "Separate gameplay, titles and music into clearly labeled timeline tracks.",
+          "Expose music tempo and montage controls close to the editing workflow."
+        ],
+        "outcome": "A desktop editing workspace that brings music-synced montage generation and multitrack editing together."
+      },
+      "stats": [
+        {
+          "value": 48,
+          "suffix": "",
+          "label": "Valorant kills found",
+          "note": "In a 1 h 29 min recording, analysed in 281 s. Test run."
+        },
+        {
+          "value": 12,
+          "suffix": "",
+          "label": "Apex fights found",
+          "note": "In a 28 min recording, analysed in 42 s. Test run."
+        },
+        {
+          "value": 19,
+          "suffix": " clips",
+          "label": "One auto-edit",
+          "note": "A 16.1 s beat-synced montage from the kept moments."
+        },
+        {
+          "value": 5,
+          "suffix": " ms",
+          "label": "Cut accuracy",
+          "note": "Cuts land within 5 ms of the music’s beat grid."
+        }
+      ],
+      "flow": {
+        "title": "From hours of footage to a montage",
+        "steps": [
+          {
+            "label": "Import",
+            "detail": "Long Valorant or Apex recordings and your own music."
+          },
+          {
+            "label": "Detect",
+            "detail": "Kill-feed and HUD detectors find the moments."
+          },
+          {
+            "label": "Choose",
+            "detail": "Keep or reject each highlight; pick a style."
+          },
+          {
+            "label": "Auto-edit",
+            "detail": "A beat-synced sequence, fully editable."
+          },
+          {
+            "label": "Refine",
+            "detail": "Multitrack timeline, transitions, titles, effects."
+          },
+          {
+            "label": "Export",
+            "detail": "Hardware encoding on your machine."
+          }
+        ]
+      },
+      "architecture": {
+        "title": "How it is built",
+        "layers": [
+          {
+            "name": "Interface",
+            "items": [
+              "React",
+              "TypeScript",
+              "shadcn/ui"
+            ]
+          },
+          {
+            "name": "Desktop shell",
+            "items": [
+              "Tauri v2",
+              "macOS & Windows"
+            ]
+          },
+          {
+            "name": "Rust engine",
+            "items": [
+              "Highlight detection",
+              "Beat analysis",
+              "wgpu compositor",
+              "FFmpeg pipeline"
+            ]
+          },
+          {
+            "name": "Agent",
+            "items": [
+              "MCP server",
+              "Same timeline, same undo"
+            ]
+          }
+        ]
+      },
+      "features": [
+        {
+          "title": "Finds the moments",
+          "body": "Game-aware detectors scan long recordings for kills and fights, each with a score.",
+          "icon": "crosshair"
+        },
+        {
+          "title": "Cut to the beat",
+          "body": "Auto-edit places cuts on the music’s beat grid in the style you pick.",
+          "icon": "music"
+        },
+        {
+          "title": "A real editor",
+          "body": "Tracks for gameplay, overlays, game audio and music, with undo on everything.",
+          "icon": "layers"
+        },
+        {
+          "title": "Runs locally",
+          "body": "Export reads your original files. Nothing is uploaded.",
+          "icon": "hard-drive"
+        }
+      ],
+      "charts": [
+        {
+          "type": "bar",
+          "title": "Moments found in one test run",
+          "unit": "moments",
+          "caption": "A 1 h 29 min Valorant recording and a 28 min Apex recording, analysed by LayaCut’s own detectors.",
+          "data": [
+            {
+              "label": "Valorant kills",
+              "value": 48
+            },
+            {
+              "label": "Apex fights",
+              "value": 12
+            }
+          ]
+        },
+        {
+          "type": "bar",
+          "title": "Analysis time per minute of footage",
+          "unit": "s",
+          "decimals": 2,
+          "caption": "281 s for 89 minutes of Valorant; 42 s for 28 minutes of Apex. Same test run.",
+          "data": [
+            {
+              "label": "Valorant",
+              "value": 3.16
+            },
+            {
+              "label": "Apex",
+              "value": 1.5
+            }
+          ]
+        },
+        {
+          "type": "bar",
+          "layout": "horizontal",
+          "title": "Where the Rust code lives",
+          "unit": "lines",
+          "caption": "Non-blank lines of Rust per module, counted from the repository on 16 Dec 2026.",
+          "data": [
+            {
+              "label": "photo",
+              "value": 12542
+            },
+            {
+              "label": "mcp",
+              "value": 10168
+            },
+            {
+              "label": "compositor",
+              "value": 10084
+            },
+            {
+              "label": "model",
+              "value": 8003
+            },
+            {
+              "label": "analysis",
+              "value": 6315
+            },
+            {
+              "label": "playback",
+              "value": 6249
+            },
+            {
+              "label": "media",
+              "value": 5623
+            },
+            {
+              "label": "autoedit",
+              "value": 4441
+            },
+            {
+              "label": "export",
+              "value": 3731
+            },
+            {
+              "label": "cli",
+              "value": 3611
+            }
+          ]
+        }
+      ],
+      "accent": "#8fb800",
+      "illustration": "/assets/projects/layacut/clay.webp",
+      "process": {
+        "title": "How I built it",
+        "sample": false,
+        "steps": [
+          {
+            "label": "Write the brief",
+            "detail": "A product brief set the user (gamers with long recordings), the job, and an original look rather than a copy of existing editors.",
+            "tool": "Product brief"
+          },
+          {
+            "label": "Set the UI direction",
+            "detail": "Branding, UI direction, motion and accessibility were each written down before the interface was built.",
+            "tool": "Design docs"
+          },
+          {
+            "label": "Build the engine in Rust",
+            "detail": "Highlight detection, beat analysis, a wgpu compositor and an FFmpeg export pipeline run locally in Rust.",
+            "tool": "Rust"
+          },
+          {
+            "label": "Review and tighten",
+            "detail": "Repeated UI audits and auto-edit quality acceptance runs on real footage, fixing what they found each round.",
+            "tool": "Audits"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gym-app",
+      "preview": "/assets/projects/gym.webp",
+      "previewWidth": 430,
+      "previewHeight": 1640,
+      "previewMode": "mobile",
+      "name": "Gym App",
+      "illustration": "/assets/projects/gym-app/clay-dumbbell.webp",
+      "navigationIcon": "/assets/projects/gym-app/clay-dumbbell.webp",
+      "category": "Fitness",
+      "description": "A fitness app design for workouts, training progress and daily goals.",
+      "fileKey": "38t6nDcDQtLgPZgUuhgQ0F",
+      "nodeId": "10:2",
+      "details": {
+        "role": "UI/UX designer",
+        "platform": "Mobile app",
+        "deliverables": "Flows, UI & prototype",
+        "tools": [
+          "Figma"
+        ]
+      },
+      "story": {
+        "sample": true,
+        "challenge": "Workout plans, nutrition and progress can feel like separate jobs. The design exercise brings them together around the question: what should I do today?",
+        "goal": "Give the next workout a clear starting point, with progress available at a glance.",
+        "decisions": [
+          "Put the next workout above the daily statistics.",
+          "Use a weekly chart to show training consistency.",
+          "Group nutrition, body weight and recent activity into focused cards."
+        ],
+        "outcome": "A proposed daily training hub that connects the next action with the bigger picture of progress."
+      },
+      "flow": {
+        "title": "Today’s training, in four steps",
+        "steps": [
+          {
+            "label": "Open",
+            "detail": "See today’s workout first."
+          },
+          {
+            "label": "Start",
+            "detail": "One tap into the session."
+          },
+          {
+            "label": "Log",
+            "detail": "Sets, reps and weight as you go."
+          },
+          {
+            "label": "Review",
+            "detail": "Weekly chart and recent activity."
+          }
+        ]
+      },
+      "accent": "#e2603f",
+      "features": [
+        {
+          "title": "Today comes first",
+          "body": "The next workout sits above every statistic, so the app answers “what now?” before anything else.",
+          "icon": "dumbbell"
+        },
+        {
+          "title": "A week at a glance",
+          "body": "A weekly chart shows training consistency without opening a report.",
+          "icon": "chart-column"
+        },
+        {
+          "title": "Nutrition in one card",
+          "body": "Calories, protein and water share a single card instead of three screens.",
+          "icon": "apple"
+        },
+        {
+          "title": "Progress that motivates",
+          "body": "Body weight and recent activity show direction, not just numbers.",
+          "icon": "trending-up"
+        }
+      ],
+      "architecture": {
+        "title": "How the screens connect",
+        "layers": [
+          {
+            "name": "Today",
+            "items": [
+              "Next workout",
+              "Daily goals",
+              "Recent activity"
+            ]
+          },
+          {
+            "name": "Train",
+            "items": [
+              "Workout session",
+              "Set logging",
+              "Rest timer"
+            ]
+          },
+          {
+            "name": "Progress",
+            "items": [
+              "Weekly chart",
+              "Body weight",
+              "History"
+            ]
+          },
+          {
+            "name": "Profile",
+            "items": [
+              "Goals",
+              "Settings"
+            ]
+          }
+        ]
+      },
+      "stats": [
+        {
+          "value": 24,
+          "label": "Screens designed",
+          "note": "Sample figure for this concept.",
+          "sample": true
+        },
+        {
+          "value": 4,
+          "label": "Core flows",
+          "note": "Today, train, progress and profile.",
+          "sample": true
+        },
+        {
+          "value": 2,
+          "label": "To start a workout",
+          "note": "From opening the app, in the prototype.",
+          "sample": true,
+          "suffix": " taps"
+        }
+      ],
+      "charts": [
+        {
+          "type": "bar",
+          "title": "Sessions in a sample week",
+          "caption": "Illustrative data used in the design, not real usage.",
+          "unit": "sessions",
+          "sample": true,
+          "data": [
+            {
+              "label": "Mon",
+              "value": 1
+            },
+            {
+              "label": "Tue",
+              "value": 0
+            },
+            {
+              "label": "Wed",
+              "value": 1
+            },
+            {
+              "label": "Thu",
+              "value": 1
+            },
+            {
+              "label": "Fri",
+              "value": 0
+            },
+            {
+              "label": "Sat",
+              "value": 1
+            },
+            {
+              "label": "Sun",
+              "value": 0
+            }
+          ]
+        }
+      ],
+      "process": {
+        "title": "How I designed it",
+        "sample": true,
+        "steps": [
+          {
+            "label": "Understand",
+            "detail": "Talked through what people open a fitness app for: the next workout, then progress."
+          },
+          {
+            "label": "Structure",
+            "detail": "Mapped today, train, progress and profile as four flows."
+          },
+          {
+            "label": "Design",
+            "detail": "Built cards for workouts, nutrition and charts as reusable components.",
+            "tool": "Figma"
+          },
+          {
+            "label": "Prototype",
+            "detail": "Linked the screens into a clickable prototype in Figma.",
+            "tool": "Figma"
+          }
+        ]
+      }
+    },
+    {
+      "id": "task-management",
+      "preview": "/assets/projects/task-management/walkthrough/board.webp",
+      "previewWidth": 3840,
+      "previewHeight": 2680,
+      "previewMode": "desktop",
+      "name": "Task Management System",
+      "category": "Productivity",
+      "description": "A project workspace design for tracking issues, planning sprints, and following progress across boards, backlogs, and timelines.",
+      "fileKey": "gG1NIS3wUfcYysbHwAru4S",
+      "nodeId": "654:48107",
+      "previewCaption": "Design showcase · Boards, sprints, timelines, and issue details",
+      "walkthrough": [
+        {
+          "title": "Sign in",
+          "description": "Enter the workspace.",
+          "src": "/assets/projects/task-management/walkthrough/login.webp",
+          "alt": "Full sign-in screen with demo credentials and a QR login panel.",
+          "width": 3840,
+          "height": 1896
+        },
+        {
+          "title": "Create a project",
+          "description": "Set the project name, key, and dates.",
+          "src": "/assets/projects/task-management/walkthrough/create-project.webp",
+          "alt": "Full project creation screen with name, key, date, and description fields.",
+          "width": 3840,
+          "height": 1984
+        },
+        {
+          "title": "Project details",
+          "description": "Review the summary, team, files, and activity.",
+          "src": "/assets/projects/task-management/walkthrough/project-detail.webp",
+          "alt": "Full project details screen with the description, team table, documents, and project history.",
+          "width": 3840,
+          "height": 2496
+        },
+        {
+          "title": "Kanban board",
+          "description": "Track work across To do, In progress, and Completed.",
+          "src": "/assets/projects/task-management/walkthrough/board.webp",
+          "alt": "Full Kanban board with project navigation and cards grouped by status.",
+          "width": 3840,
+          "height": 2680
+        },
+        {
+          "title": "Ticket details",
+          "description": "Review the issue description, attachments, and child issues.",
+          "src": "/assets/projects/task-management/walkthrough/issue.webp",
+          "alt": "Full issue detail screen with a description, attachments, child issues, and activity.",
+          "width": 3840,
+          "height": 2042
+        },
+        {
+          "title": "Sprint timeline",
+          "description": "See sprints and issues on the weekly schedule.",
+          "src": "/assets/projects/task-management/walkthrough/timeline.webp",
+          "alt": "Full weekly timeline screen with sprint and issue bars.",
+          "width": 3840,
+          "height": 2042
+        },
+        {
+          "title": "User details",
+          "description": "Browse a teammate’s current projects and activity.",
+          "src": "/assets/projects/task-management/walkthrough/user-detail.webp",
+          "alt": "Full User Detail screen with a demo profile, active projects, activity heat map, and recent activity.",
+          "width": 3840,
+          "height": 4608
+        }
+      ],
+      "details": {
+        "role": "UI/UX designer",
+        "platform": "Web",
+        "deliverables": "Flows, UI & prototype",
+        "tools": [
+          "Figma"
+        ]
+      },
+      "story": {
+        "sample": true,
+        "challenge": "Tasks become difficult to follow when ownership, status and project context are scattered across different views.",
+        "goal": "Create a workspace where a team can understand what needs attention and who owns it.",
+        "decisions": [
+          "Organize work into clear status columns.",
+          "Keep priority, assignee and task details close to each item.",
+          "Provide board, backlog and timeline views within the same project."
+        ],
+        "outcome": "A proposed shared workspace that makes project context and task status easier to scan."
+      },
+      "flow": {
+        "title": "From backlog to done",
+        "steps": [
+          {
+            "label": "Capture",
+            "detail": "Add a task to the backlog."
+          },
+          {
+            "label": "Assign",
+            "detail": "Owner, priority and due date."
+          },
+          {
+            "label": "Move",
+            "detail": "Across status columns on the board."
+          },
+          {
+            "label": "Track",
+            "detail": "Timeline view for the whole project."
+          }
+        ]
+      },
+      "accent": "#0071e3",
+      "illustration": "/assets/projects/task-management/clay-kanban.webp",
+      "features": [
+        {
+          "title": "Board, backlog, timeline",
+          "body": "Three views of the same tasks, so teams pick the view that fits the moment.",
+          "icon": "kanban"
+        },
+        {
+          "title": "Ownership on every card",
+          "body": "Assignee, priority and due date sit on the card, not behind a click.",
+          "icon": "user-check"
+        },
+        {
+          "title": "Status you can scan",
+          "body": "Columns make it obvious what is blocked, in progress or done.",
+          "icon": "columns"
+        },
+        {
+          "title": "Timeline for planning",
+          "body": "Sprints and deadlines line up on one project timeline.",
+          "icon": "calendar"
+        }
+      ],
+      "architecture": {
+        "title": "How the screens connect",
+        "layers": [
+          {
+            "name": "Workspace",
+            "items": [
+              "Projects",
+              "Team members"
+            ]
+          },
+          {
+            "name": "Project",
+            "items": [
+              "Board",
+              "Backlog",
+              "Timeline"
+            ]
+          },
+          {
+            "name": "Task",
+            "items": [
+              "Details",
+              "Comments",
+              "Activity"
+            ]
+          },
+          {
+            "name": "Settings",
+            "items": [
+              "Statuses",
+              "Permissions"
+            ]
+          }
+        ]
+      },
+      "stats": [
+        {
+          "value": 36,
+          "label": "Screens designed",
+          "note": "Sample figure for this concept.",
+          "sample": true
+        },
+        {
+          "value": 3,
+          "label": "Views of one task list",
+          "note": "Board, backlog and timeline.",
+          "sample": true
+        },
+        {
+          "value": 5,
+          "label": "Task statuses",
+          "note": "Sample workflow used in the design.",
+          "sample": true
+        }
+      ],
+      "charts": [
+        {
+          "type": "bar",
+          "title": "Tasks by status in the sample project",
+          "caption": "Illustrative data used in the design, not real usage.",
+          "unit": "tasks",
+          "sample": true,
+          "data": [
+            {
+              "label": "Backlog",
+              "value": 14
+            },
+            {
+              "label": "To do",
+              "value": 9
+            },
+            {
+              "label": "In progress",
+              "value": 6
+            },
+            {
+              "label": "Review",
+              "value": 3
+            },
+            {
+              "label": "Done",
+              "value": 21
+            }
+          ]
+        }
+      ],
+      "process": {
+        "title": "How I designed it",
+        "sample": true,
+        "steps": [
+          {
+            "label": "Understand",
+            "detail": "Listed what a team needs to see first: status and ownership."
+          },
+          {
+            "label": "Structure",
+            "detail": "Sketched the board, backlog and timeline as three views of one task list."
+          },
+          {
+            "label": "Design",
+            "detail": "Designed task cards, columns and timeline bars as one component set.",
+            "tool": "Figma"
+          },
+          {
+            "label": "Prototype",
+            "detail": "Prototyped moving a task across columns in Figma.",
+            "tool": "Figma"
+          }
+        ]
+      }
+    },
+    {
+      "id": "retailer-app",
+      "preview": "/assets/projects/retailer.webp",
+      "previewWidth": 430,
+      "previewHeight": 1288,
+      "previewMode": "mobile",
+      "name": "Retailer App",
+      "category": "Retail",
+      "description": "A retailer dashboard for scheme points, rewards and product discovery.",
+      "fileKey": "GD3I8lswXyxB66nfNm24Ft",
+      "nodeId": "1:5",
+      "details": {
+        "role": "UI/UX designer",
+        "platform": "Mobile app",
+        "deliverables": "Flows, UI & prototype",
+        "tools": [
+          "Figma"
+        ]
+      },
+      "story": {
+        "sample": true,
+        "challenge": "Retailers need a simple way to understand scheme points and rewards while exploring available products.",
+        "goal": "Make rewards progress visible and help retailers find their next useful action.",
+        "decisions": [
+          "Lead with scheme progress and redeemable points.",
+          "Give reward claims a distinct action.",
+          "Use image-led product cards with point costs visible."
+        ],
+        "outcome": "A proposed retail dashboard that brings rewards, product discovery and account activity together."
+      },
+      "flow": {
+        "title": "From points to rewards",
+        "steps": [
+          {
+            "label": "Check",
+            "detail": "Scheme progress and points."
+          },
+          {
+            "label": "Browse",
+            "detail": "Image-led products with point costs."
+          },
+          {
+            "label": "Claim",
+            "detail": "A distinct action for rewards."
+          },
+          {
+            "label": "Track",
+            "detail": "Account activity and history."
+          }
+        ]
+      },
+      "accent": "#e07a2e",
+      "illustration": "/assets/projects/retailer-app/clay-storefront.webp",
+      "features": [
+        {
+          "title": "Progress up front",
+          "body": "Scheme progress and redeemable points lead the home screen.",
+          "icon": "trophy"
+        },
+        {
+          "title": "A clear claim action",
+          "body": "Claiming a reward has its own distinct button and confirmation.",
+          "icon": "gift"
+        },
+        {
+          "title": "Products with point costs",
+          "body": "Image-led cards show each product’s point cost at a glance.",
+          "icon": "shopping-bag"
+        },
+        {
+          "title": "Activity you can trust",
+          "body": "Earned and spent points appear in one running history.",
+          "icon": "history"
+        }
+      ],
+      "architecture": {
+        "title": "How the screens connect",
+        "layers": [
+          {
+            "name": "Home",
+            "items": [
+              "Scheme progress",
+              "Points balance"
+            ]
+          },
+          {
+            "name": "Rewards",
+            "items": [
+              "Catalogue",
+              "Claim flow"
+            ]
+          },
+          {
+            "name": "Products",
+            "items": [
+              "Browse",
+              "Product detail"
+            ]
+          },
+          {
+            "name": "Account",
+            "items": [
+              "Activity",
+              "Profile"
+            ]
+          }
+        ]
+      },
+      "stats": [
+        {
+          "value": 18,
+          "label": "Screens designed",
+          "note": "Sample figure for this concept.",
+          "sample": true
+        },
+        {
+          "value": 3,
+          "label": "To claim a reward",
+          "note": "From the home screen, in the prototype.",
+          "sample": true,
+          "suffix": " taps"
+        },
+        {
+          "value": 4,
+          "label": "Main tabs",
+          "note": "Home, rewards, products and account.",
+          "sample": true
+        }
+      ],
+      "charts": [
+        {
+          "type": "bar",
+          "title": "Points earned in a sample quarter",
+          "caption": "Illustrative data used in the design, not real usage.",
+          "unit": "points",
+          "sample": true,
+          "data": [
+            {
+              "label": "Jan",
+              "value": 1240
+            },
+            {
+              "label": "Feb",
+              "value": 980
+            },
+            {
+              "label": "Mar",
+              "value": 1515
+            }
+          ]
+        }
+      ],
+      "process": {
+        "title": "How I designed it",
+        "sample": true,
+        "steps": [
+          {
+            "label": "Understand",
+            "detail": "Looked at how retailers check scheme points and claim rewards."
+          },
+          {
+            "label": "Structure",
+            "detail": "Mapped home, rewards, products and account flows."
+          },
+          {
+            "label": "Design",
+            "detail": "Designed product cards with point costs and a distinct claim button.",
+            "tool": "Figma"
+          },
+          {
+            "label": "Prototype",
+            "detail": "Prototyped the claim flow end to end in Figma.",
+            "tool": "Figma"
+          }
+        ]
+      }
+    },
+    {
+      "id": "sasto-loan",
+      "preview": "/assets/projects/loan.webp",
+      "previewWidth": 1205,
+      "previewHeight": 3600,
+      "previewMode": "desktop",
+      "name": "Sasto Loan",
+      "category": "Fintech",
+      "description": "A loan comparison website with eligibility checks and an EMI calculator.",
+      "fileKey": "fWgeg7xY2gcjdwn1y3NJRy",
+      "nodeId": "1:14",
+      "details": {
+        "role": "UI/UX designer",
+        "platform": "Web",
+        "deliverables": "Flows, UI & prototype",
+        "tools": [
+          "Figma"
+        ]
+      },
+      "story": {
+        "sample": true,
+        "challenge": "Comparing loan options can be overwhelming when eligibility, rates and monthly repayments are presented separately.",
+        "goal": "Help visitors understand their options before beginning an application.",
+        "decisions": [
+          "Introduce eligibility checks as a clear first step.",
+          "Present loan categories in a consistent comparison layout.",
+          "Make the EMI calculator easy to find and understand."
+        ],
+        "outcome": "A proposed journey from exploring loan options to understanding affordability and eligibility."
+      },
+      "flow": {
+        "title": "From browsing to applying",
+        "steps": [
+          {
+            "label": "Explore",
+            "detail": "Loan categories side by side."
+          },
+          {
+            "label": "Check",
+            "detail": "Eligibility as a clear first step."
+          },
+          {
+            "label": "Calculate",
+            "detail": "EMI calculator for affordability."
+          },
+          {
+            "label": "Apply",
+            "detail": "Start the application informed."
+          }
+        ]
+      },
+      "accent": "#138a72",
+      "illustration": "/assets/projects/sasto-loan/clay-calculator.webp",
+      "features": [
+        {
+          "title": "Eligibility first",
+          "body": "A short check comes before any application, so visitors know where they stand.",
+          "icon": "shield-check"
+        },
+        {
+          "title": "Loans side by side",
+          "body": "Every loan type follows the same layout, so comparisons are fair.",
+          "icon": "layout-grid"
+        },
+        {
+          "title": "EMI made plain",
+          "body": "The calculator shows the monthly repayment as you change amount and term.",
+          "icon": "calculator"
+        },
+        {
+          "title": "Apply informed",
+          "body": "The application starts with the options already understood.",
+          "icon": "file-text"
+        }
+      ],
+      "architecture": {
+        "title": "How the pages connect",
+        "layers": [
+          {
+            "name": "Home",
+            "items": [
+              "Loan categories",
+              "Eligibility check"
+            ]
+          },
+          {
+            "name": "Compare",
+            "items": [
+              "Rates",
+              "Terms",
+              "Lenders"
+            ]
+          },
+          {
+            "name": "Calculate",
+            "items": [
+              "EMI calculator"
+            ]
+          },
+          {
+            "name": "Apply",
+            "items": [
+              "Application",
+              "Documents"
+            ]
+          }
+        ]
+      },
+      "stats": [
+        {
+          "value": 14,
+          "label": "Pages designed",
+          "note": "Sample figure for this concept.",
+          "sample": true
+        },
+        {
+          "value": 6,
+          "label": "Loan categories",
+          "note": "Sample set used in the design.",
+          "sample": true
+        },
+        {
+          "value": 3,
+          "label": "Steps to an estimate",
+          "note": "Check, compare, calculate.",
+          "sample": true
+        }
+      ],
+      "charts": [
+        {
+          "type": "bar",
+          "title": "Monthly repayment by term (sample loan)",
+          "caption": "Illustrative: NPR 500,000 at 12% a year, rounded. Not an offer.",
+          "unit": "NPR",
+          "sample": true,
+          "data": [
+            {
+              "label": "12 mo",
+              "value": 44424
+            },
+            {
+              "label": "24 mo",
+              "value": 23537
+            },
+            {
+              "label": "36 mo",
+              "value": 16607
+            },
+            {
+              "label": "60 mo",
+              "value": 11122
+            }
+          ]
+        }
+      ],
+      "process": {
+        "title": "How I designed it",
+        "sample": true,
+        "steps": [
+          {
+            "label": "Understand",
+            "detail": "Listed the questions borrowers ask before applying."
+          },
+          {
+            "label": "Structure",
+            "detail": "Ordered the journey: eligibility, compare, calculate, apply."
+          },
+          {
+            "label": "Design",
+            "detail": "Designed one comparison layout for every loan type, and the EMI calculator.",
+            "tool": "Figma"
+          },
+          {
+            "label": "Prototype",
+            "detail": "Prototyped the eligibility check and calculator in Figma.",
+            "tool": "Figma"
+          }
+        ]
+      }
+    },
+    {
+      "id": "m3ta",
+      "preview": "/assets/projects/m3ta/walkthrough/wallet.webp",
+      "previewWidth": 860,
+      "previewHeight": 1878,
+      "previewMode": "mobile",
+      "name": "M3TA",
+      "category": "Fintech",
+      "description": "A mobile wallet design for managing crypto, exchanging it for fiat currency, and transferring funds to a bank account.",
+      "fileKey": "nu65wMiKdUi0FKDwlTZPjJ",
+      "nodeId": "1:15",
+      "previewCaption": "Design showcase · Wallet, exchange requests, and bank transfer review",
+      "walkthrough": [
+        {
+          "title": "Wallet",
+          "description": "See balances, accounts, and quick actions.",
+          "src": "/assets/projects/m3ta/walkthrough/wallet.webp",
+          "alt": "Full mobile wallet dashboard with a demo balance and quick actions.",
+          "width": 860,
+          "height": 1878
+        },
+        {
+          "title": "Assets",
+          "description": "See the balances and activity for one wallet.",
+          "src": "/assets/projects/m3ta/walkthrough/assets.webp",
+          "alt": "Full mobile assets screen with a demo wallet, token balances, and activity tab.",
+          "width": 860,
+          "height": 1878
+        },
+        {
+          "title": "Exchange request",
+          "description": "Choose the accounts and enter an amount.",
+          "src": "/assets/projects/m3ta/walkthrough/exchange.webp",
+          "alt": "Full mobile exchange request screen with source and destination account selectors.",
+          "width": 860,
+          "height": 1928
+        },
+        {
+          "title": "Bank transfer",
+          "description": "Choose a recipient and enter the transfer amount.",
+          "src": "/assets/projects/m3ta/walkthrough/transfer.webp",
+          "alt": "Full mobile bank transfer form with demo account details, recipient, amount, and reference fields.",
+          "width": 860,
+          "height": 1878
+        },
+        {
+          "title": "Review transfer",
+          "description": "Check the recipient, fees, and total before sending.",
+          "src": "/assets/projects/m3ta/walkthrough/review.webp",
+          "alt": "Full mobile transfer confirmation screen with a demo recipient and a breakdown of fees and total.",
+          "width": 860,
+          "height": 1878
+        }
+      ],
+      "details": {
+        "role": "UI/UX designer",
+        "platform": "Mobile app",
+        "deliverables": "Flows, UI & prototype",
+        "tools": [
+          "Figma"
+        ]
+      },
+      "story": {
+        "sample": true,
+        "challenge": "A crypto wallet needs to present balances and common actions without crowding the mobile screen.",
+        "goal": "Give users a clear wallet overview and quick access to common actions.",
+        "decisions": [
+          "Make the portfolio balance the main point of orientation.",
+          "Group send, receive and account details into quick links.",
+          "Give token balances a clear place in the wallet overview."
+        ],
+        "outcome": "A proposed crypto wallet interface with a clear balance overview and predictable access to common actions."
+      },
+      "flow": {
+        "title": "A wallet at a glance",
+        "steps": [
+          {
+            "label": "Balance",
+            "detail": "Portfolio total first."
+          },
+          {
+            "label": "Act",
+            "detail": "Send and receive in one tap."
+          },
+          {
+            "label": "Tokens",
+            "detail": "Each balance in its place."
+          },
+          {
+            "label": "Details",
+            "detail": "Account information when needed."
+          }
+        ]
+      },
+      "accent": "#6a62c9",
+      "illustration": "/assets/projects/m3ta/clay-wallet.webp",
+      "features": [
+        {
+          "title": "Balance first",
+          "body": "The portfolio total is the first thing on screen.",
+          "icon": "wallet"
+        },
+        {
+          "title": "Send and receive in one tap",
+          "body": "Common actions sit right under the balance.",
+          "icon": "send"
+        },
+        {
+          "title": "Every token in its place",
+          "body": "Token balances follow one consistent row layout.",
+          "icon": "coins"
+        },
+        {
+          "title": "Details when needed",
+          "body": "Account and security details stay one level down.",
+          "icon": "key-round"
+        }
+      ],
+      "architecture": {
+        "title": "How the screens connect",
+        "layers": [
+          {
+            "name": "Wallet",
+            "items": [
+              "Balance",
+              "Quick actions"
+            ]
+          },
+          {
+            "name": "Tokens",
+            "items": [
+              "Token list",
+              "Token detail"
+            ]
+          },
+          {
+            "name": "Transfer",
+            "items": [
+              "Send",
+              "Receive"
+            ]
+          },
+          {
+            "name": "Account",
+            "items": [
+              "Security",
+              "Settings"
+            ]
+          }
+        ]
+      },
+      "stats": [
+        {
+          "value": 12,
+          "label": "Screens designed",
+          "note": "Sample figure for this concept.",
+          "sample": true
+        },
+        {
+          "value": 1,
+          "label": "To send or receive",
+          "note": "From the wallet screen.",
+          "sample": true,
+          "suffix": " tap"
+        },
+        {
+          "value": 4,
+          "label": "Main sections",
+          "note": "Wallet, tokens, transfer and account.",
+          "sample": true
+        }
+      ],
+      "process": {
+        "title": "How I designed it",
+        "sample": true,
+        "steps": [
+          {
+            "label": "Understand",
+            "detail": "Listed what wallet owners check most: balance, then send or receive."
+          },
+          {
+            "label": "Structure",
+            "detail": "Mapped wallet, tokens, transfer and account."
+          },
+          {
+            "label": "Design",
+            "detail": "Designed the balance header, quick actions and token rows.",
+            "tool": "Figma"
+          },
+          {
+            "label": "Prototype",
+            "detail": "Prototyped send and receive in Figma.",
+            "tool": "Figma"
+          }
+        ]
+      }
+    },
+    {
+      "id": "love-the-padel",
+      "name": "Love The Padel",
+      "category": "Sports",
+      "description": "A responsive website design for a padel community, with places to play, upcoming events, and membership options.",
+      "fileKey": "8v8tz5hveHRdY86XyhzM6v",
+      "nodeId": "8890:844",
+      "showFigmaLink": true,
+      "preview": "/assets/projects/love-the-padel/00-love-the-padel-tile.webp",
+      "previewWidth": 1800,
+      "previewHeight": 818,
+      "previewMode": "desktop",
+      "previewCaption": "Design showcase · Desktop and mobile Figma layouts",
+      "video": {
+        "src": "/assets/projects/love-the-padel/love-the-padel-promo.mp4",
+        "webm": "/assets/projects/love-the-padel/love-the-padel-promo.webm",
+        "poster": "/assets/projects/love-the-padel/love-the-padel-promo-poster.webp"
+      },
+      "gallery": [
+        {
+          "src": "/assets/projects/love-the-padel/desktop-homepage.webp",
+          "alt": "Desktop homepage with the Play. Compete. Belong. headline above a blue padel court.",
+          "caption": "Desktop homepage",
+          "width": 1440,
+          "height": 976
+        },
+        {
+          "src": "/assets/projects/love-the-padel/mobile-homepage.webp",
+          "alt": "Mobile homepage with a compact navigation bar and the padel court hero.",
+          "caption": "Mobile homepage",
+          "width": 430,
+          "height": 930
+        }
+      ],
+      "details": {
+        "role": "UI/UX designer",
+        "platform": "Web",
+        "deliverables": "Flows, UI & prototype",
+        "tools": [
+          "Figma"
+        ]
+      },
+      "flow": {
+        "title": "From visitor to member",
+        "steps": [
+          {
+            "label": "Discover",
+            "detail": "Play. Compete. Belong."
+          },
+          {
+            "label": "Find",
+            "detail": "Places to play nearby."
+          },
+          {
+            "label": "Join",
+            "detail": "Upcoming events and leagues."
+          },
+          {
+            "label": "Belong",
+            "detail": "Membership options."
+          }
+        ]
+      },
+      "accent": "#3d7be0",
+      "illustration": "/assets/projects/love-the-padel/clay-racket.webp",
+      "story": {
+        "sample": false,
+        "challenge": "New players need to find a court, see what’s happening nearby and understand how to join the community.",
+        "goal": "Give visitors a clear route to courts, events and membership on desktop and mobile.",
+        "decisions": [
+          "Lead with the court imagery and the Play. Compete. Belong. headline.",
+          "Give places to play, events and membership their own sections."
+        ],
+        "outcome": "A responsive website design that brings places to play, events and membership together."
+      },
+      "features": [
+        {
+          "title": "Places to play",
+          "body": "Courts nearby, with what each offers.",
+          "icon": "map-pin"
+        },
+        {
+          "title": "Events and leagues",
+          "body": "Upcoming tournaments and social games in one list.",
+          "icon": "calendar"
+        },
+        {
+          "title": "A community feel",
+          "body": "Photos and copy built around playing together.",
+          "icon": "users"
+        },
+        {
+          "title": "Membership made simple",
+          "body": "Options laid out side by side, with what each includes.",
+          "icon": "ticket"
+        }
+      ],
+      "architecture": {
+        "title": "How the pages connect",
+        "layers": [
+          {
+            "name": "Home",
+            "items": [
+              "Play. Compete. Belong.",
+              "Highlights"
+            ]
+          },
+          {
+            "name": "Play",
+            "items": [
+              "Courts",
+              "Booking"
+            ]
+          },
+          {
+            "name": "Events",
+            "items": [
+              "Tournaments",
+              "Leagues"
+            ]
+          },
+          {
+            "name": "Join",
+            "items": [
+              "Membership options"
+            ]
+          }
+        ]
+      },
+      "stats": [
+        {
+          "value": 2,
+          "label": "Breakpoints designed",
+          "note": "Desktop and mobile layouts.",
+          "sample": true
+        },
+        {
+          "value": 5,
+          "label": "Page sections",
+          "note": "Hero, places, events, community and membership.",
+          "sample": true
+        }
+      ],
+      "process": {
+        "title": "How I designed it",
+        "sample": true,
+        "steps": [
+          {
+            "label": "Understand",
+            "detail": "Gathered what visitors look for: where to play, what is on, how to join."
+          },
+          {
+            "label": "Structure",
+            "detail": "Planned the homepage sections and the mobile order."
+          },
+          {
+            "label": "Design",
+            "detail": "Designed desktop and mobile layouts with the court as the hero.",
+            "tool": "Figma"
+          },
+          {
+            "label": "Prototype",
+            "detail": "Built the responsive design and an animated intro in Figma.",
+            "tool": "Figma"
+          }
+        ]
+      }
+    }
+  ]
+}

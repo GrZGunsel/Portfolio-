@@ -1,4 +1,4 @@
-import { portfolioProjects, sampleCaseStudies, type PortfolioProject } from '@/data/projects'
+import { featuredProjectIds, portfolioProjects, sampleCaseStudies, type PortfolioProject } from '@/data/projects'
 import { contact, education, person, teaching, timeline } from '@/data/site'
 
 export type ResponseStyle = 'concise' | 'detailed'
@@ -28,17 +28,20 @@ export type PortfolioReply = {
 const PROJECT_MATCHERS: { id: string; terms: string[] }[] = [
   { id: 'harmonia', terms: ['harmonia', '432', 'music app', 'audio', 'playlist'] },
   { id: 'layacut', terms: ['layacut', 'video editor', 'montage', 'timeline', 'tauri'] },
+  { id: 'love-the-padel', terms: ['love the padel', 'padel'] },
   { id: 'gym-app', terms: ['gym', 'fitness', 'workout', 'training'] },
   { id: 'task-management', terms: ['task management', 'backlog', 'task board', 'productivity'] },
   { id: 'retailer-app', terms: ['retailer', 'scheme', 'rewards', 'retail'] },
   { id: 'sasto-loan', terms: ['sasto', 'loan', 'emi', 'eligibility'] },
-  { id: 'lumbini', terms: ['lumbini', 'government', 'monitoring', 'province'] },
   { id: 'm3ta', terms: ['m3ta', 'm3tacard', 'm3ta card', 'wallet', 'crypto', 'cryptocurrency'] },
 ]
 
 function projectReply(project: PortfolioProject, style: ResponseStyle): PortfolioReply {
   const story = sampleCaseStudies[project.id]
   const kind = project.platform ?? (project.previewMode === 'mobile' ? 'Mobile app' : 'Web design')
+  const projectAction: ChatAction = featuredProjectIds.includes(project.id)
+    ? { label: `Jump to ${project.name}`, href: `#work-${project.id}`, kind: 'section' }
+    : { label: `Find ${project.name} in the archive`, href: `/projects/#work-${project.id}`, kind: 'page' }
 
   if (style === 'concise') {
     return {
@@ -46,8 +49,8 @@ function projectReply(project: PortfolioProject, style: ResponseStyle): Portfoli
       text: `${project.name} is a ${kind.toLowerCase()} project under ${project.category}. ${project.description}`,
       bullets: story ? [story.decisions[0], story.decisions[1]] : undefined,
       actions: [
-        { label: `Jump to ${project.name}`, href: `#work-${project.id}`, kind: 'section' },
-        { label: 'Browse all 8 projects', href: '/projects/', kind: 'page' },
+        projectAction,
+        { label: `Browse all ${portfolioProjects.length} projects`, href: '/projects/', kind: 'page' },
       ],
       followUps: [
         'What else have you shipped?',
@@ -58,7 +61,7 @@ function projectReply(project: PortfolioProject, style: ResponseStyle): Portfoli
 
   return {
     thinkingLabel: `Opening ${project.name} notes…`,
-    text: `${project.name} (${project.category} · ${kind}) — ${project.description} Just to keep things honest: since most client work stays under NDA, the breakdown on the site uses sample framing while the visual studies speak for the screens.`,
+    text: `${project.name} (${project.category} · ${kind}) — ${project.description}${story ? ' The project writeup uses sample framing.' : ''}`,
     items: story
       ? [
           { title: 'The challenge', body: story.challenge },
@@ -68,7 +71,7 @@ function projectReply(project: PortfolioProject, style: ResponseStyle): Portfoli
         ]
       : undefined,
     actions: [
-      { label: `Open ${project.name} section`, href: `#work-${project.id}`, kind: 'section' },
+      projectAction,
       { label: 'View all projects', href: '/projects/', kind: 'page' },
     ],
     followUps: [
@@ -333,8 +336,8 @@ export function generatePortfolioReply(rawQuery: string, style: ResponseStyle): 
       thinkingLabel: 'Pulling up selected projects…',
       text:
         style === 'concise'
-          ? `Out of ${person.projects} I’ve worked on, I picked 8 to highlight here — 2 real desktop apps I built (Harmonia Desktop and LayaCut) and 6 mobile and web product designs.`
-          : `Eight featured builds sit in Selected Work and on the /projects/ page. Harmonia Desktop and LayaCut use real captures from the apps themselves; the other six show real Figma product design with honest sample writeups because client work is under NDA.`,
+          ? `Selected work highlights ${featuredProjectIds.length} projects, including the desktop apps Harmonia and LayaCut and the Love The Padel website design.`
+          : `The archive includes ${portfolioProjects.length} projects across desktop, mobile, and web. Harmonia Desktop and LayaCut include app captures, and Love The Padel includes an animated intro and a link to the Figma design.`,
       items:
         style === 'detailed'
           ? portfolioProjects.map(p => ({
@@ -353,7 +356,7 @@ export function generatePortfolioReply(rawQuery: string, style: ResponseStyle): 
               },
               {
                 title: 'Web platforms',
-                body: 'Task Management System, Sasto Loan, and Lumbini monitoring dashboard.',
+                body: 'Task Management System, Sasto Loan, and Love The Padel.',
               },
             ],
       actions: [
@@ -385,7 +388,7 @@ export function generatePortfolioReply(rawQuery: string, style: ResponseStyle): 
 
   return {
     thinkingLabel: 'Checking my notes…',
-    text: `I didn’t put an answer for that exact question in here yet — and I’d rather be straight with you than make anything up. I can walk you through my 8 featured projects, my 2021–2025 timeline, my stack, or you can email me directly at ${contact.email}.`,
+    text: `I didn’t put an answer for that exact question in here yet — and I’d rather be straight with you than make anything up. I can walk you through my featured projects, my 2020–2025 timeline, my stack, or you can email me directly at ${contact.email}.`,
     items: [
       { title: 'Role & home base', body: `${person.role} & Lecturer · ${person.location}` },
       { title: 'Experience', body: `${person.years} (Code Himalaya, M3TACARD, PCPS & Techspire College)` },
