@@ -1,13 +1,13 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { AnimatePresence, animate, motion, useInView, useMotionValueEvent, useReducedMotion, useScroll, useSpring, useTransform, type MotionValue } from 'framer-motion'
-import { Apple, ArrowDown, ArrowLeft, ArrowRight, ArrowUpRight, AudioWaveform, Calculator, Calendar, ChartColumn, Coins, Columns3, Crosshair, Dumbbell, FileText, Gift, HardDrive, History, Kanban, KeyRound, Layers, LayoutGrid, MapPin, MicVocal, Music, RotateCcw, ScanText, Send, ShieldCheck, ShoppingBag, Ticket, TrendingUp, Trophy, UserCheck, Users, Wallet, type LucideIcon } from 'lucide-react'
+import { Apple, ArrowDown, ArrowLeft, ArrowRight, ArrowUpRight, AudioWaveform, BookOpen, Calculator, Calendar, ChartColumn, Coins, Columns3, Crosshair, Dumbbell, FileText, Gift, HardDrive, History, Kanban, KeyRound, Layers, LayoutGrid, MapPin, MessageCircle, MicVocal, Music, RotateCcw, ScanText, Send, ShieldCheck, ShoppingBag, Ticket, TrendingUp, Trophy, UserCheck, Users, Wallet, type LucideIcon } from 'lucide-react'
 import { findProject, portfolioProjects, projectDetailUrl, projectFigmaUrl, type PortfolioProject, type ProjectChart } from '@/data/projects'
 import ProjectPresentation from './ProjectWalkthrough'
 import AnimatedTitle from './AnimatedTitle'
+import { EASE_OUT as ease } from '@/lib/motion'
 
 const ProjectChartGraphic = lazy(() => import('./ProjectChartGraphic'))
 
-const ease = [0.23, 1, 0.32, 1] as const
 const arrive = [0.16, 1, 0.3, 1] as const
 
 /** One entrance for items in a list: rise 16px and sharpen into place, in order, once. Reduced motion: fade only. */
@@ -28,6 +28,7 @@ const ICONS: Record<string, LucideIcon> = {
   trophy: Trophy, gift: Gift, 'shopping-bag': ShoppingBag, history: History,
   'shield-check': ShieldCheck, 'layout-grid': LayoutGrid, calculator: Calculator, 'file-text': FileText,
   wallet: Wallet, send: Send, coins: Coins, 'key-round': KeyRound, 'map-pin': MapPin, ticket: Ticket,
+  'book-open': BookOpen, 'message-circle': MessageCircle,
 }
 
 /** Built and running, rather than a design in Figma. */
@@ -48,11 +49,12 @@ export function projectIdFromLocation(): string | null {
  */
 export default function ProjectDetail({ id }: { id: string | null }) {
   const project = findProject(id)
+  const accent = project?.accent ?? 'var(--brand)'
   useEffect(() => {
     if (project) document.title = `${project.name} | Kshitiz Moktan Tamang`
   }, [project])
   return (
-    <div data-case style={{ '--accent': project?.accent ?? 'var(--brand)' } as React.CSSProperties}>
+    <div data-case style={{ '--accent': project?.darkAccent ? `light-dark(${accent}, ${project.darkAccent})` : accent } as React.CSSProperties}>
       <BackButton />
       {project ? <Detail key={project.id} project={project} /> : <NotFound />}
     </div>
@@ -99,7 +101,7 @@ function Detail({ project }: { project: PortfolioProject }) {
     <main id="case" className="overflow-x-clip bg-canvas text-ink">
       <ReadingProgress />
       {project.walkthrough?.length
-        ? <ProjectPresentation name={project.name} screens={project.walkthrough} preview={project.preview} />
+        ? <ProjectPresentation name={project.name} screens={project.walkthrough} preview={project.preview} category={project.category} description={project.description} />
         : project.video ? <PromoStage project={project} /> : <WorkStage project={project} />}
 
       {/* Title and facts */}
@@ -148,7 +150,7 @@ function Detail({ project }: { project: PortfolioProject }) {
       {/* Numbers and charts */}
       {hasNumbers && (
         <section aria-labelledby="numbers-title" className="wrap pb-28 sm:pb-36">
-          <h2 id="numbers-title" className="text-[clamp(1.75rem,3vw,2.5rem)] leading-[1.1] font-bold tracking-[-0.03em]">{shipped ? 'What the numbers say' : 'The design in numbers'}</h2>
+          <SectionTitle id="numbers-title">{shipped ? 'What the numbers say' : 'The design in numbers'}</SectionTitle>
           {project.stats?.some(stat => stat.sample) && <p className="mt-3 text-[15px] text-ink-2">Sample figures for this design concept, not measured results.</p>}
           {project.stats && <Figures stats={project.stats} />}
           {project.charts && <Charts charts={project.charts} />}
@@ -160,7 +162,7 @@ function Detail({ project }: { project: PortfolioProject }) {
         <section aria-labelledby="flow-title" className="wrap pb-28 sm:pb-36">
           <div className="flex items-end justify-between gap-6">
             <div>
-              <h2 id="flow-title" className="text-[clamp(1.75rem,3vw,2.5rem)] leading-[1.1] font-bold tracking-[-0.03em]">{project.flow.title}</h2>
+              <SectionTitle id="flow-title">{project.flow.title}</SectionTitle>
               {story?.sample && <p className="mt-3 text-[15px] text-ink-2">The proposed flow for this design.</p>}
             </div>
           </div>
@@ -171,7 +173,7 @@ function Detail({ project }: { project: PortfolioProject }) {
       {/* What it does */}
       {project.features && project.features.length > 0 && (
         <section aria-labelledby="features-title" className="wrap pb-28 sm:pb-36">
-          <h2 id="features-title" className="text-[clamp(1.75rem,3vw,2.5rem)] leading-[1.1] font-bold tracking-[-0.03em]">What it does</h2>
+          <SectionTitle id="features-title">What it does</SectionTitle>
           <ul className="mt-10 grid border-t border-hairline md:grid-cols-2 md:gap-x-16">
             {project.features.map((feature, i) => {
               const Icon = (feature.icon && ICONS[feature.icon]) || Layers
@@ -194,7 +196,7 @@ function Detail({ project }: { project: PortfolioProject }) {
         <section aria-labelledby="arch-title" className="wrap pb-28 sm:pb-36">
           <div className="flex items-end justify-between gap-6">
             <div>
-              <h2 id="arch-title" className="text-[clamp(1.75rem,3vw,2.5rem)] leading-[1.1] font-bold tracking-[-0.03em]">{project.architecture.title}</h2>
+              <SectionTitle id="arch-title">{project.architecture.title}</SectionTitle>
               <p className="mt-3 text-[15px] text-ink-2">From what you see down to where the work happens.</p>
             </div>
           </div>
@@ -205,16 +207,17 @@ function Detail({ project }: { project: PortfolioProject }) {
       {/* How it was built or designed */}
       {project.process && (
         <section aria-labelledby="process-title" className="wrap pb-28 sm:pb-36">
-          <h2 id="process-title" className="text-[clamp(1.75rem,3vw,2.5rem)] leading-[1.1] font-bold tracking-[-0.03em]">{project.process.title}</h2>
+          <SectionTitle id="process-title">{project.process.title}</SectionTitle>
           {project.process.sample && <p className="mt-3 text-[15px] text-ink-2">A sample process for this design concept.</p>}
           <ProcessSteps steps={project.process.steps} />
+          {project.process.screens?.length ? <ProcessScreens screens={project.process.screens} /> : null}
         </section>
       )}
 
       {/* Decisions */}
       {story && (
         <section aria-labelledby="decisions-title" className="wrap pb-28 sm:pb-36">
-          <h2 id="decisions-title" className="text-[clamp(1.75rem,3vw,2.5rem)] leading-[1.1] font-bold tracking-[-0.03em]">Decisions that shaped it</h2>
+          <SectionTitle id="decisions-title">Decisions that shaped it</SectionTitle>
           <ul className="mt-10 border-t border-hairline">
             {story.decisions.map((decision, i) => (
               <motion.li {...rise(still, i)} key={decision} className="border-b border-hairline py-7 text-[clamp(1.15rem,1.9vw,1.55rem)] leading-[1.4] font-medium tracking-[-0.015em] text-balance">{decision}</motion.li>
@@ -245,7 +248,7 @@ function Detail({ project }: { project: PortfolioProject }) {
       {/* Screens */}
       {project.gallery && project.gallery.length > 0 && (
         <section id="screens" aria-labelledby="screens-title" className="wrap scroll-mt-24 py-28 sm:py-36">
-          <h2 id="screens-title" className="text-[clamp(1.75rem,3vw,2.5rem)] leading-[1.1] font-bold tracking-[-0.03em]">The screens</h2>
+          <SectionTitle id="screens-title">The screens</SectionTitle>
           <Screens shots={project.gallery} />
         </section>
       )}
@@ -390,19 +393,24 @@ function Spec({ label, children, i = 0 }: { label: string; children: React.React
   )
 }
 
-/** Projects without a promo open on their main screen, large, on a quiet well. */
+/** Projects without a promo open on their project preview. */
 function WorkStage({ project }: { project: PortfolioProject }) {
   const mobile = project.previewMode === 'mobile'
+  const previewAlt = project.previewAlt ?? `${project.name} main screen`
   return (
-    <section aria-label={`${project.name} main screen`} className="bg-studio pt-24 pb-16 sm:pt-28 sm:pb-20">
+    <section
+      aria-label={`${project.name} preview`}
+      className="bg-studio pt-24 pb-16 sm:pt-28 sm:pb-20"
+      style={project.previewTint ? { backgroundColor: `var(--pastel-${project.previewTint})` } : undefined}
+    >
       <div className="wrap">
         {mobile ? (
           <div className="mx-auto w-full max-w-[300px] overflow-hidden rounded-[44px] bg-[#1c1c1e] p-[8px] shadow-[0_40px_80px_-30px_rgb(0_0_0/0.45)]">
-            <img src={project.preview} width={project.previewWidth} height={project.previewHeight} alt={`${project.name} main screen`} className="aspect-[430/932] w-full rounded-[36px] object-cover object-top" />
+            <img src={project.preview} width={project.previewWidth} height={project.previewHeight} alt={previewAlt} className="aspect-[430/932] w-full rounded-[36px] object-cover object-top" />
           </div>
         ) : (
           <div className="mx-auto max-w-[1180px] overflow-hidden rounded-2xl bg-white shadow-[0_40px_80px_-30px_rgb(0_0_0/0.4)] ring-1 ring-black/[0.06]">
-            <img src={project.preview} width={project.previewWidth} height={project.previewHeight} alt={`${project.name} main screen`} className="max-h-[78vh] w-full object-cover object-top" />
+            <img src={project.preview} width={project.previewWidth} height={project.previewHeight} alt={previewAlt} className="max-h-[78vh] w-full object-cover object-top" />
           </div>
         )}
       </div>
@@ -521,6 +529,11 @@ function FlowTrack({ steps }: { steps: { label: string; detail: string }[] }) {
   )
 }
 
+/** The heading every case-study section opens with. */
+function SectionTitle({ id, children }: { id: string; children: React.ReactNode }) {
+  return <h2 id={id} className="text-[clamp(1.75rem,3vw,2.5rem)] leading-[1.1] font-bold tracking-[-0.03em]">{children}</h2>
+}
+
 /** The process in order: a numbered list, each step with what was done and the tool it was done in. */
 function ProcessSteps({ steps }: { steps: { label: string; detail: string; tool?: string }[] }) {
   const still = useReducedMotion() ?? false
@@ -535,6 +548,38 @@ function ProcessSteps({ steps }: { steps: { label: string; detail: string; tool?
         </motion.li>
       ))}
     </ol>
+  )
+}
+
+/** Full-length screens can be scrolled within their cards. */
+function ProcessScreens({ screens }: { screens: NonNullable<NonNullable<PortfolioProject['process']>['screens']> }) {
+  const still = useReducedMotion() ?? false
+  return (
+    <ul aria-label="Screens from the design" className="-mx-5 mt-12 flex snap-x snap-mandatory gap-5 overflow-x-auto px-5 pb-4 sm:mx-0 sm:px-0 lg:grid lg:grid-cols-4 lg:overflow-visible lg:pb-0">
+      {screens.map((screen, i) => (
+        <motion.li {...rise(still, i)} key={screen.src} className="w-[min(68vw,260px)] shrink-0 snap-start lg:w-auto">
+          <figure>
+            <div
+              role="region"
+              aria-label={screen.caption}
+              tabIndex={0}
+              className="h-[460px] overflow-y-auto rounded-[28px] bg-studio ring-1 ring-hairline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-(--accent) sm:h-[520px]"
+            >
+              <img
+                src={screen.src}
+                alt={screen.alt}
+                width={screen.width}
+                height={screen.height}
+                loading="lazy"
+                decoding="async"
+                className="h-auto w-full"
+              />
+            </div>
+            <figcaption className="mt-3 text-[15px] font-medium">{screen.caption}</figcaption>
+          </figure>
+        </motion.li>
+      ))}
+    </ul>
   )
 }
 

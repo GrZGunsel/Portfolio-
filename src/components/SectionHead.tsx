@@ -1,7 +1,7 @@
 import { motion, useReducedMotion } from 'framer-motion'
 import AnimatedTitle from './AnimatedTitle'
+import { EASE_OUT as ease } from '@/lib/motion'
 
-const ease = [0.23, 1, 0.32, 1] as const
 
 /**
  * Shared display heading: staggered word reveal followed by a quiet lead line.

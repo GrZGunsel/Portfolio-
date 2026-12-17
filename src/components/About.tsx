@@ -28,8 +28,8 @@ import { postcards } from '@/data/about-media'
 import { person, teaching } from '@/data/site'
 import { useMedia } from '@/lib/useMedia'
 import SectionHead from './SectionHead'
+import { EASE_OUT } from '@/lib/motion'
 
-const EASE_OUT = [0.23, 1, 0.32, 1] as const
 
 type ScrollFrom = {
   x?: number

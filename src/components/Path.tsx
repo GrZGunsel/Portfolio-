@@ -21,6 +21,7 @@ import SectionHead from './SectionHead'
 import { education, timeline } from '@/data/site'
 import { useScrub } from '@/lib/useScrub'
 import { useMedia } from '@/lib/useMedia'
+import { EASE_OUT } from '@/lib/motion'
 
 type ChapterDetail = { title: string; detail: string }
 const careerMeta = (ids: readonly string[]): ChapterDetail[] => ids.map(id => {
@@ -28,7 +29,6 @@ const careerMeta = (ids: readonly string[]): ChapterDetail[] => ids.map(id => {
   return { title: `${role.org} · ${role.role}`, detail: [role.dates, role.employment].filter(Boolean).join(' · ') }
 })
 
-const EASE_OUT = [0.23, 1, 0.32, 1] as const
 
 type StorySegment =
   | { type: 'text'; text: string }

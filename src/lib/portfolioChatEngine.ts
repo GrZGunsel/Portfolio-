@@ -1,4 +1,4 @@
-import { featuredProjectIds, portfolioProjects, sampleCaseStudies, type PortfolioProject } from '@/data/projects'
+import { featuredProjectIds, findProject, portfolioProjects, projectDetailUrl, type PortfolioProject } from '@/data/projects'
 import { contact, education, person, teaching, timeline } from '@/data/site'
 
 export type ResponseStyle = 'concise' | 'detailed'
@@ -40,6 +40,8 @@ const selectedProjectGroups: ChatProjectGroup[] = PROJECT_PLATFORMS.map(({ kind,
 
 export type PortfolioReply = {
   thinkingLabel?: string
+  projectId?: string
+  responseStyle?: ResponseStyle
   text: string
   bullets?: string[]
   items?: ChatItem[]
@@ -57,51 +59,65 @@ const PROJECT_MATCHERS: { id: string; terms: string[] }[] = [
   { id: 'task-management', terms: ['task management', 'backlog', 'task board', 'productivity'] },
   { id: 'retailer-app', terms: ['retailer', 'scheme', 'rewards', 'retail'] },
   { id: 'sasto-loan', terms: ['sasto', 'loan', 'emi', 'eligibility'] },
+  { id: 'education-portal', terms: ['education portal', 'campus app', 'college app', 'student app', 'student portal', 'digital campus'] },
+  { id: 'mobile-banking', terms: ['mobile banking', 'banking app', 'wallet top-up', 'load wallet', 'khalti'] },
   { id: 'm3ta', terms: ['m3ta', 'm3tacard', 'm3ta card', 'wallet', 'crypto', 'cryptocurrency'] },
 ]
 
-function projectReply(project: PortfolioProject, style: ResponseStyle): PortfolioReply {
-  const story = sampleCaseStudies[project.id]
-  const kind = project.platform ?? (project.previewMode === 'mobile' ? 'Mobile app' : 'Web design')
-  const projectAction: ChatAction = featuredProjectIds.includes(project.id)
-    ? { label: `Jump to ${project.name}`, href: `#work-${project.id}`, kind: 'section' }
-    : { label: `Find ${project.name} in the archive`, href: `/projects/#work-${project.id}`, kind: 'page' }
+const PROJECT_TOPICS = {
+  build: /\b(?:built|build|stack|tools?|architecture|technolog\w*|implementation)\b/,
+  design: /\b(?:design decisions?|tradeoffs?|trade-offs?|challenge|design goal|outcome)\b/,
+  workflow: /\b(?:workflow|steps|walk me through|how (?:does|do) .+ work)\b/,
+  features: /\b(?:features?|capabilities|what (?:does|can) .+ (?:do|support))\b/,
+}
 
-  if (style === 'concise') {
-    return {
-      thinkingLabel: `Pulling up ${project.name}…`,
-      text: `${project.name} is a ${kind.toLowerCase()} project under ${project.category}. ${project.description}`,
-      bullets: story ? [story.decisions[0], story.decisions[1]] : undefined,
-      actions: [
-        projectAction,
-        { label: `Browse all ${portfolioProjects.length} projects`, href: '/projects/', kind: 'page' },
-      ],
-      followUps: [
-        'What else have you shipped?',
-        'What tools and code do you work with?',
-      ],
-    }
+type ProjectTopic = keyof typeof PROJECT_TOPICS
+
+function projectReply(project: PortfolioProject, style: ResponseStyle, topic?: ProjectTopic): PortfolioReply {
+  const { details, features, flow, story, architecture } = project
+  const role = { title: 'Role and tools', meta: details.platform, body: `${details.role}. Tools include ${details.tools.join(', ')}.` }
+  const featureItems = features?.map(({ title, body }) => ({ title, body })) ?? []
+  const flowItems = flow?.steps.map(({ label, detail }) => ({ title: label, body: detail })) ?? []
+  const designItems = story ? [
+    { title: 'The challenge', body: story.challenge },
+    { title: 'The goal', body: story.goal },
+    { title: 'Design decisions', body: story.decisions.join(' ') },
+    { title: 'Outcome', body: story.outcome },
+  ] : []
+  const focusedItems = {
+    build: [role, ...(architecture?.layers.map(({ name, items }) => ({ title: name, body: items.join(' · ') })) ?? [])],
+    design: designItems,
+    workflow: flowItems,
+    features: featureItems,
   }
+  const overview = [
+    ...designItems.slice(0, 1),
+    ...featureItems.slice(0, 4),
+    ...(flow ? [{ title: flow.title, body: flow.steps.map(step => step.detail).join(' ') }] : []),
+    role,
+  ]
+  const items = topic && focusedItems[topic].length ? focusedItems[topic] : overview
+  const followUps = [
+    { topic: 'features', prompt: `What features does ${project.name} have?`, available: featureItems.length > 0 },
+    { topic: 'workflow', prompt: `Walk me through the ${project.name} workflow.`, available: flowItems.length > 0 },
+    { topic: 'build', prompt: `What tools did you use for ${project.name}?`, available: true },
+    { topic: 'design', prompt: `What shaped the design decisions for ${project.name}?`, available: designItems.length > 0 },
+  ].filter(item => item.available && item.topic !== topic).slice(0, 3).map(item => item.prompt)
 
   return {
+    projectId: project.id,
+    responseStyle: style,
     thinkingLabel: `Opening ${project.name} notes…`,
-    text: `${project.name} (${project.category} · ${kind}) — ${project.description}${story ? ' The project writeup uses sample framing.' : ''}`,
-    items: story
-      ? [
-          { title: 'The challenge', body: story.challenge },
-          { title: 'The goal', body: story.goal },
-          { title: 'Key decisions', body: story.decisions.join(' ') },
-          { title: 'Summary', body: story.outcome },
-        ]
+    text: `${project.name} — ${project.description}${style === 'detailed' && story?.sample && (!topic || topic === 'design') ? ' The case study includes an illustrative design narrative.' : ''}`,
+    items: style === 'detailed' ? items : undefined,
+    bullets: style === 'concise'
+      ? (topic ? items : featureItems.length ? featureItems : designItems).slice(0, 2).map(item => item.body)
       : undefined,
     actions: [
-      projectAction,
+      { label: `Read the ${project.name} case study`, href: projectDetailUrl(project), kind: 'page' },
       { label: 'View all projects', href: '/projects/', kind: 'page' },
     ],
-    followUps: [
-      'What else have you designed and built?',
-      'Walk me through your experience and teaching.',
-    ],
+    followUps,
   }
 }
 
@@ -109,14 +125,25 @@ function includesAny(text: string, terms: string[]) {
   return terms.some(term => text.includes(term))
 }
 
-export function generatePortfolioReply(rawQuery: string, style: ResponseStyle): PortfolioReply {
+export function generatePortfolioReply(
+  rawQuery: string,
+  style: ResponseStyle,
+  options: { projectId?: string; forceStyle?: boolean } = {},
+): PortfolioReply {
   const q = rawQuery.trim().toLowerCase()
+  const topic = (Object.keys(PROJECT_TOPICS) as ProjectTopic[]).find(key => PROJECT_TOPICS[key].test(q))
+  const asksForDetail = /\b(?:more about|more details?|more information|in detail|in depth|elaborate|explain|describe|tell me more|walk me through)\b/.test(q)
+  const projectName = portfolioProjects.find(project => q.includes(project.name.toLowerCase()))
+  const alias = PROJECT_MATCHERS.find(({ terms }) => includesAny(q, terms))
+  const continuesProject = /^(?:tell me more|more details?|elaborate)[.!?]*$/.test(q)
+    || ((topic || asksForDetail) && /\b(?:it|its|this project|that project|the app)\b/.test(q))
+  const project = projectName
+    ?? findProject(alias?.id)
+    ?? (continuesProject ? findProject(options.projectId) : undefined)
 
-  for (const { id, terms } of PROJECT_MATCHERS) {
-    if (includesAny(q, terms)) {
-      const match = portfolioProjects.find(p => p.id === id)
-      if (match) return projectReply(match, style)
-    }
+  if (project) {
+    const projectStyle = !options.forceStyle && (asksForDetail || topic) ? 'detailed' : style
+    return projectReply(project, projectStyle, topic)
   }
 
   if (

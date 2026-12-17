@@ -1,6 +1,6 @@
 import { motion, useReducedMotion } from 'framer-motion'
+import { EASE_OUT as ease } from '@/lib/motion'
 
-const ease = [0.23, 1, 0.32, 1] as const
 
 /** A shared word reveal. Observe the heading box, rather than its clipped words. */
 export default function AnimatedTitle({ title, id, className, as = 'h2' }: {

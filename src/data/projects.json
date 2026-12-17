@@ -1,7 +1,7 @@
 {
   "featured": [
     "harmonia",
-    "gym-app",
+    "education-portal",
     "retailer-app",
     "layacut",
     "task-management",
@@ -1716,6 +1716,342 @@
             "label": "Prototype",
             "detail": "Built the responsive design and an animated intro in Figma.",
             "tool": "Figma"
+          }
+        ]
+      }
+    },
+    {
+      "id": "education-portal",
+      "preview": "/assets/projects/education-portal/walkthrough/home.webp",
+      "previewWidth": 860,
+      "previewHeight": 1864,
+      "previewMode": "mobile",
+      "name": "Education Portal",
+      "category": "Education",
+      "description": "A mobile campus app for students to follow today’s classes, keep up with assignments, borrow from the library and message classmates.",
+      "previewCaption": "Design showcase · Home, assignments, library and chat",
+      "walkthrough": [
+        {
+          "title": "Get started",
+          "description": "Sign in with a college ID to begin.",
+          "src": "/assets/projects/education-portal/walkthrough/get-started.webp",
+          "alt": "Full welcome screen with a grid of placeholder campus photos, the portal mark and a Sign In button.",
+          "width": 860,
+          "height": 1864
+        },
+        {
+          "title": "Sign in",
+          "description": "Enter an email and password.",
+          "src": "/assets/projects/education-portal/walkthrough/sign-in.webp",
+          "alt": "Full sign-in screen titled Welcome to Your Digital Campus, with email and password fields.",
+          "width": 860,
+          "height": 1864
+        },
+        {
+          "title": "Home",
+          "description": "Attendance, today’s class and the next deadline.",
+          "src": "/assets/projects/education-portal/walkthrough/home.webp",
+          "alt": "Full home screen with attendance and assignment progress, today’s schedule and deadline assignments.",
+          "width": 860,
+          "height": 1864
+        },
+        {
+          "title": "Assignments",
+          "description": "Filter by assigned, deadline or handed over.",
+          "src": "/assets/projects/education-portal/walkthrough/assignments.webp",
+          "alt": "Full assignments list with filters and cards showing assigned and due dates.",
+          "width": 860,
+          "height": 1864
+        },
+        {
+          "title": "Assignment detail",
+          "description": "The brief, requirements, rubric and submission in one place.",
+          "src": "/assets/projects/education-portal/walkthrough/assignment-detail.webp",
+          "alt": "Full assignment detail page with description, instructions, requirement table, attachments and a submission area.",
+          "width": 860,
+          "height": 3242
+        },
+        {
+          "title": "Library",
+          "description": "Search books and browse recommendations by subject.",
+          "src": "/assets/projects/education-portal/walkthrough/library.webp",
+          "alt": "Full library screen with search, a featured reading and book covers grouped by subject.",
+          "width": 860,
+          "height": 2194
+        },
+        {
+          "title": "Chats",
+          "description": "Recent messages from classmates.",
+          "src": "/assets/projects/education-portal/walkthrough/chats.webp",
+          "alt": "Full chats list with demo classmates and their latest messages.",
+          "width": 860,
+          "height": 1980
+        },
+        {
+          "title": "Conversation",
+          "description": "Share notes, photos and files in a thread.",
+          "src": "/assets/projects/education-portal/walkthrough/conversation.webp",
+          "alt": "Full chat thread between two students sharing a whiteboard photo and a PDF.",
+          "width": 860,
+          "height": 2540
+        },
+        {
+          "title": "New message",
+          "description": "Pick a classmate to start a chat.",
+          "src": "/assets/projects/education-portal/walkthrough/new-message.webp",
+          "alt": "Full new message screen with search and a list of suggested contacts.",
+          "width": 860,
+          "height": 1864
+        }
+      ],
+      "details": {
+        "role": "UI/UX designer",
+        "platform": "Mobile app",
+        "deliverables": "Flows & UI",
+        "tools": [
+          "Figma"
+        ]
+      },
+      "story": {
+        "sample": true,
+        "challenge": "Students jump between separate portals for timetables, assignments, the library and messages, so the day’s priorities are easy to miss.",
+        "goal": "Bring a student’s day into one app that shows what matters right now: the next class, the next deadline and who to ask.",
+        "decisions": [
+          "Open on today: attendance, the current class and upcoming deadlines.",
+          "Give each assignment one page with the brief, rubric, files and submission.",
+          "Keep Home, Assignments and Library in the tab bar, with chat one tap away."
+        ],
+        "outcome": "A proposed campus app where a student can see their day at a glance and act on it without switching portals."
+      },
+      "flow": {
+        "title": "A student’s day",
+        "steps": [
+          {
+            "label": "Sign in",
+            "detail": "With a college ID."
+          },
+          {
+            "label": "Check today",
+            "detail": "Class, attendance and deadlines."
+          },
+          {
+            "label": "Do the work",
+            "detail": "Brief, files and submission."
+          },
+          {
+            "label": "Ask",
+            "detail": "Message a classmate or mentor."
+          }
+        ]
+      },
+      "accent": "#0b2a7a",
+      "illustration": "/assets/projects/education-portal/clay-graduation.webp",
+      "features": [
+        {
+          "title": "Today first",
+          "body": "Attendance, the current class and its room open the home screen.",
+          "icon": "calendar"
+        },
+        {
+          "title": "Assignments in one place",
+          "body": "Each brief carries its requirements, rubric, attachments and submission.",
+          "icon": "file-text"
+        },
+        {
+          "title": "A library in your pocket",
+          "body": "Search by book, author or topic, with picks grouped by subject.",
+          "icon": "book-open"
+        },
+        {
+          "title": "Chat with classmates",
+          "body": "Share notes, photos and files without leaving the app.",
+          "icon": "message-circle"
+        }
+      ],
+      "architecture": {
+        "title": "How the screens connect",
+        "layers": [
+          {
+            "name": "Home",
+            "items": [
+              "Attendance",
+              "Today’s schedule",
+              "Events"
+            ]
+          },
+          {
+            "name": "Assignments",
+            "items": [
+              "List",
+              "Detail",
+              "Submission"
+            ]
+          },
+          {
+            "name": "Library",
+            "items": [
+              "Search",
+              "Recommendations"
+            ]
+          },
+          {
+            "name": "Chat",
+            "items": [
+              "Messages",
+              "Thread",
+              "New message"
+            ]
+          }
+        ]
+      },
+      "stats": [
+        {
+          "value": 10,
+          "label": "Screens designed",
+          "note": "The screens shown on this page."
+        },
+        {
+          "value": 4,
+          "label": "Main tabs",
+          "note": "Home, Assignments, Library and More."
+        },
+        {
+          "value": 1,
+          "label": "Page per assignment",
+          "note": "Brief to submission, without leaving it.",
+          "sample": true
+        }
+      ],
+      "process": {
+        "title": "How I designed it",
+        "sample": true,
+        "steps": [
+          {
+            "label": "Understand",
+            "detail": "Listed what students check every day: the next class, the next deadline and their attendance."
+          },
+          {
+            "label": "Structure",
+            "detail": "Grouped the app into Home, Assignments, Library and More, with chat one tap from the header."
+          },
+          {
+            "label": "Design the home",
+            "detail": "Designed the home as one scroll: alerts, attendance, today’s schedule, deadlines, events and reels.",
+            "tool": "Figma"
+          },
+          {
+            "label": "Design the details",
+            "detail": "Gave each assignment one page with its brief, rubric, attachments and submission, then designed the library and chat.",
+            "tool": "Figma"
+          }
+        ],
+        "screens": [
+          {
+            "src": "/assets/projects/education-portal/home-full.webp",
+            "alt": "The full home screen from top to bottom: results alert, attendance, today’s schedule, deadline assignments, events and reels.",
+            "caption": "Home, full scroll",
+            "width": 860,
+            "height": 3384
+          },
+          {
+            "src": "/assets/projects/education-portal/walkthrough/assignment-detail.webp",
+            "alt": "The full assignment detail page from the brief to the submission area.",
+            "caption": "Assignment detail",
+            "width": 860,
+            "height": 3242
+          },
+          {
+            "src": "/assets/projects/education-portal/walkthrough/library.webp",
+            "alt": "The full library screen with search and books grouped by subject.",
+            "caption": "Library",
+            "width": 860,
+            "height": 2194
+          },
+          {
+            "src": "/assets/projects/education-portal/walkthrough/conversation.webp",
+            "alt": "The full chat thread with shared notes and a PDF.",
+            "caption": "Conversation",
+            "width": 860,
+            "height": 2540
+          }
+        ]
+      }
+    },
+    {
+      "id": "mobile-banking",
+      "name": "Mobile Banking",
+      "category": "Fintech",
+      "description": "A mobile banking design covering account details, payments and wallet top-ups. The wallet flow shows how customers choose a provider, enter an amount and check transaction limits.",
+      "fileKey": "JwnAplerSha8dnat9lL7un",
+      "nodeId": "32:4020",
+      "showFigmaLink": true,
+      "preview": "/assets/projects/mobile-banking/cover.webp",
+      "previewAlt": "",
+      "previewWidth": 860,
+      "previewHeight": 1864,
+      "previewMode": "mobile",
+      "previewTint": "sky",
+      "details": {
+        "role": "UI/UX design",
+        "platform": "Mobile app",
+        "deliverables": "Account, payment and wallet top-up screens",
+        "tools": ["Figma"]
+      },
+      "accent": "#244483",
+      "darkAccent": "#93bcfa",
+      "illustration": "/assets/projects/mobile-banking/clay-banking.webp",
+      "story": {
+        "sample": false,
+        "challenge": "A wallet top-up brings several decisions into one task. The customer needs to know which bank account is funding it, where the money is going and how much they can send.",
+        "goal": "Make the funding account and payment destination easy to identify, then give customers a chance to check the total and transaction limits before paying.",
+        "decisions": [
+          "Show the primary account above the wallet directory and give customers control over whether the balance is visible.",
+          "Put favourite recipients near the top of the Khalti form, with manual entry available for a new number.",
+          "Offer preset amounts alongside the amount field and place the limits sheet behind the information control beside it.",
+          "Bring the recipient number, entered amount, remarks and total together on the review screen."
+        ],
+        "outcome": "The Figma design connects provider selection, recipient entry, transaction limits and payment review in one wallet top-up flow."
+      },
+      "features": [
+        {
+          "title": "Account context",
+          "body": "The wallet directory displays the primary savings account with a balance visibility control. Provider cards make options such as eSewa and Khalti easy to identify.",
+          "icon": "wallet"
+        },
+        {
+          "title": "Recipient and amount entry",
+          "body": "The Khalti form combines favourite accounts, a mobile-number field and preset NPR amounts. It also offers a QR scan action.",
+          "icon": "scan-text"
+        },
+        {
+          "title": "Transaction limits",
+          "body": "A sheet next to the amount field shows per-transaction bounds, daily transaction count, and usage against daily and monthly amount limits.",
+          "icon": "shield-check"
+        },
+        {
+          "title": "Payment history",
+          "body": "The My Payments view lists utility payments with their dates and amounts.",
+          "icon": "history"
+        }
+      ],
+      "flow": {
+        "title": "How a Khalti top-up works",
+        "steps": [
+          {
+            "label": "Choose a provider",
+            "detail": "Open Load Wallet, check the primary funding account and select Khalti from the provider directory."
+          },
+          {
+            "label": "Enter the top-up details",
+            "detail": "Choose a favourite or enter a mobile number. Type a custom amount or select a preset, then add any remarks."
+          },
+          {
+            "label": "Check limits",
+            "detail": "Open the information sheet beside the amount field to see how much can be sent and how much of each limit has been used."
+          },
+          {
+            "label": "Review",
+            "detail": "Check the destination and total on the summary screen before confirming the payment."
           }
         ]
       }

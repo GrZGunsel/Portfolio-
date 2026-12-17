@@ -5,6 +5,7 @@ import { person } from '@/data/site'
 import ClayAvatar from './ClayAvatar'
 import ContactSheet from './ContactSheet'
 import { Button } from './ui/button'
+import { EASE_OUT } from '@/lib/motion'
 
 // Thoughts that fly out of his head: work, teaching, and the life around it.
 const words = [
@@ -34,7 +35,6 @@ const flights = words.map((text, i) => {
 
 /** showAvatar: the clay avatar sits in the identity badge while the nav is hidden; on scroll it flies into the nav. */
 // Each line settles into place without an animated filter over the large heading surface.
-const EASE_OUT = [0.23, 1, 0.32, 1] as const
 const zoomFrom = { opacity: 0, scale: 1.12 }
 const zoomTo = { opacity: 1, scale: 1 }
 

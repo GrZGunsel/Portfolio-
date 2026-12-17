@@ -11,6 +11,7 @@ import { hobbyCuts } from './introTiming'
 import './intro.css'
 import ClayAvatar from './ClayAvatar'
 import IntroWorkspaces from './IntroWorkspaces'
+import { EASE_OUT } from '@/lib/motion'
 
 const IntroScene3D = lazy(() => import('./IntroScene3D'))
 
@@ -25,7 +26,6 @@ function stageTime(elapsed: number) {
   return elapsed - progress * HOBBY_HOLD_MS
 }
 
-const EASE_OUT = [0.23, 1, 0.32, 1] as const
 const PULL_BACK = [0.45, 0, 0.18, 1] as const
 
 // GPU-only lens transition (transform + opacity, never filter: blur).

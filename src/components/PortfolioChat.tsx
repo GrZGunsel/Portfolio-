@@ -45,7 +45,7 @@ import {
 } from '@/lib/portfolioChatEngine'
 import { useScrollLock } from '@/lib/useScrollLock'
 
-type ChatMessage = Partial<Pick<PortfolioReply, 'bullets' | 'items' | 'experience' | 'projectGroups' | 'actions' | 'followUps'>> & {
+type ChatMessage = Partial<Pick<PortfolioReply, 'bullets' | 'items' | 'experience' | 'projectGroups' | 'actions' | 'followUps' | 'projectId' | 'responseStyle'>> & {
   id: string
   role: 'user' | 'assistant'
   query?: string
@@ -304,6 +304,7 @@ export default function PortfolioChat({ open, setOpen }: { open: boolean; setOpe
   }
 
   function streamAssistantReply(threadId: string, msgId: string, reply: PortfolioReply, query: string) {
+    const { thinkingLabel, ...content } = reply
     if (still) {
       setThreads(prev =>
         prev.map(t =>
@@ -317,13 +318,7 @@ export default function PortfolioChat({ open, setOpen }: { open: boolean; setOpe
                     id: msgId,
                     role: 'assistant',
                     query,
-                    text: reply.text,
-                    bullets: reply.bullets,
-                    items: reply.items,
-                    experience: reply.experience,
-                    projectGroups: reply.projectGroups,
-                    actions: reply.actions,
-                    followUps: reply.followUps,
+                    ...content,
                     streaming: false,
                   },
                 ],
@@ -352,7 +347,7 @@ export default function PortfolioChat({ open, setOpen }: { open: boolean; setOpe
                   query,
                   text: '',
                   thinking: true,
-                  thinkingLabel: reply.thinkingLabel ?? 'Checking my notes…',
+                  thinkingLabel: thinkingLabel ?? 'Checking my notes…',
                   streaming: true,
                 },
               ],
@@ -388,13 +383,7 @@ export default function PortfolioChat({ open, setOpen }: { open: boolean; setOpe
                     m.id === msgId
                       ? {
                           ...m,
-                          text: partial,
-                          bullets: finished ? reply.bullets : undefined,
-                          items: finished ? reply.items : undefined,
-                          experience: finished ? reply.experience : undefined,
-                          projectGroups: finished ? reply.projectGroups : undefined,
-                          actions: finished ? reply.actions : undefined,
-                          followUps: finished ? reply.followUps : undefined,
+                          ...(finished ? content : { text: partial }),
                           streaming: !finished,
                         }
                       : m,
@@ -421,7 +410,8 @@ export default function PortfolioChat({ open, setOpen }: { open: boolean; setOpe
     setShowIntro(false)
 
     const targetId = activeThread.id
-    const reply = generatePortfolioReply(query, style)
+    const projectId = activeThread.messages.at(-1)?.projectId
+    const reply = generatePortfolioReply(query, style, { projectId })
     const userMsg: ChatMessage = { id: makeId(), role: 'user', text: query }
 
     setThreads(prev =>
@@ -439,23 +429,22 @@ export default function PortfolioChat({ open, setOpen }: { open: boolean; setOpe
     setDraft('')
     if (inputRef.current) inputRef.current.style.height = 'auto'
 
-    streamAssistantReply(targetId, makeId(), reply, query)
+    streamAssistantReply(targetId, makeId(), { responseStyle: style, ...reply }, query)
   }
 
   function regenerateMessage(msg: ChatMessage) {
     if (!msg.query || streamingMsgId) return
-    const nextStyle: ResponseStyle = style === 'concise' ? 'detailed' : 'concise'
-    setStyle(nextStyle)
-    const reply = generatePortfolioReply(msg.query, nextStyle)
+    const nextStyle: ResponseStyle = msg.responseStyle === 'detailed' ? 'concise' : 'detailed'
+    const reply = generatePortfolioReply(msg.query, nextStyle, { projectId: msg.projectId, forceStyle: true })
+    const updated: ChatMessage = { id: msg.id, role: 'assistant', query: msg.query, responseStyle: nextStyle, ...reply }
 
     setThreads(prev =>
       prev.map(t =>
         t.id === activeThread.id
-          ? { ...t, messages: t.messages.filter(m => m.id !== msg.id) }
+          ? { ...t, updatedAt: Date.now(), messages: t.messages.map(m => m.id === msg.id ? updated : m) }
           : t,
       ),
     )
-    streamAssistantReply(activeThread.id, makeId(), reply, msg.query)
   }
 
   function setFeedback(msgId: string, vote: 'up' | 'down') {
@@ -806,11 +795,10 @@ export default function PortfolioChat({ open, setOpen }: { open: boolean; setOpe
                                 type="button"
                                 onClick={() => regenerateMessage(msg)}
                                 disabled={Boolean(streamingMsgId)}
-                                aria-label={`Switch reply style to ${style === 'concise' ? 'in depth' : 'quick'}`}
                                 className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium text-ink-3 hover:bg-studio hover:text-ink active:scale-[0.97] disabled:opacity-40"
                               >
                                 <RotateCcw size={14} strokeWidth={1.75} aria-hidden="true" />
-                                <span>{style === 'concise' ? 'More detail' : 'Shorter'}</span>
+                                <span>{msg.responseStyle === 'detailed' ? 'Shorter' : 'More detail'}</span>
                               </button>
                               <button
                                 type="button"

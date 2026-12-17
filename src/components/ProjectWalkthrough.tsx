@@ -1,16 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { motion, useInView, useReducedMotion } from 'framer-motion'
-import { ArrowLeft, ArrowRight, ArrowUpRight, Pause, Play, RotateCcw } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Pause, Play, RotateCcw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import type { ProjectScreen } from '@/data/projects'
 import type { createScreenMotion } from '@/lib/screenMotion'
 
+const viewportHeight = 'h-screen supports-[height:100dvh]:h-dvh'
 const stepDuration = 3000
-const introDuration = 4800
+/** Matches SCREEN_INTRO_MS in screenMotion, kept here so the page does not import three.js up front. */
+const introDuration = 5400
+const appleEase = [0.16, 1, 0.3, 1] as const
 
-type PresentationProps = { name: string; screens: ProjectScreen[]; preview: string }
+type PresentationProps = { name: string; screens: ProjectScreen[]; preview: string; category?: string; description?: string }
 
-export default function ProjectPresentation({ name, screens, preview }: PresentationProps) {
+export default function ProjectPresentation({ name, screens, preview, category, description }: PresentationProps) {
   const reducedMotion = useReducedMotion()
   const [showIntro, setShowIntro] = useState(true)
   const canPlayIntro = !reducedMotion && screens.length >= 3
@@ -22,11 +25,11 @@ export default function ProjectPresentation({ name, screens, preview }: Presenta
   }
 
   return showIntro && canPlayIntro
-    ? <ProjectIntro name={name} screens={screens} preview={preview} onFinish={finish} onSkip={skip} />
+    ? <ProjectIntro name={name} screens={screens} preview={preview} category={category} description={description} onFinish={finish} onSkip={skip} />
     : <ProjectWalkthrough name={name} screens={screens} onReplay={canPlayIntro ? () => setShowIntro(true) : undefined} />
 }
 
-function ProjectIntro({ name, screens, preview, onFinish, onSkip }: PresentationProps & { onFinish: () => void; onSkip: () => void }) {
+function ProjectIntro({ name, screens, preview, category, description, onFinish, onSkip }: PresentationProps & { onFinish: () => void; onSkip: () => void }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const [live, setLive] = useState(false)
   const hero = screens.find(screen => screen.src === preview) ?? screens[0]
@@ -66,18 +69,56 @@ function ProjectIntro({ name, screens, preview, onFinish, onSkip }: Presentation
   }, [hero, screens])
 
   return (
-    <section data-project-intro aria-labelledby="project-intro-title" className="relative isolate flex min-h-svh flex-col overflow-hidden bg-[#090b0f] px-4 pt-20 pb-5 text-zinc-100 sm:px-8 sm:pt-24 sm:pb-8">
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10" style={{ background: 'radial-gradient(ellipse at 50% 65%, color-mix(in srgb, var(--accent) 20%, transparent), transparent 64%)' }} />
-      <motion.h2 id="project-intro-title" initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .7, ease: [.22, 1, .36, 1] }} className="mx-auto max-w-5xl text-center text-[clamp(2rem,6vw,5rem)] leading-[1.02] font-semibold tracking-[-0.055em] text-balance">
-        {name}
-      </motion.h2>
-      <div className="relative mx-auto min-h-[260px] w-full max-w-[1680px] flex-1">
-        <img src={hero.src} width={hero.width} height={hero.height} alt={hero.alt} className={`absolute inset-0 size-full object-contain p-[5%] transition-opacity duration-200 ${live ? 'opacity-0' : ''}`} />
-        <canvas ref={canvas} aria-hidden="true" className={`pointer-events-none absolute inset-0 size-full transition-opacity duration-200 ${live ? '' : 'opacity-0'}`} />
+    <section data-project-intro aria-labelledby="project-intro-title" className={`relative isolate flex ${viewportHeight} flex-col overflow-hidden bg-black px-4 pt-16 pb-4 text-[#f5f5f7] sm:px-8 lg:pt-20 lg:pb-6`}>
+      {/* A soft stage light below the devices, tinted with the project's accent. */}
+      <motion.div
+        aria-hidden="true"
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: 2.4, delay: .6, ease: appleEase }}
+        className="pointer-events-none absolute inset-x-0 bottom-0 -z-10 h-[75%]"
+        style={{ background: 'radial-gradient(ellipse 55% 60% at 50% 78%, color-mix(in srgb, color-mix(in srgb, var(--accent) 55%, #6b8cff) 34%, transparent), transparent 72%)' }}
+      />
+      <div className="mx-auto max-w-4xl shrink-0 text-center">
+        {category && (
+          <motion.p
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: .9, ease: appleEase }}
+            className="text-[clamp(0.95rem,1.4vw,1.2rem)] font-semibold tracking-[-0.01em] text-white/55"
+          >
+            {category}
+          </motion.p>
+        )}
+        <motion.h2
+          id="project-intro-title"
+          initial={{ opacity: 0, y: 22 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 1.1, delay: .08, ease: appleEase }}
+          className="mt-1 text-[clamp(2.5rem,6vw,5rem)] leading-[1.02] font-semibold tracking-[-0.045em] text-balance"
+        >
+          {name}
+        </motion.h2>
+        {description && (
+          <motion.p
+            initial={{ opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 1, delay: .35, ease: appleEase }}
+            className="mx-auto mt-3 max-w-[52ch] text-[clamp(1rem,1.3vw,1.2rem)] leading-snug font-medium tracking-[-0.01em] text-pretty text-white/60"
+          >
+            {description}
+          </motion.p>
+        )}
       </div>
-      <Button type="button" variant="outline" onClick={onSkip} className="mx-auto min-h-11 rounded-full border-white/20 bg-transparent px-5 text-zinc-100 hover:bg-white/10 hover:text-white focus-visible:ring-white/60">
-        Skip intro <ArrowRight aria-hidden="true" />
-      </Button>
+      <div className="relative mx-auto min-h-0 w-full max-w-[1500px] flex-1">
+        <img src={hero.src} width={hero.width} height={hero.height} alt={hero.alt} className={`absolute inset-0 size-full object-contain object-top p-[6%] transition-opacity duration-300 ${live ? 'opacity-0' : ''}`} />
+        <canvas ref={canvas} aria-hidden="true" className={`pointer-events-none absolute inset-0 size-full transition-opacity duration-300 ${live ? '' : 'opacity-0'}`} />
+      </div>
+      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: .8, delay: 1.2 }} className="mx-auto shrink-0">
+        <Button type="button" variant="outline" onClick={onSkip} className="min-h-11 rounded-full border-white/20 bg-white/5 px-5 text-[#f5f5f7] backdrop-blur hover:bg-white/12 hover:text-white focus-visible:ring-white/60">
+          Skip intro <ArrowRight aria-hidden="true" />
+        </Button>
+      </motion.div>
     </section>
   )
 }
@@ -158,11 +199,11 @@ function ProjectWalkthrough({ name, screens, onReplay }: { name: string; screens
   }
 
   return (
-    <section ref={section} id="walkthrough" aria-labelledby="walkthrough-title" className="bg-[#0b0d11] text-zinc-100">
-      <div className="mx-auto max-w-[1640px] px-4 pt-20 pb-7 sm:px-8 sm:pb-10 lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-8 lg:px-12">
-        <div className="min-w-0 lg:pt-3">
+    <section ref={section} id="walkthrough" aria-labelledby="walkthrough-title" className={`${viewportHeight} bg-[#0b0d11] text-zinc-100`}>
+      <div className="mx-auto flex h-full max-w-[1640px] flex-col gap-3 px-4 pt-16 pb-4 sm:px-8 lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)] lg:gap-8 lg:px-12 lg:pt-20 lg:pb-6">
+        <div className="flex min-h-0 min-w-0 shrink-0 flex-col lg:pt-3">
           <h2 id="walkthrough-title" tabIndex={-1} className="text-[clamp(1.5rem,3vw,2.125rem)] leading-tight font-semibold tracking-[-0.035em]">{name}</h2>
-          <nav aria-label="Design screens" className="mt-5 flex gap-2 overflow-x-auto pb-2 lg:flex-col lg:gap-1 lg:overflow-visible lg:pb-0">
+          <nav aria-label="Design screens" className="mt-3 flex min-h-0 gap-2 overflow-x-auto pb-2 lg:mt-5 lg:flex-col lg:gap-1 lg:overflow-x-hidden lg:overflow-y-auto lg:pb-0">
             {screens.map((item, index) => (
               <button key={item.src} type="button" aria-current={active === index ? 'step' : undefined} onClick={() => select(index)} className="press min-h-11 shrink-0 rounded-lg px-3 text-left text-sm font-medium whitespace-nowrap text-zinc-400 hover:bg-white/8 hover:text-white aria-[current=step]:bg-white/12 aria-[current=step]:text-white focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-white">
                 {item.title}
@@ -171,40 +212,42 @@ function ProjectWalkthrough({ name, screens, onReplay }: { name: string; screens
           </nav>
         </div>
 
-        <div className="mt-4 min-w-0 lg:mt-0">
-          <figure className="rounded-[20px] border border-white/12 bg-[#101318] p-2 sm:p-4">
-            <div className="relative h-[clamp(16rem,52svh,40rem)] sm:h-[clamp(22rem,60svh,47rem)]">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          <figure className="flex min-h-0 flex-1 flex-col rounded-[20px] border border-white/12 bg-[#101318] p-2 sm:p-4">
+            <div className="relative min-h-0 flex-1">
               <img ref={image} src={screen.src} alt={screen.alt} width={screen.width} height={screen.height} className={`absolute inset-0 size-full object-contain ${animating && !reducedMotion ? 'opacity-0' : ''}`} />
               <canvas ref={canvas} aria-hidden="true" className={`pointer-events-none absolute inset-0 size-full ${animating && !reducedMotion ? '' : 'opacity-0'}`} />
             </div>
           </figure>
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-x-5 gap-y-3">
+          <div className="mt-2 flex shrink-0 flex-wrap items-center justify-between gap-x-5 gap-y-1 lg:mt-4 lg:gap-y-3">
             <div aria-live={playing ? 'off' : 'polite'} className="min-w-0">
               <p className="text-sm font-medium">{screen.title}</p>
               <p className="mt-1 text-sm text-zinc-400">{screen.description}</p>
             </div>
-            <div className="flex flex-wrap items-center gap-1.5">
-              <Button type="button" variant="ghost" size="icon-lg" aria-label="Previous screen" disabled={active === 0} onClick={() => select(active - 1)} className="size-11 rounded-full text-zinc-100 hover:bg-white/10 hover:text-white">
+            <div className="flex items-center gap-1.5">
+              <StageIconButton aria-label="Previous screen" disabled={active === 0} onClick={() => select(active - 1)}>
                 <ArrowLeft aria-hidden="true" />
-              </Button>
-              <Button type="button" variant="ghost" size="icon-lg" aria-label={playing ? 'Pause walkthrough' : 'Play walkthrough'} onClick={togglePlayback} className="size-11 rounded-full text-zinc-100 hover:bg-white/10 hover:text-white">
+              </StageIconButton>
+              <StageIconButton aria-label={playing ? 'Pause walkthrough' : 'Play walkthrough'} onClick={togglePlayback}>
                 {playing ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}
-              </Button>
-              <Button type="button" variant="ghost" size="icon-lg" aria-label="Next screen" disabled={active === screens.length - 1} onClick={() => select(active + 1)} className="size-11 rounded-full text-zinc-100 hover:bg-white/10 hover:text-white">
+              </StageIconButton>
+              <StageIconButton aria-label="Next screen" disabled={active === screens.length - 1} onClick={() => select(active + 1)}>
                 <ArrowRight aria-hidden="true" />
-              </Button>
+              </StageIconButton>
               {onReplay && (
-                <Button type="button" variant="ghost" size="icon-lg" aria-label="Replay intro" onClick={onReplay} className="size-11 rounded-full text-zinc-100 hover:bg-white/10 hover:text-white">
+                <StageIconButton aria-label="Replay intro" onClick={onReplay}>
                   <RotateCcw aria-hidden="true" />
-                </Button>
+                </StageIconButton>
               )}
-              <a href={screen.src} target="_blank" rel="noreferrer" className="press ml-1 inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-zinc-200 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white">
-                Open full size <ArrowUpRight size={15} aria-hidden="true" />
-              </a>
             </div>
           </div>
         </div>
       </div>
     </section>
   )
+}
+
+/** A round icon control on the dark walkthrough stage. */
+function StageIconButton({ className, ...props }: React.ComponentProps<typeof Button>) {
+  return <Button type="button" variant="ghost" size="icon-lg" className={`size-11 rounded-full text-zinc-100 hover:bg-white/10 hover:text-white ${className ?? ''}`} {...props} />
 }

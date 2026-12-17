@@ -3,8 +3,8 @@ import { useRef, useState, type CSSProperties } from 'react'
 import { motion, useInView, useReducedMotion, useScroll, type MotionValue } from 'framer-motion'
 import { Code2, Ear, GraduationCap, Pause, PenTool, Play, type LucideIcon } from 'lucide-react'
 import { useScrub } from '@/lib/useScrub'
+import { EASE_OUT } from '@/lib/motion'
 
-const EASE_OUT = [0.23, 1, 0.32, 1] as const
 
 // Official brand assets are stored locally; names remain visible if an asset is unavailable.
 type Brand = { name: string; logo?: string }

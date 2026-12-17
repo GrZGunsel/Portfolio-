@@ -39,9 +39,11 @@ export type PortfolioProject = {
   nodeId?: string
   showFigmaLink?: boolean
   preview: string
+  previewAlt?: string
   previewWidth: number
   previewHeight: number
   previewMode: 'mobile' | 'desktop'
+  previewTint?: 'sky' | 'peach' | 'sand' | 'sage' | 'mist'
   platform?: string
   previewCaption?: string
   /**
@@ -52,8 +54,9 @@ export type PortfolioProject = {
   walkthrough?: ProjectScreen[]
   gallery?: { src: string; alt: string; caption: string; width: number; height: number }[]
   details: ProjectDetails
-  /** The project's own accent: used for lines, bars and markers on its page, never for body text. */
+  /** The project's own accent for details such as lines and markers. */
   accent?: string
+  darkAccent?: string
   /** Optional clay illustration (art only), e.g. /assets/projects/harmonia/clay.png. */
   illustration?: string
   navigationIcon?: string
@@ -66,7 +69,13 @@ export type PortfolioProject = {
   architecture?: { title: string; layers: { name: string; items: string[] }[] }
   features?: { title: string; body: string; icon?: string }[]
   /** How the project was built or designed, in order. `sample` marks a proposed process for a design concept. */
-  process?: { title: string; sample?: boolean; steps: { label: string; detail: string; tool?: string }[] }
+  process?: {
+    title: string
+    sample?: boolean
+    steps: { label: string; detail: string; tool?: string }[]
+    /** Full-length screens from the design, shown after the steps. */
+    screens?: { src: string; alt: string; caption: string; width: number; height: number }[]
+  }
   /** Charts of real data only; each caption says where the numbers come from. */
   charts?: ProjectChart[]
 }

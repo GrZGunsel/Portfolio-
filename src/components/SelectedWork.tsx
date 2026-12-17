@@ -21,7 +21,7 @@ export default function SelectedWork() {
           </Button>
         </div>
         <ul aria-label="Featured projects" className="mt-12 grid grid-cols-1 gap-8 md:grid-cols-2 lg:mt-16 lg:grid-cols-12 lg:gap-x-8 lg:gap-y-10">
-          {bentoOrder().map(project => <BentoTile key={project.id} project={project} index={portfolioProjects.indexOf(project)} />)}
+          {bentoOrder().map(project => <BentoTile key={project.id} project={project} />)}
         </ul>
       </div>
     </section>
@@ -33,14 +33,14 @@ export default function SelectedWork() {
  * Phones stack in this order; tablets use two equal columns.
  */
 /** lag: how much later a tile lands than the first tile of its row. */
-type BentoSlot = { span: string; height: string; feature?: boolean; lag?: number }
+type BentoSlot = { span: string; height: string; feature?: boolean; lag?: number; darkBackground?: string }
 const BENTO: Record<string, BentoSlot> = {
-  harmonia: { span: 'lg:col-span-7', height: 'lg:h-[520px]', feature: true },
-  'gym-app': { span: 'lg:col-span-5', height: 'lg:h-[520px]', lag: 0.12 },
+  harmonia: { span: 'lg:col-span-7', height: 'lg:h-[520px]', feature: true, darkBackground: '#201c15' },
+  'education-portal': { span: 'lg:col-span-5', height: 'lg:h-[520px]', lag: 0.12 },
   'retailer-app': { span: 'lg:col-span-5', height: 'lg:h-[520px]' },
-  layacut: { span: 'lg:col-span-7', height: 'lg:h-[520px]', feature: true, lag: 0.12 },
+  layacut: { span: 'lg:col-span-7', height: 'lg:h-[520px]', feature: true, lag: 0.12, darkBackground: '#17191b' },
   'task-management': { span: 'lg:col-span-7', height: 'lg:h-[520px]', feature: true },
-  m3ta: { span: 'lg:col-span-5', height: 'lg:h-[520px]', lag: 0.12 },
+  m3ta: { span: 'lg:col-span-5', height: 'lg:h-[520px]', lag: 0.12, darkBackground: '#172622' },
   'sasto-loan': { span: 'lg:col-span-6', height: 'lg:h-[520px]' },
   'love-the-padel': { span: 'lg:col-span-6', height: 'lg:h-[520px]', lag: 0.12 },
 }
@@ -48,7 +48,7 @@ const BENTO: Record<string, BentoSlot> = {
 const TILE_COPY: Record<string, string> = {
   harmonia: 'A home for your music, from the first import to the next playlist.',
   layacut: 'Footage, music and a multitrack timeline. One editing workspace.',
-  'gym-app': 'Your next workout. Your progress. A little momentum.',
+  'education-portal': 'Classes, assignments and campus resources in one student app.',
   'retailer-app': 'A clearer view of products, points and rewards.',
   'task-management': 'From backlog to done, with the whole team in view.',
   m3ta: 'A clearer home for your crypto wallet.',
@@ -62,10 +62,10 @@ function bentoOrder() {
     .sort((a, b) => featuredProjectIds.indexOf(a.id) - featuredProjectIds.indexOf(b.id))
 }
 
-function BentoTile({ project, index }: { project: PortfolioProject; index: number }) {
+function BentoTile({ project }: { project: PortfolioProject }) {
   const slot = BENTO[project.id] ?? { span: 'lg:col-span-6', height: 'lg:h-[520px]' }
   const mobile = project.previewMode === 'mobile'
-  const dark = project.id === 'harmonia' || project.id === 'layacut'
+  const dark = Boolean(slot.darkBackground)
   const still = useReducedMotion() ?? false
   const lag = slot.lag ?? 0
 
@@ -77,7 +77,7 @@ function BentoTile({ project, index }: { project: PortfolioProject; index: numbe
         whileInView={still ? undefined : { transform: 'translateY(0px)', opacity: 1 }}
         viewport={{ once: true, amount: 0.12 }}
         transition={{ delay: lag * 0.5, duration: 0.35, ease: [0.23, 1, 0.32, 1] }}
-        style={{ background: dark ? (project.id === 'harmonia' ? '#201c15' : '#17191b') : `var(--pastel-${TINTS[index % TINTS.length]})` }}
+        style={{ background: slot.darkBackground ?? 'var(--studio)' }}
         aria-label={`${project.name}: open project page`}
         className={`group relative flex h-[440px] w-full flex-col overflow-hidden rounded-[28px] text-left ring-1 ring-black/[0.04] transition-shadow duration-300 hover:shadow-[0_24px_48px_-28px_rgb(0_0_0/0.35)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus motion-reduce:transition-none sm:h-[480px] ${slot.height}`}
       >
@@ -91,7 +91,7 @@ function BentoTile({ project, index }: { project: PortfolioProject; index: numbe
             <h3 className={`mt-3 font-semibold tracking-[-0.035em] ${dark ? 'text-white' : 'text-ink'} ${slot.feature ? 'text-[clamp(1.5rem,2.4vw,2.125rem)] leading-[1.1]' : 'type-title'}`}>{project.name}</h3>
             <p className={`mt-3 max-w-[42ch] text-[14px] leading-[1.65] ${dark ? 'text-white/65' : 'text-ink-2'}`}>{TILE_COPY[project.id] ?? project.description}</p>
           </div>
-          <span aria-hidden="true" className={`grid size-8 shrink-0 place-items-center rounded-full border transition-colors duration-300 motion-reduce:transition-none sm:size-10 ${dark ? 'border-white/15 bg-white/5 text-white group-hover:bg-white group-hover:text-ink' : 'border-black/5 bg-white/65 text-ink group-hover:bg-ink group-hover:text-white'}`}>
+          <span aria-hidden="true" className={`grid size-8 shrink-0 place-items-center rounded-full border transition-colors duration-300 motion-reduce:transition-none sm:size-10 ${dark ? 'border-white/15 bg-white/5 text-white group-hover:bg-white group-hover:text-ink' : 'border-hairline bg-canvas/85 text-ink group-hover:bg-ink group-hover:text-canvas'}`}>
             <ArrowUpRight size={18} strokeWidth={1.75} />
           </span>
         </div>
@@ -100,7 +100,7 @@ function BentoTile({ project, index }: { project: PortfolioProject; index: numbe
         <div className="relative min-h-0 flex-1">
           {mobile && project.walkthrough?.length ? (
             <div className="absolute inset-x-6 top-2 bottom-6 flex justify-center sm:bottom-8">
-              <ProjectMedia project={project} className="h-full w-auto max-w-full rounded-[18px] object-contain shadow-[0_24px_48px_-20px_rgb(0_0_0/0.45)]" />
+              <ProjectMedia project={project} className={`h-full w-auto max-w-full rounded-[18px] object-contain shadow-[0_24px_48px_-20px_rgb(0_0_0/0.45)] ${dark ? 'ring-1 ring-white/10' : ''}`} />
             </div>
           ) : mobile ? (
             <div className="absolute top-2 left-1/2 w-[52%] max-w-[220px] min-w-[160px] -translate-x-1/2 transition-transform duration-500 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:-translate-y-3 motion-reduce:transition-none">
@@ -124,9 +124,9 @@ function BentoTile({ project, index }: { project: PortfolioProject; index: numbe
   )
 }
 
-/** Tile media: always the screenshot thumbnail. Promo videos play on the project page. */
+/** Tile media uses the project thumbnail. Promo videos play on the project page. */
 function ProjectMedia({ project, className }: { project: PortfolioProject; className: string }) {
-  return <img src={project.preview} width={project.previewWidth} height={project.previewHeight} alt={`${project.name} interface design`} loading="lazy" decoding="async" className={className} />
+  return <img src={project.preview} width={project.previewWidth} height={project.previewHeight} alt={project.previewAlt ?? `${project.name} interface design`} loading="lazy" decoding="async" className={className} />
 }
 
 function ProjectCard({ project, index }: { project: PortfolioProject; index: number }) {
@@ -135,11 +135,11 @@ function ProjectCard({ project, index }: { project: PortfolioProject; index: num
     <motion.li {...scrollReveal(still)} id={`work-${project.id}`} className="scroll-mt-24">
       <a href={projectDetailUrl(project)} aria-label={`${project.name}: open project page`}
         className="group block w-full rounded-[24px] text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus">
-        <div className="relative flex aspect-[4/3] items-center justify-center overflow-hidden rounded-[24px] p-6 sm:p-8" style={{ background: `var(--pastel-${TINTS[index % TINTS.length]})` }}>
+        <div className="relative flex aspect-[4/3] items-center justify-center overflow-hidden rounded-[24px] p-6 sm:p-8" style={{ background: `var(--pastel-${project.previewTint ?? TINTS[index % TINTS.length]})` }}>
           <div className={`overflow-hidden bg-white shadow-[0_20px_40px_-20px_rgb(0_0_0/0.3)] transition-transform duration-300 group-hover:scale-[1.025] motion-reduce:transition-none ${project.previewMode === 'mobile' ? 'h-full aspect-[430/932] max-w-[75%] rounded-[20px] ring-[5px] ring-[#252527]' : 'aspect-[16/10] w-full rounded-[8px] ring-1 ring-black/5'}`}>
             <ProjectMedia project={project} className={`size-full ${project.walkthrough?.length ? 'object-contain' : 'object-cover object-top'}`} />
           </div>
-          <span className="absolute right-4 bottom-4 inline-flex items-center gap-1.5 rounded-full bg-white/95 px-3 py-2 text-[13px] font-semibold text-ink shadow-sm">View project<ArrowUpRight size={14} aria-hidden="true" /></span>
+          <span className="absolute right-4 bottom-4 inline-flex items-center gap-1.5 rounded-full bg-canvas/95 px-3 py-2 text-[13px] font-semibold text-ink shadow-sm">View project<ArrowUpRight size={14} aria-hidden="true" /></span>
         </div>
         <div className="mt-5 flex flex-wrap items-baseline justify-between gap-2">
           <h3 className="type-title inline-flex items-center gap-2 text-ink">{project.name}<ArrowUpRight size={17} strokeWidth={1.75} aria-hidden="true" className="text-ink-3" /></h3>
